@@ -1,0 +1,13 @@
+<!--
+SPDX-FileCopyrightText: Copyright © 2026 Axoineo
+SPDX-License-Identifier: CC-BY-4.0
+-->
+
+# Changelog
+
+## Unreleased
+
+- Added the stock Archiso baseline builder and an isolated UEFI boot test with ISO verification, private firmware variables and serial login evidence.
+- Established a Rust workspace and command checks with a pinned toolchain, offline Cargo builds and read-only development CI.
+- Consolidated the project roadmap around a single application session on Arch Linux. Updated the README with light and dark logo variants.
+- Adopted GPL-3.0-or-later for first-party software, CC BY 4.0 for documentation and separate artwork terms. Added license checks and a corresponding-source checklist.

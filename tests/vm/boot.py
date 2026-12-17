@@ -1,0 +1,189 @@
+# SPDX-FileCopyrightText: Copyright © 2026 Axoineo
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+"""Boot a stock Archiso baseline through OVMF, with only disposable state."""
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import selectors
+import shlex
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+
+FIRMWARE = (
+    ("/usr/share/edk2/x64/OVMF_CODE.4m.fd", "/usr/share/edk2/x64/OVMF_VARS.4m.fd"),
+    ("/usr/share/OVMF/OVMF_CODE_4M.fd", "/usr/share/OVMF/OVMF_VARS_4M.fd"),
+    ("/usr/share/edk2-ovmf/x64/OVMF_CODE.fd", "/usr/share/edk2-ovmf/x64/OVMF_VARS.fd"),
+    ("/usr/share/OVMF/OVMF_CODE.fd", "/usr/share/OVMF/OVMF_VARS.fd"),
+)
+
+
+def firmware(code, template):
+    if bool(code) != bool(template):
+        raise ValueError("provide OVMF_CODE and OVMF_VARS together")
+    for pair in ([(code, template)] if code else FIRMWARE):
+        rom, nvram = (Path(p).resolve() for p in pair)
+        if rom.is_file() and nvram.is_file():
+            a, b = rom.stat().st_size, nvram.stat().st_size
+            if a > b > 0 and a + b in (2 << 20, 4 << 20):
+                return rom, nvram
+    raise ValueError("no matching x86-64 OVMF CODE/VARS pair found")
+
+
+def digest(path):
+    with path.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def verify_iso(iso, expected):
+    if not iso.is_file() or iso.suffix != ".iso":
+        raise ValueError("ISO must be a regular .iso file")
+    if not re.fullmatch(r"[0-9a-fA-F]{64}", expected):
+        raise ValueError("provide ISO_SHA256 from the trusted builder")
+    actual = digest(iso)
+    if actual != expected.lower():
+        raise ValueError("ISO SHA-256 mismatch")
+    return actual
+
+
+def qemu_command(iso, rom, variables, accel):
+    if accel not in ("tcg", "kvm"):
+        raise ValueError("ACCEL must be tcg or kvm")
+    # QEMU parses commas as option separators, even without a shell.
+    def drive(path):
+        return str(path).replace(",", ",,")
+
+    return [
+        "qemu-system-x86_64", "-no-user-config", "-nodefaults", "-no-reboot",
+        "-machine", "q35", "-accel", accel, "-cpu", "host" if accel == "kvm" else "max",
+        "-m", "1536", "-smp", "2", "-nic", "none", "-monitor", "none",
+        "-device", "VGA", "-display", "none", "-serial", "stdio", "-boot", "order=d,strict=on",
+        "-sandbox", "on,obsolete=deny,elevateprivileges=deny,spawn=deny,resourcecontrol=deny",
+        "-drive", f"if=pflash,unit=0,format=raw,readonly=on,file={drive(rom)}",
+        "-drive", f"if=pflash,unit=1,format=raw,file={drive(variables)}",
+        "-drive", f"if=ide,media=cdrom,format=raw,readonly=on,file={drive(iso)}",
+    ]
+
+
+# Archiso's stock GRUB entry has a serial menu but no kernel serial console.
+# Edit the selected entry for this boot only. Ctrl-N advances a logical line,
+# Ctrl-E goes to its end and Ctrl-X boots it. The ISO stays read-only.
+KEY_DELAY = 0.08
+SCREEN_DELAY = 0.5
+MENU = b"Arch Linux (x86_64, UEFI)"
+CONSOLE = b" console=tty0 console=ttyS0,115200n8 loglevel=7"
+EDIT = b"\x0e" * 3 + b"\x05" + CONSOLE + b"\x18"
+
+
+def observe(proc, log, timeout):
+    """Drive GRUB over COM1, keeping one deadline even if the guest goes silent."""
+    deadline = time.monotonic() + timeout
+    tail = b""
+    stage = "UEFI menu"
+    keys = b""
+    next_key = 0
+    with selectors.DefaultSelector() as selector:
+        selector.register(proc.stdout, selectors.EVENT_READ)
+        while (remaining := deadline - time.monotonic()) > 0:
+            if keys:
+                # Pace keystrokes and keep draining GRUB's screen redraws.
+                if time.monotonic() >= next_key:
+                    proc.stdin.write(keys[:1])
+                    proc.stdin.flush()
+                    keys = keys[1:]
+                    next_key = time.monotonic() + KEY_DELAY
+                if keys:
+                    remaining = min(remaining, max(0, next_key - time.monotonic()))
+            if not selector.select(remaining):
+                continue
+            chunk = os.read(proc.stdout.fileno(), 8192)
+            if not chunk:
+                raise RuntimeError(f"QEMU exited while waiting for {stage}")
+            log.write(chunk)
+            tail = (tail + chunk)[-16384:]
+            if any(fatal in tail for fatal in (b"Kernel panic", b"emergency shell", b"Press any key to continue")):
+                raise RuntimeError(f"guest failed while waiting for {stage}")
+            if stage == "UEFI menu" and MENU in tail:
+                stage, keys, tail = "GRUB editor", b"e", b""
+                next_key = time.monotonic() + SCREEN_DELAY
+            elif stage == "GRUB editor" and b"initramfs-linux.img" in tail:
+                if b"linux /arch/boot/x86_64/vmlinuz-linux" not in tail:
+                    raise RuntimeError("unexpected baseline kernel entry")
+                stage, keys, tail = "Linux kernel", EDIT, b""
+                next_key = time.monotonic() + SCREEN_DELAY
+            elif stage == "Linux kernel" and not keys and b"Linux version " in tail:
+                stage, tail = "serial login", tail.split(b"Linux version ", 1)[1]
+            if stage == "serial login" and re.search(rb"Arch Linux [^\r\n]*ttyS0[^\r\n]*[\r\n]+.*?login:", tail, re.S):
+                return
+    raise TimeoutError(f"no {stage} within {timeout}s")
+
+
+def run(args):
+    if not args.iso:
+        raise ValueError("set ISO and ISO_SHA256 from build/bootstrap (see DEVELOPMENT.md)")
+    iso = Path(args.iso).resolve()
+    checksum = verify_iso(iso, args.sha256)
+    rom, template = firmware(args.code, args.vars)
+    root = Path("out/b01").resolve()
+    root.mkdir(parents=True, exist_ok=True)
+    folder = Path(tempfile.mkdtemp(prefix="run-", dir=root))
+    print(f"B01 evidence: {folder}", flush=True)
+    variables = folder / "OVMF_VARS.fd"
+    shutil.copyfile(template, variables)
+    command = qemu_command(iso, rom, variables, args.accel)
+    (folder / "command.txt").write_text(shlex.join(command) + "\n")
+    (folder / "SHA256SUMS").write_text(f"{checksum}  {iso}\n")
+    report = {
+        "iso": str(iso), "sha256": checksum, "command": command,
+        "firmware": {str(p): digest(p) for p in (rom, template)},
+        "timeout_seconds": args.timeout, "status": "failed",
+        "grub_input_hex": (b"e" + EDIT).hex(),
+    }
+    started = time.monotonic()
+    try:
+        report["qemu"] = subprocess.check_output([command[0], "--version"], text=True).splitlines()[0]
+        with (folder / "serial.log").open("wb", buffering=0) as log, (folder / "qemu.log").open("wb") as errors:
+            with subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=errors) as proc:
+                try:
+                    observe(proc, log, args.timeout)
+                    report["status"] = "passed"
+                finally:
+                    proc.terminate()
+                    try:
+                        proc.wait(timeout=5)
+                    except subprocess.TimeoutExpired:
+                        proc.kill()
+    except (OSError, RuntimeError, subprocess.CalledProcessError) as exc:
+        report["error"] = str(exc)
+        raise
+    finally:
+        report["elapsed_seconds"] = round(time.monotonic() - started, 2)
+        (folder / "report.json").write_text(json.dumps(report, indent=2) + "\n")
+    print("B01 passed: Arch Linux serial login reached")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--iso", default=os.getenv("ISO"))
+    parser.add_argument("--sha256", default=os.getenv("ISO_SHA256", ""))
+    parser.add_argument("--code", default=os.getenv("OVMF_CODE"))
+    parser.add_argument("--vars", default=os.getenv("OVMF_VARS"))
+    parser.add_argument("--accel", choices=("tcg", "kvm"), default=os.getenv("ACCEL", "tcg"))
+    parser.add_argument("--timeout", type=int, default=300)
+    args = parser.parse_args()
+    if args.timeout < 1:
+        parser.error("timeout must be positive")
+    try:
+        run(args)
+    except (OSError, RuntimeError, ValueError, subprocess.CalledProcessError) as exc:
+        sys.exit(f"B01 boot failed: {exc}")
+
+
+if __name__ == "__main__":
+    main()

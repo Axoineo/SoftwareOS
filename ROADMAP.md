@@ -1,0 +1,35 @@
+<!--
+SPDX-FileCopyrightText: Copyright © 2026 Axoineo
+SPDX-License-Identifier: CC-BY-4.0
+-->
+
+# SoftwareOS roadmap
+
+The first demonstration is a disposable x86-64 UEFI live image. A user can save a Blender project, inspect an offline trace in Wireshark and reopen the project without rebooting. The longer-term goal is a measurable improvement in application performance across low-end and high-end hardware.
+
+[Progress](PROGRESS.md) records evidence. The [backlog](SoftwareOS/backlog.json) defines dependencies and acceptance tests for assigned engineering work. Its M numbers group tickets by integration milestone. Product phases below describe what users will be able to do. Some phases still need tickets.
+
+## Foundation and first live image
+
+| Phase | Work | Exit evidence |
+| --- | --- | --- |
+| 0 · Engineering foundation | S01 sets up the Rust workspace, development commands, safety boundaries and CI. | A fresh checkout passes checks. Pending commands identify their tickets and fail. |
+| 1 · Minimal boot | B01 boots a baseline Archiso in QEMU with matched OVMF firmware. B02 freezes the signed package closure and builds the SoftwareOS profile. | UEFI console, serial log, exact commands, ISO digest and matching inventories from two clean builds. |
+| 2 · Application sessions · v0.1 | C01 validates the catalog. P01 creates reproducible fixtures. U01 and G01 run the selector and labwc lifecycle. A01 and A02 qualify Blender and Wireshark. Q01 measures performance and Q02 checks safety. | I01 demonstrates 20 alternating launches, clean recovery after a crash and intact files within the same boot. |
+
+After S01 acceptance, **B01, C01 and P01** can proceed independently. U01 requires both B02 and C01. G01 must exercise a test window before integrating either full application. The two qualification tickets also depend on P01.
+
+## From live demo to release
+
+| Phase | Outcome | Evidence needed |
+| --- | --- | --- |
+| 3 · Native interface · v0.2 | Graphical selector, floating Control Center and hardware controls | Keyboard and mouse operation, restored focus and measured overhead when open and closed |
+| 4 · Performance · v0.3 | Activate services on demand and manage workloads with cgroups v2 | Repeated comparisons against equivalent minimal Arch systems |
+| 5 · Application management · v0.4 | Reviewed catalog, install, removal and updates | Compatible versions selectable, failures recoverable and user files preserved |
+| 6 · Installation · v0.5 | H01, D01–D03 and I02 qualify hardware, storage, login and persistent state | Disposable disk recovery first, then documented results on real hardware |
+| 7 · Updates · v0.7 | R01–R05 and I03 stage signed deployments and roll back failed trials | Interrupted transfers, rejected tampering and recovery of the last working system |
+| 8 · Production validation · v0.9 | L01 and L02 review source availability, hardware, security, performance and recovery | Reproducible release candidate with support matrix and known limitations |
+| 9 · Stable distribution · v1.0 | L03 completes a preview soak, incident drill and release review | Authorized promotion of the tested artifacts, published checksums, sources and recovery instructions |
+| 10 · Further work | F01–F03 evaluate independent app delivery, measured optimizations and optional capture. Windows compatibility, Smithay and ARM64 remain research options. | Separate compatibility, performance and security evidence for each proposal |
+
+Feature milestones target a six-month cadence after readiness. Security maintenance, hardware fixes, kernel refreshes and compatible app updates proceed as soon as a coherent snapshot passes validation. No release date or hardware support is implied by this plan.

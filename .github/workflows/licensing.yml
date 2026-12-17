@@ -1,0 +1,19 @@
+# SPDX-FileCopyrightText: Copyright © 2026 Axoineo
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+name: Licensing
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  licensing:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - run: |
+          python3 -m venv "$RUNNER_TEMP/licensing"
+          "$RUNNER_TEMP/licensing/bin/pip" install reuse==6.3.0
+          "$RUNNER_TEMP/licensing/bin/reuse" --no-multiprocessing lint
+      - run: python3 tools/check_licenses.py

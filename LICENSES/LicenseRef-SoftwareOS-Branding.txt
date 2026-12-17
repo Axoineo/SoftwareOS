@@ -1,0 +1,11 @@
+SoftwareOS artwork terms
+
+The rights holders permit copying and displaying unmodified artwork for
+accurate attribution, identification, commentary and documentation, and
+including and redistributing it in authentic, unchanged official SoftwareOS
+releases. Proportional resizing and format conversion are permitted.
+Credit SoftwareOS and Axoineo, retain applicable notices and identify the
+project source at https://github.com/Axoineo/SoftwareOS.
+
+Other rights are reserved. No endorsement or exclusive trademark rights
+are granted. Earlier licenses and rights provided by law remain unaffected.

@@ -1,0 +1,26 @@
+<!--
+SPDX-FileCopyrightText: Copyright © 2026 Axoineo
+SPDX-License-Identifier: CC-BY-4.0
+-->
+
+# SoftwareOS architecture
+
+The current workspace tests development commands and planning inputs. The following architecture describes the target system. [ADR 0001](docs/adr/0001.md) records the initial choices and exclusions.
+
+## One primary session
+
+1. **Login.** The live image starts an ordinary local user. Installed systems will authenticate through PAM. systemd-logind owns the active seat, virtual terminal and device access.
+2. **Select.** A keyboard-driven console lists reviewed applications, installed versions and reasons an entry cannot launch. The selector sends an ID to the user supervisor. The supervisor rejects a second active session.
+3. **Launch.** Validate the executable against the trusted catalog and installed package metadata. Activate required services, release selector resources and start labwc in the active login session. Launch the application with literal arguments on its Wayland socket. Record process start and first usable window separately.
+4. **Run.** The application may open dialogs, plugins, windows and worker processes. Track its process group with cgroups v2. The planned floating Control Center opens with Super+A, restores focus when dismissed and stops rendering while hidden.
+5. **Return.** On exit or crash, stop only session-owned processes and services, reap the compositor, restore the terminal and return to the selector. Retain user files. Recovery must allow cancellation before forcing a healthy application to close.
+
+## Trust and data
+
+The [catalog fixtures](SoftwareOS/catalog/) describe Blender and offline Wireshark. C01 will validate the schema, ownership, unique IDs, executable paths and packages. A missing package disables its own entry. Manifest data cannot supply shell commands or request privileges. Applications run with the user's file access. The session supervisor cannot install packages or modify boot entries.
+
+## Building and updating
+
+B01 starts with a disposable UEFI guest. B02 will lock the full Arch package closure, including repository date, signatures, hashes and source provenance. Compare inventories across clean builds. A baseline boot is separate from a working SoftwareOS session.
+
+Installed deployments will share the same verified inputs as the live image. Keep state and user data separate from two system slots. Stage a signed candidate in the inactive slot, verify its dm-verity root and matching systemd-boot kernel image, then trial boot. Promote only after storage, graphics and selector health checks pass. Preserve the previous working deployment after a failure. Rolling updates must keep the kernel, drivers, applications and shared libraries compatible.
