@@ -5,8 +5,8 @@ SPDX-License-Identifier: CC-BY-4.0
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="softwareos.logo/Variants/SoftwareOS-Full-DarkBG.svg">
-    <img src="softwareos.logo/Master/SoftwareOS-Full.svg" width="420" alt="SoftwareOS">
+    <source media="(prefers-color-scheme: dark)" srcset="assets/branding/variants/SoftwareOS-Full-DarkBG.svg">
+    <img src="assets/branding/master/SoftwareOS-Full.svg" width="420" alt="SoftwareOS">
   </picture>
 </p>
 
@@ -52,6 +52,6 @@ Use `make check-plan` for the Python checks alone and `make help` to see which c
 
 SoftwareOS first-party code, scripts, tests and configuration are free software under the [GNU GPL version 3 or later](LICENSE), without warranty. Project documentation, including the roadmap and planning notes, uses [CC BY 4.0](LICENSES/CC-BY-4.0.txt). Embedded code and scripts use GPL-3.0-or-later. Credit the named creators, link to the source and license and indicate changes when sharing adapted documentation.
 
-The [branding policy](TRADEMARKS.md) covers the name and logos. [Third-party components](THIRD_PARTY_LICENSES.md) retain their own terms. See the [licensing audit](docs/LICENSING.md) for prior permissions.
+The [logo guide](assets/branding/README.md) lists the artwork and formats. The [branding policy](TRADEMARKS.md) covers the name and logos. [Third-party components](THIRD_PARTY_LICENSES.md) retain their own terms. See the [licensing audit](docs/LICENSING.md) for prior permissions.
 
 Read the [contribution rules](CONTRIBUTING.md) before submitting files and the [source distribution checklist](docs/RELEASING.md) before distributing images.

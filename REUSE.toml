@@ -4,7 +4,15 @@
 version = 1
 
 [[annotations]]
-path = ["softwareos.logo/Boot/**", "softwareos.logo/Desktop/**", "softwareos.logo/Master/**", "softwareos.logo/PNG/**", "softwareos.logo/Print/**", "softwareos.logo/Variants/**", "softwareos.logo/Web/**"]
+path = [
+    "assets/branding/boot/**",
+    "assets/branding/desktop/**",
+    "assets/branding/master/**",
+    "assets/branding/png/**",
+    "assets/branding/print/**",
+    "assets/branding/variants/**",
+    "assets/branding/web/**",
+]
 precedence = "aggregate"
 SPDX-FileCopyrightText = "Copyright © 2026 Axoineo"
 SPDX-License-Identifier = "LicenseRef-SoftwareOS-Branding"
