@@ -1,0 +1,12 @@
+<!--
+SPDX-FileCopyrightText: Copyright © 2026 Axoineo
+SPDX-License-Identifier: CC-BY-4.0
+-->
+
+# Working on SoftwareOS
+
+Use [ROADMAP.md](ROADMAP.md) for product direction, [ADR 0001](docs/adr/0001.md) for boundaries and [the backlog](SoftwareOS/backlog.json) for ticket dependencies. Check the working tree and preserve changes outside the requested task.
+
+Run `make check` from the repository root. Record actual results, limitations and evidence in [PROGRESS.md](PROGRESS.md). Follow the [development](DEVELOPMENT.md), [security](SECURITY.md) and [licensing](CONTRIBUTING.md) guides.
+
+Keep unreviewed code away from privileged builders. Use disposable virtual media for image and recovery tests. Keep host disks, boot configuration, production credentials and publication outside development checks.

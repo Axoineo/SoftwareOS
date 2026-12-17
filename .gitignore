@@ -1,0 +1,8 @@
+# SPDX-FileCopyrightText: Copyright © 2026 Axoineo
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+/out/
+/target/
+__pycache__/
+*.py[cod]
+.venv/

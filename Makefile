@@ -1,0 +1,56 @@
+# SPDX-FileCopyrightText: Copyright © 2026 Axoineo
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+.DEFAULT_GOAL := help
+PYTHON ?= python3
+export PYTHONDONTWRITEBYTECODE := 1
+CARGO_FLAGS := --workspace --locked --offline
+
+# Replace each entry with a real, tested recipe in its owning ticket.
+pending := resolve:B02 iso:B02 smoke:I01 bench:Q01 image:D01 \
+           upgrade-test:R04 recovery-test:R04 release-check:L01
+unavailable := $(foreach pair,$(pending),$(firstword $(subst :, ,$(pair))))
+
+.PHONY: help setup check check-plan format lint test build clean vm $(unavailable)
+
+help:
+	@echo "Development: setup check check-plan format lint test build clean vm"
+	@echo "Unavailable (target:ticket): $(pending)"
+
+setup:
+	@$(PYTHON) tools/check_toolchain.py
+	@git --version
+	@cargo fmt --version
+	@cargo clippy --version
+	cargo metadata --locked --offline --format-version 1 >/dev/null
+
+check: setup check-plan lint test
+
+check-plan:
+	$(PYTHON) tools/check_licenses.py
+	$(PYTHON) SoftwareOS/tools/check.py
+	$(PYTHON) -m unittest discover -s tests/vm
+	cd SoftwareOS && $(PYTHON) -m unittest discover -s tests
+
+format:
+	cargo fmt --all
+
+lint:
+	cargo fmt --all -- --check
+	cargo clippy $(CARGO_FLAGS) --all-targets -- -D warnings
+
+test:
+	cargo test $(CARGO_FLAGS)
+
+build:
+	cargo build $(CARGO_FLAGS) --all-targets
+
+clean:
+	cargo clean --target-dir target
+
+vm:
+	$(PYTHON) tests/vm/boot.py
+
+$(unavailable):
+	@echo "make $@ is unavailable. See ticket $(patsubst $@:%,%,$(filter $@:%,$(pending)))." >&2
+	@exit 2

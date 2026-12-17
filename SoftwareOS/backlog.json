@@ -1,0 +1,358 @@
+[
+  {
+    "id": "S01",
+    "milestone": "M0",
+    "owner": "Integration",
+    "depends_on": [],
+    "title": "Establish workspace and safety boundaries",
+    "work": "Inspect repository instructions and status. Add docs/adr/0001, workspace, build target registry and CI skeleton. Record upstream choices and exclusions.",
+    "acceptance": "Fresh checkout runs make check. Missing targets fail explicitly. Existing files preserved and no privileged CI on external contributions.",
+    "status": "done"
+  },
+  {
+    "id": "B01",
+    "milestone": "M0",
+    "owner": "Build",
+    "depends_on": [
+      "S01"
+    ],
+    "title": "Boot unmodified baseline",
+    "work": "Create build/bootstrap and tests/vm for a disposable Archiso baseline and QEMU guest. Detect OVMF pair and validate profile UEFI support.",
+    "acceptance": "QEMU boots on disposable media. Upload serial log, ISO digest and exact command.",
+    "status": "done"
+  },
+  {
+    "id": "B02",
+    "milestone": "M0",
+    "owner": "Build",
+    "depends_on": [
+      "B01"
+    ],
+    "title": "Freeze package closure",
+    "work": "Implement make resolve and make iso, local signed repo, dependency lock, baseline overlays and clean rebuild comparison.",
+    "acceptance": "Two clean builds match inventories. Mixed dates and tampered package fixtures fail.",
+    "status": "todo"
+  },
+  {
+    "id": "C01",
+    "milestone": "M0",
+    "owner": "Runtime",
+    "depends_on": [
+      "S01"
+    ],
+    "title": "Implement trusted catalog",
+    "work": "Build crates/catalog and parity tests against supplied TOML files. Add safe path and ownership checks.",
+    "acceptance": "Reject invalid version, writable executable, traversal, unknown keys and duplicate IDs. Missing package disables only that entry.",
+    "status": "todo"
+  },
+  {
+    "id": "P01",
+    "milestone": "M0",
+    "owner": "QA",
+    "depends_on": [
+      "S01"
+    ],
+    "title": "Create reproducible test inputs",
+    "work": "Generate a small Blender scene recipe and a synthetic offline three-packet fixture. Pin fixture hashes or deterministic generation settings.",
+    "acceptance": "Document expected results and redistribution rights. No user projects or real traffic required.",
+    "status": "todo"
+  },
+  {
+    "id": "U01",
+    "milestone": "M1",
+    "owner": "Runtime",
+    "depends_on": [
+      "B02",
+      "C01"
+    ],
+    "title": "Start the selector",
+    "work": "Package seat0 login, user supervisor and accessible tty selector. Supply readiness and error states.",
+    "acceptance": "Boot offline as ordinary user. Keyboard selects, cancels and recovers from bad catalog without a root console.",
+    "status": "todo"
+  },
+  {
+    "id": "G01",
+    "milestone": "M1",
+    "owner": "Runtime",
+    "depends_on": [
+      "U01"
+    ],
+    "title": "Prove the graphics lifecycle",
+    "work": "Implement scoped launch, owned-process cleanup, labwc session and status events. Use a graphical fixture before real apps.",
+    "acceptance": "Launch and close ten times. Duplicate launch denied. Kill fixture and compositor independently. Verify VT restoration and no orphans.",
+    "status": "todo"
+  },
+  {
+    "id": "Q01",
+    "milestone": "M1",
+    "owner": "QA",
+    "depends_on": [
+      "B02"
+    ],
+    "title": "Instrument performance",
+    "work": "Create make bench sampler and JSON report per BENCHMARKS.md. Record baseline Arch controls.",
+    "acceptance": "Memory units, CPU deltas and median verified against synthetic inputs. Sampler cost reported.",
+    "status": "todo"
+  },
+  {
+    "id": "A01",
+    "milestone": "M2",
+    "owner": "Graphics",
+    "depends_on": [
+      "G01",
+      "P01"
+    ],
+    "title": "Qualify Blender",
+    "work": "Package native Blender and required fonts, graphics and input. Execute the complete Blender workflow.",
+    "acceptance": "Scene saves, reopens and renders. Dialog and renderer evidence recorded. No silent acceleration claim.",
+    "status": "todo"
+  },
+  {
+    "id": "A02",
+    "milestone": "M2",
+    "owner": "Applications",
+    "depends_on": [
+      "G01",
+      "P01"
+    ],
+    "title": "Qualify Wireshark offline",
+    "work": "Package Qt plugin and Wireshark with nonprivileged offline operation. Exercise fixture workflow.",
+    "acceptance": "Three packets load, filter, save and reload without network or elevated GUI.",
+    "status": "todo"
+  },
+  {
+    "id": "Q02",
+    "milestone": "M2",
+    "owner": "Security",
+    "depends_on": [
+      "G01"
+    ],
+    "title": "Harden live defaults",
+    "work": "Review profile overlays, tty permissions, logs, services, catalog trust and emergency recovery.",
+    "acceptance": "No default root shell, private keys, unexpected listeners or manifest-provided command execution. Negative tests attached.",
+    "status": "todo"
+  },
+  {
+    "id": "I01",
+    "milestone": "M2",
+    "owner": "Integration",
+    "depends_on": [
+      "A01",
+      "A02",
+      "Q01",
+      "Q02"
+    ],
+    "title": "Publish internal live candidate",
+    "work": "Integrate both apps. Run make smoke, 20 alternating switches, simulated crashes and performance collection.",
+    "acceptance": "Archive bootable v0.1 test ISO and measurements. Save survives switches within one live boot. Reboot persistence not claimed.",
+    "status": "todo"
+  },
+  {
+    "id": "H01",
+    "milestone": "M3",
+    "owner": "Hardware",
+    "depends_on": [
+      "I01"
+    ],
+    "title": "Qualify GPU stacks",
+    "work": "Record reference PCI IDs, driver matrices, firmware, KMS behavior and hotplug. Check at least one supported real PC.",
+    "acceptance": "A physical machine passes Blender and Wireshark. Record unsupported devices and GPU limitations.",
+    "status": "todo"
+  },
+  {
+    "id": "D01",
+    "milestone": "M3",
+    "owner": "Platform",
+    "depends_on": [
+      "I01"
+    ],
+    "title": "Build installed root and layout",
+    "work": "Implement make image, GPT planner, state mounts, verity and UKI generation with test keys.",
+    "acceptance": "Empty disposable VM disk boots read-only root with writable home. Undersized disk rejected. Root modification detected.",
+    "status": "todo"
+  },
+  {
+    "id": "D02",
+    "milestone": "M3",
+    "owner": "Platform",
+    "depends_on": [
+      "D01"
+    ],
+    "title": "Implement installer preview",
+    "work": "Add disk identity checks, preview, explicit confirmation and identity revalidation. VM-only integration initially.",
+    "acceptance": "Wrong disk, changed ID, mounted device, cancellation and interrupted installation tested with disposable disks.",
+    "status": "todo"
+  },
+  {
+    "id": "D03",
+    "milestone": "M3",
+    "owner": "Runtime",
+    "depends_on": [
+      "D01"
+    ],
+    "title": "Persist user state",
+    "work": "Configure authenticated login, first-boot identity, preference migration and bounded ephemeral storage.",
+    "acceptance": "Two VM installs have distinct IDs. Projects and preferences survive reboot. Read-only or full data partition gives recoverable error.",
+    "status": "todo"
+  },
+  {
+    "id": "I02",
+    "milestone": "M3",
+    "owner": "Integration",
+    "depends_on": [
+      "D02",
+      "D03",
+      "H01"
+    ],
+    "title": "Validate installed preview",
+    "work": "Compare installed and live inventory. Run installed performance suite and data recovery tests.",
+    "acceptance": "Document known-good deployment, size calculation and recovery steps. No unapproved physical writes.",
+    "status": "todo"
+  },
+  {
+    "id": "R01",
+    "milestone": "M4",
+    "owner": "Release",
+    "depends_on": [
+      "I02"
+    ],
+    "title": "Implement signed channels",
+    "work": "Create release manifest schema, test trust root, signing pipeline, sequence and expiry checks.",
+    "acceptance": "Reject expired, replayed, malformed, wrong-architecture and modified artifacts. Rotation passes with test keys.",
+    "status": "todo"
+  },
+  {
+    "id": "R02",
+    "milestone": "M4",
+    "owner": "Platform",
+    "depends_on": [
+      "R01"
+    ],
+    "title": "Stage inactive deployment",
+    "work": "Implement verified transfers, slot pairing, free-space and concurrency checks. Preserve data and known-good deployment.",
+    "acceptance": "Interrupt before and after each stage. Current root still boots and incomplete image is never selected.",
+    "status": "todo"
+  },
+  {
+    "id": "R03",
+    "milestone": "M4",
+    "owner": "Platform",
+    "depends_on": [
+      "R02"
+    ],
+    "title": "Implement boot assessment",
+    "work": "Configure counted UKIs, boot success dependency, graphics probe, watchdog tests and manual fallback.",
+    "acceptance": "Broken root, missing module, black screen simulation and failed selector trigger fallback. Healthy trial is blessed.",
+    "status": "todo"
+  },
+  {
+    "id": "R04",
+    "milestone": "M4",
+    "owner": "QA",
+    "depends_on": [
+      "R03"
+    ],
+    "title": "Exercise full update matrix",
+    "work": "Implement make upgrade-test and make recovery-test. Test old-to-new, failed migration, stale channel and interrupted downloads.",
+    "acceptance": "Previous system and user data recover. Failed version quarantined. Trial logs prove boot order.",
+    "status": "todo"
+  },
+  {
+    "id": "R05",
+    "milestone": "M4",
+    "owner": "Applications",
+    "depends_on": [
+      "I02"
+    ],
+    "title": "Define app compatibility reports",
+    "work": "Create certified combination records with host requirements and reason codes. Simulate an app requiring a newer kernel.",
+    "acceptance": "Current host, host upgrade required and unsupported outcomes all tested. Old version remains selectable when appropriate.",
+    "status": "todo"
+  },
+  {
+    "id": "I03",
+    "milestone": "M4",
+    "owner": "Integration",
+    "depends_on": [
+      "R04",
+      "R05"
+    ],
+    "title": "Deliver preview channel",
+    "work": "Execute complete signed upgrade from installed preview to release candidate and rollback.",
+    "acceptance": "Same payload digests across channels. Per-device readiness shown. Offline boot preserved.",
+    "status": "todo"
+  },
+  {
+    "id": "L01",
+    "milestone": "M5",
+    "owner": "Release",
+    "depends_on": [
+      "I03"
+    ],
+    "title": "Prepare public distribution",
+    "work": "Audit sources, SBOM, licenses, branding, firmware, privacy, key custody, support scope and recovery docs.",
+    "acceptance": "make release-check rejects missing provenance, test keys and missing recovery image. List unresolved rights as release blockers.",
+    "status": "todo"
+  },
+  {
+    "id": "L02",
+    "milestone": "M5",
+    "owner": "QA",
+    "depends_on": [
+      "I03"
+    ],
+    "title": "Qualify production hardware",
+    "work": "Repeat performance, suspend, input, shutdown, multiwindow and failed-update tests on each advertised configuration.",
+    "acceptance": "Publish raw measurements and explicit supported combinations. No unsupported claims.",
+    "status": "todo"
+  },
+  {
+    "id": "L03",
+    "milestone": "M5",
+    "owner": "Integration",
+    "depends_on": [
+      "L01",
+      "L02"
+    ],
+    "title": "Promote v1.0",
+    "work": "Run preview soak, incident drill and release review. Prepare signed checksums, known issues and release notes.",
+    "acceptance": "Stable promotion requires release-owner approval. Demonstrate withdrawal and rollback with test artifacts.",
+    "status": "todo"
+  },
+  {
+    "id": "F01",
+    "milestone": "M6",
+    "owner": "Applications",
+    "depends_on": [
+      "L03"
+    ],
+    "title": "Pilot independent app refresh",
+    "work": "Compare versioned Blender runtime with native build for disk, PSS, GPU, update bandwidth and dialogs.",
+    "acceptance": "New version activates on next launch without host change. Host mismatch triggers R05 path. Rollback and preferences tested.",
+    "status": "todo"
+  },
+  {
+    "id": "F02",
+    "milestone": "M6",
+    "owner": "Performance",
+    "depends_on": [
+      "L03"
+    ],
+    "title": "Optimize measured bottlenecks",
+    "work": "Profile boot services, memory, compositor and overhead. Change one variable per build.",
+    "acceptance": "Document control and candidate metrics. Retain only measured improvements preserving qualification.",
+    "status": "todo"
+  },
+  {
+    "id": "F03",
+    "milestone": "M6",
+    "owner": "Security",
+    "depends_on": [
+      "L03"
+    ],
+    "title": "Evaluate optional live capture",
+    "work": "Review distribution capture helper policy and account consent on an isolated synthetic test network.",
+    "acceptance": "Ordinary offline mode still works. No privileged GUI. Grant, revoke and update behavior documented.",
+    "status": "todo"
+  }
+]

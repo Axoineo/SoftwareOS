@@ -1,0 +1,26 @@
+<!--
+SPDX-FileCopyrightText: Copyright © 2026 Axoineo
+SPDX-License-Identifier: CC-BY-4.0
+-->
+
+# Third-party software and notices
+
+At the initial audit (Git revision 4547b3b plus the local planning kit), no vendored dependency source, packaged applications or ISO was present. The Python checks import only standard library modules. These references describe tools and proposed packages. They grant no permission to redistribute a particular build.
+
+| Component | Use | Upstream terms |
+| --- | --- | --- |
+| [GNU Make](https://www.gnu.org/software/make/) | Development command interface | GPL-3.0-or-later |
+| [Rust](https://github.com/rust-lang/rust/tree/1.93.0) and [Cargo](https://github.com/rust-lang/cargo) | Workspace toolchain, rustfmt and Clippy | MIT OR Apache-2.0, individual component notices apply |
+| [CPython](https://docs.python.org/3/license.html) | Planning checks and tests, Python 3.11+ | PSF-2.0 with additional notices for included components |
+| [REUSE CLI](https://github.com/fsfe/reuse-tool) | CI and local checks | GPL-3.0-or-later for the CLI. The 6.3.0 package also declares Apache-2.0, CC0-1.0 and CC-BY-SA-4.0 |
+| [actions/checkout](https://github.com/actions/checkout/blob/main/LICENSE) | CI checkout | MIT |
+| [Blender](https://www.blender.org/about/license/) | Catalog example | GPL-3.0-or-later for Blender as a whole, component terms vary |
+| [Wireshark](https://www.wireshark.org/docs/wsug_html_chunked/ChIntroLicense.html) | Catalog example | GPL-2.0-or-later, review bundled libraries separately |
+| [Archiso](https://gitlab.archlinux.org/archlinux/archiso) | Stock baseline builder and profile | GPL-3.0-or-later |
+| [QEMU](https://www.qemu.org/) | Disposable VM tests | GPL-2.0-only and component-specific licenses, including GPL-2.0-or-later, LGPL, BSD and MIT |
+| [EDK II OVMF](https://github.com/tianocore/edk2) | UEFI firmware and variable template | Arch package lists BSD-2-Clause-Patent, Apache-2.0 and MIT |
+| [Linux kernel](https://docs.kernel.org/process/license-rules.html) | Archiso baseline | GPL-2.0-only with file-specific terms and syscall exception where indicated |
+
+Arch Linux packages have individual terms. See [Arch policies](https://terms.archlinux.org/). Remote badges and links in the README are external references. Review any assets before caching or bundling them.
+
+For each import record its path, exact version or revision, origin, digest, holders, SPDX expression, local changes, notice locations and corresponding source here or in a linked manifest. Preserve upstream headers, COPYING, NOTICE, exceptions and attribution files. Include required texts in LICENSES and ship notices with the relevant artifacts. Follow the [release checklist](docs/RELEASING.md).
