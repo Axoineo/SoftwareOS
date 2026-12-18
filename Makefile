@@ -7,14 +7,14 @@ export PYTHONDONTWRITEBYTECODE := 1
 CARGO_FLAGS := --workspace --locked --offline
 
 # Replace each entry with a real, tested recipe in its owning ticket.
-pending := resolve:B02 iso:B02 smoke:I01 bench:Q01 image:D01 \
+pending := smoke:I01 bench:Q01 image:D01 \
            upgrade-test:R04 recovery-test:R04 release-check:L01
 unavailable := $(foreach pair,$(pending),$(firstword $(subst :, ,$(pair))))
 
-.PHONY: help setup check check-plan format lint test build clean vm $(unavailable)
+.PHONY: help setup check check-plan format lint test build clean vm resolve iso rebuild-check $(unavailable)
 
 help:
-	@echo "Development: setup check check-plan format lint test build clean vm"
+	@echo "Development: setup check check-plan format lint test build clean vm resolve iso rebuild-check"
 	@echo "Unavailable (target:ticket): $(pending)"
 
 setup:
@@ -29,6 +29,7 @@ check: setup check-plan lint test
 check-plan:
 	$(PYTHON) tools/check_licenses.py
 	$(PYTHON) SoftwareOS/tools/check.py
+	$(PYTHON) -m unittest discover -s tests/build
 	$(PYTHON) -m unittest discover -s tests/vm
 	cd SoftwareOS && $(PYTHON) -m unittest discover -s tests
 
@@ -50,6 +51,15 @@ clean:
 
 vm:
 	$(PYTHON) tests/vm/boot.py
+
+resolve:
+	$(PYTHON) build/resolve.py
+
+iso:
+	$(PYTHON) build/image.py
+
+rebuild-check:
+	$(PYTHON) build/image.py --compare
 
 $(unavailable):
 	@echo "make $@ is unavailable. See ticket $(patsubst $@:%,%,$(filter $@:%,$(pending)))." >&2

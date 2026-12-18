@@ -27,7 +27,9 @@ for name in files.decode().split("\0"):
     elif path.suffix in {
         ".py", ".sh", ".bash", ".rs", ".c", ".h", ".cpp", ".go", ".js",
         ".ts", ".toml", ".yaml", ".yml", ".service", ".conf",
-    } or name == "build/bootstrap" or path.name in {".gitignore", "PKGBUILD", "Makefile", "Dockerfile"}:
+    } or name in {"build/bootstrap", "profiles/live/packages.x86_64"} or path.name in {
+        ".gitignore", "PKGBUILD", "Makefile", "Dockerfile",
+    }:
         expected = GPL
     else:
         continue

@@ -5,6 +5,45 @@ SPDX-License-Identifier: CC-BY-4.0
 
 # SoftwareOS progress
 
+## B02 · Freeze package closure
+
+**Inventory acceptance passed locally on 18 December 2026.** On `b02/package-closure` based on `0e4e1ba`, two clean rootless builds produced identical lists of 204 installed packages. Both lists match the [lock](locks/arch-x86_64.json). The ISO hashes differ. The test establishes package inventory repeatability only.
+
+| Evidence | Result |
+| --- | --- |
+| Snapshot | Arch Linux Archive, 16 December 2026, core and extra, x86-64. Verified all 217 package signatures, including 13 builder-only packages. |
+| Lock SHA-256 | `88e4c9586214e49f11c608ac6985d2323febd72f8f6c1c97d70734e1634b12e6` |
+| Both package lists | `5edf9a445114278be7458b6eaa330ea8ee2c8234c15fc56a0c0e120683469a6f` (SHA-256) |
+| First ISO | `out/b02/build-z_1sik9u/artifacts/` · SHA-256 `dff69ef941d414bce897e3bb46991f7e10632931c5a784fa215ac6d8776da23c` |
+| Second ISO | `out/b02/build-onu8bs2w/artifacts/` · SHA-256 `5fcf3e31d48a96192022db14efc74fc4e9bb335b7aef7319f59ff46ffe32e6f7` |
+| Size and environment | 522,530,816 bytes each. Arch Linux x86-64, Archiso 92-1, pacstrap from arch-install-scripts 32-1, GRUB 2.16 and Linux 7.3.8.arch1-1. |
+
+### Verification
+
+Local `make check` passed with 19 Python tests, two Rust tests, formatting and Clippy. REUSE lint passed for 123 files. Rust 1.93.0 and REUSE 6.3.0 ran from the private `out/tooling/` installation. The local `out/b02/B02-evidence.zip` contains build input digests, signed indexes, inventories, filtered logs and both VM reports. The ISOs and evidence stay outside Git.
+
+Follow the [B02 procedure](DEVELOPMENT.md#b02-locked-live-image) and [ADR 0002](docs/adr/0002.md). The initial cache used local packages, an Arch mirror and the archive, checked against the pinned databases. Interrupted downloads were resumed. The only version change from B01 was libxslt, from 1.1.45-5 to the snapshot's 1.1.45-3.
+
+```sh
+# Licensed under GPL-3.0-or-later
+make resolve
+make rebuild-check
+cmp out/b02/build-{z_1sik9u,onu8bs2w}/artifacts/pkglist.x86_64.txt
+make vm ISO=out/b02/build-z_1sik9u/artifacts/softwareos-2026.12.16-x86_64.iso ISO_SHA256=dff69ef941d414bce897e3bb46991f7e10632931c5a784fa215ac6d8776da23c
+```
+
+- Verified both sets of SHA-256 checksums and both signed databases with distinct disposable keys. Every database entry matched the locked version, package digest and detached signature digest. Appending one byte invalidated each database signature.
+- Mixed repository dates failed the fixture test. Separate one-byte changes to copies of the real acl package and its detached signature both stopped resolution. A clean checkout with the proposed changes passed `make check` and REUSE lint. With no cached inputs, `make iso` stopped before staging a worker.
+- Ran `python3 -B tests/build/inspect_iso.py "$ARTIFACTS"` on both outputs with the locked erofs-utils package's `dump.erofs` on PATH. Both had the SoftwareOS login banner and hostname, locked root account, disabled cloud-init and masked SSH service and socket.
+
+### Boot and limitations
+
+The first `make vm` run overlapped the second build. The UEFI guest reached the multi-user target, but systemd timed out waiting for ttyS0 and failed to start Namespace Resource Manager. The harness correctly recorded a failure after 300 seconds in `out/b02/run-18fy9gx0/`.
+
+**UEFI boot passed on the retry.** On 18 December the same first ISO and command ran without a concurrent build. QEMU 11.1.4 with TCG, two vCPUs, 1536 MiB and OVMF reached `SoftwareOS 7.3.8-arch1-1 (ttyS0)` and `softwareos login:` in 150.25 seconds. The harness stopped there. See `out/b02/run-_6a6q_tx/` for the report, commands and serial log. No guest login was attempted. The cause of the earlier timeout remains unconfirmed. Only the first ISO was booted.
+
+The successful run reported a clocksource watchdog timeout and missing wireless regulatory database. Build warnings included device permissions, preserved issue and shadow files, absent upstream sync databases during local inventory generation, optional firmware and a GRUB SBAT level mismatch. Secure Boot and physical hardware remain untested. These unsigned development ISOs contain no selector or user session. Keep the binaries private. For rollback, discard the worker and guest state and return to the stock B01 control. No host packages, boot entries or disks were installed or reconfigured.
+
 ## B01 · UEFI baseline boot
 
 **Passed locally on 17 December 2026** on `b01/uefi-baseline` after the S01 checks. The stock Archiso baseline booted from a read-only virtual CD to `Arch Linux 7.3.8-arch1-1 (ttyS0)` and `archlinux login:`. The guest was stopped at that prompt. No login, installation or physical-device test was performed.
@@ -34,7 +73,9 @@ make vm ISO=out/b01/baseline/archlinux-baseline-2026.12.17-x86_64.iso ISO_SHA256
 
 Earlier build attempts stopped on worker setup, missing detached package signatures and a missing worker account. The final build retained signature checks. An initial guest run was interrupted because the kernel banner was hidden. The successful run added `console=tty0 console=ttyS0,115200n8 loglevel=7` to GRUB in memory. The serial log confirms the UEFI firmware, kernel, Archiso root mount and login. Build warnings concerned device permissions, a shadow file update and optional firmware. The guest reported a clocksource watchdog timeout and a missing wireless regulatory database. The stock image starts SSH, so keep the test isolated.
 
-The baseline is unsigned and internal. No SoftwareOS features, reproducible snapshot, acceleration or physical hardware support are claimed. To roll back, stop the disposable guest and discard its private variables. The host boot path and packages were never changed. The [backlog](SoftwareOS/backlog.json) now lists B02, C01 and P01 as ready. Remote CI and merge remain pending.
+The baseline is unsigned and internal. No SoftwareOS features, reproducible snapshot, acceleration or physical hardware support are claimed. To roll back, stop the disposable guest and discard its private variables. The host boot path and packages were never changed. B01 made B02 dependency-ready.
+
+The commit `58a5e5f` contains licensing, S01 and B01. Commit `0e4e1ba` moves artwork to [assets/branding](assets/branding/README.md) and updates references. All 76 artwork and notice files retained their original Git blob contents. The remote branch `b01/uefi-baseline` matched the local tip. [Workspace](https://github.com/Axoineo/SoftwareOS/actions/runs/50116862318) and [Licensing](https://github.com/Axoineo/SoftwareOS/actions/runs/50116862377) passed for that tip. No merge to main was performed.
 
 ## S01 · Workspace and safety boundaries
 

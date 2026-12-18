@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: Copyright © 2026 Axoineo
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-"""Boot a stock Archiso baseline through OVMF, with only disposable state."""
+"""Boot Archiso or SoftwareOS through OVMF, with only disposable state."""
 import argparse
 import hashlib
 import json
@@ -76,7 +76,7 @@ def qemu_command(iso, rom, variables, accel):
 # Ctrl-E goes to its end and Ctrl-X boots it. The ISO stays read-only.
 KEY_DELAY = 0.08
 SCREEN_DELAY = 0.5
-MENU = b"Arch Linux (x86_64, UEFI)"
+BRANDS = (b"Arch Linux", b"SoftwareOS")
 CONSOLE = b" console=tty0 console=ttyS0,115200n8 loglevel=7"
 EDIT = b"\x0e" * 3 + b"\x05" + CONSOLE + b"\x18"
 
@@ -109,7 +109,10 @@ def observe(proc, log, timeout):
             tail = (tail + chunk)[-16384:]
             if any(fatal in tail for fatal in (b"Kernel panic", b"emergency shell", b"Press any key to continue")):
                 raise RuntimeError(f"guest failed while waiting for {stage}")
-            if stage == "UEFI menu" and MENU in tail:
+            if stage == "UEFI menu":
+                brand = next((name for name in BRANDS if name + b" (x86_64, UEFI)" in tail), None)
+                if not brand:
+                    continue
                 stage, keys, tail = "GRUB editor", b"e", b""
                 next_key = time.monotonic() + SCREEN_DELAY
             elif stage == "GRUB editor" and b"initramfs-linux.img" in tail:
@@ -119,21 +122,23 @@ def observe(proc, log, timeout):
                 next_key = time.monotonic() + SCREEN_DELAY
             elif stage == "Linux kernel" and not keys and b"Linux version " in tail:
                 stage, tail = "serial login", tail.split(b"Linux version ", 1)[1]
-            if stage == "serial login" and re.search(rb"Arch Linux [^\r\n]*ttyS0[^\r\n]*[\r\n]+.*?login:", tail, re.S):
-                return
+            if stage == "serial login" and re.search(
+                brand + rb" [^\r\n]*ttyS0[^\r\n]*[\r\n]+.*?login:", tail, re.S
+            ):
+                return brand.decode()
     raise TimeoutError(f"no {stage} within {timeout}s")
 
 
 def run(args):
     if not args.iso:
-        raise ValueError("set ISO and ISO_SHA256 from build/bootstrap (see DEVELOPMENT.md)")
+        raise ValueError("set ISO and ISO_SHA256 from the builder (see DEVELOPMENT.md)")
     iso = Path(args.iso).resolve()
     checksum = verify_iso(iso, args.sha256)
     rom, template = firmware(args.code, args.vars)
-    root = Path("out/b01").resolve()
+    root = Path("out/b02" if iso.name.startswith("softwareos-") else "out/b01").resolve()
     root.mkdir(parents=True, exist_ok=True)
     folder = Path(tempfile.mkdtemp(prefix="run-", dir=root))
-    print(f"B01 evidence: {folder}", flush=True)
+    print(f"VM evidence: {folder}", flush=True)
     variables = folder / "OVMF_VARS.fd"
     shutil.copyfile(template, variables)
     command = qemu_command(iso, rom, variables, args.accel)
@@ -151,7 +156,7 @@ def run(args):
         with (folder / "serial.log").open("wb", buffering=0) as log, (folder / "qemu.log").open("wb") as errors:
             with subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=errors) as proc:
                 try:
-                    observe(proc, log, args.timeout)
+                    report["system"] = observe(proc, log, args.timeout)
                     report["status"] = "passed"
                 finally:
                     proc.terminate()
@@ -165,7 +170,7 @@ def run(args):
     finally:
         report["elapsed_seconds"] = round(time.monotonic() - started, 2)
         (folder / "report.json").write_text(json.dumps(report, indent=2) + "\n")
-    print("B01 passed: Arch Linux serial login reached")
+    print(f"VM passed: {report['system']} serial login reached")
 
 
 def main():
@@ -182,7 +187,7 @@ def main():
     try:
         run(args)
     except (OSError, RuntimeError, ValueError, subprocess.CalledProcessError) as exc:
-        sys.exit(f"B01 boot failed: {exc}")
+        sys.exit(f"VM boot failed: {exc}")
 
 
 if __name__ == "__main__":

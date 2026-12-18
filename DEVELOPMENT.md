@@ -23,16 +23,19 @@ The current workspace needs no external Rust crates or Python packages for these
 | --- | --- |
 | `make help` | Show available commands and ticket assignments |
 | `make setup` | Check prerequisites and inspect locked workspace metadata |
-| `make check-plan` | Check license policy, backlog dependencies, both TOML fixtures, the VM harness and the planning tests without Rust |
+| `make check-plan` | Check license policy, backlog dependencies, the lock and profile, VM harness and planning fixtures without Rust |
 | `make format` | Apply rustfmt to workspace sources |
 | `make lint` | Check formatting and run Clippy with warnings denied |
 | `make test` | Run Cargo tests, including actual failing Make invocations |
 | `make check` | Verify prerequisites, then run planning checks, lint and Rust tests |
 | `make build` | Compile all current Cargo targets, presently the contract tests |
-| `make vm` | Verify a supplied baseline digest and boot it in a headless UEFI guest. See [B01](#b01-baseline-boot). |
+| `make resolve` | Fetch missing snapshot files and verify the complete reviewed package lock |
+| `make iso` | Verify the cached inputs offline and make one development ISO in a new disposable root |
+| `make rebuild-check` | Make two independent images and compare their installed packages with the lock and each other |
+| `make vm` | Verify a supplied ISO digest and boot it in a headless UEFI guest. See [B01](#b01-baseline-boot). |
 | `make clean` | Clear the local Cargo target directory, keeping image and evidence files under `out/` |
 
-The [Makefile](Makefile) registers pending work. Each pending command fails with its ticket ID. B02 owns `resolve` and `iso`, Q01 owns `bench`, I01 owns `smoke`, D01 owns `image`, R04 owns `upgrade-test` and `recovery-test`, and L01 owns `release-check`. Replace a pending entry and its [negative test](tests/commands.rs) together. Keep image creation, disk operations and release signing out of ordinary checks.
+The [Makefile](Makefile) registers pending work. Each pending command fails with its ticket ID. Q01 owns `bench`, I01 owns `smoke`, D01 owns `image`, R04 owns `upgrade-test` and `recovery-test`, and L01 owns `release-check`. Replace a pending entry and its [negative test](tests/commands.rs) together. Keep image creation, disk operations and release signing out of ordinary checks.
 
 ## B01 baseline boot
 
@@ -67,6 +70,22 @@ The runner defaults to software emulation (`ACCEL=tcg`), two vCPUs and 1536 MiB.
 Only a fresh copy of the firmware variables is writable. The guest gets a read-only CD, no attached data disk, no shared folders and no NIC. The runner edits the stock GRUB entry in memory to add the serial console and kernel information messages for this boot. It requires the x86-64 UEFI menu, Linux kernel output and an Arch login on ttyS0. The runner targets the Archiso 92 GRUB layout. It fails on an unexpected menu, early exit, panic or 300-second timeout. The VM stops at the login prompt without signing in.
 
 Each launch stores `serial.log`, `qemu.log`, `SHA256SUMS`, `command.txt` and `report.json` under a new `out/b01/run-*` directory. The report includes QEMU arguments, firmware hashes and GRUB input. Use `make vm` for a replay with clean variables. Review logs and paths before sharing. Running `make check` uses only local fixtures and pipes, with no guest launch or downloads.
+
+## B02 locked live image
+
+Use a disposable x86-64 Arch Linux worker with reviewed sources and a private checkout. Run as an ordinary user with Bash, GNU Make, Python 3.11+, pacman, archlinux-keyring, curl, GnuPG including gpgv, bsdtar, util-linux and shadow. The worker needs user namespaces and subordinate UID and GID ranges with working `newuidmap` and `newgidmap`. Keep host storage devices, personal files and production keys away from this worker. Never substitute sudo if namespace setup fails.
+
+1. Review [the snapshot](locks/snapshot.toml), [package roots](profiles/live/packages.x86_64) and [lock](locks/arch-x86_64.json). Run `make resolve` with HTTPS access to the Arch Linux Archive. Save the verified `out/b02/inputs/` databases and `out/b02/cache/` packages and detached signatures together. A changed file stops resolution. Investigate the mismatch and quarantine the suspect copy before retrying.
+2. Disconnect the worker. Run `make iso` for a single build or `make rebuild-check` for the two-build acceptance test. Each run prints its own `out/b02/build-*/` directory. Inspect `build.log` and `command.txt`. A failed build can leave a partial worker directory. Retain logs and discard the disposable worker after testing.
+3. In each completed `artifacts/` directory, run `sha256sum -c SHA256SUMS`. Retain the trusted build output separately. The printed ISO digest identifies this specific build.
+4. From the checkout root, run `python3 -B tests/build/inspect_iso.py "$ARTIFACTS"` for each trusted local artifacts directory. Set `ARTIFACTS` to its path and provide `dump.erofs` from erofs-utils on PATH. The check uses temporary space for one live filesystem, compares package records and signatures against the checkout, verifies the local database signature and reads the live overlay without mounting it. The public key from the build checks internal consistency only.
+5. Once image construction finishes, use the ISO and SHA-256 values printed by the builder with `make vm ISO="$ISO" ISO_SHA256="$ISO_SHA256"`. For a SoftwareOS image, inspect `out/b02/run-*/report.json` and `serial.log` for a SoftwareOS UEFI menu, kernel and ttyS0 login. The guest has no interactive user yet.
+
+The [build decision](docs/adr/0002.md) explains the trust boundary and what the comparison proves. These are internal development images. Complete [source and distribution review](docs/RELEASING.md) before sharing any image.
+
+### Refresh the snapshot
+
+Choose a single archive day and independently check both database hashes. Update both dates and digests in `locks/snapshot.toml` together. Start with a fresh `out/b02/` in a new worker. Run `python3 build/resolve.py --update` to propose a replacement lock. Review additions, removals, provider choices, licenses, signatures and source availability. Repeat `make resolve`, `make check`, `make rebuild-check` and the VM test. Keep the previous revision and matching cache for rollback. Changing a live package root or builder tool also requires a reviewed lock refresh.
 
 ## Development workflow
 

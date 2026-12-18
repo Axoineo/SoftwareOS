@@ -7,6 +7,14 @@ SPDX-License-Identifier: CC-BY-4.0
 
 At the initial audit (Git revision 4547b3b plus the local planning kit), no vendored dependency source, packaged applications or ISO was present. The Python checks import only standard library modules. These references describe tools and proposed packages. They grant no permission to redistribute a particular build.
 
+## Arch packages and build inputs
+
+The [B02 lock](locks/arch-x86_64.json) records each package's base, version, architecture, reported licenses, signing fingerprint and hashes. Combine the top-level archive URL, repository name, `os/x86_64/` and filename to retrieve a binary. The `live` flag records installed package membership. Builder tools can also contribute files to the medium, including GRUB boot code. Inspect the complete ISO before distribution.
+
+The [worker](build/worker.sh) selects an existing mount routine in its temporary copy of Arch's GPL-2.0-only `pacstrap` from `arch-install-scripts`. The [image builder](build/image.py) adapts the upstream GPL-3.0-or-later Archiso baseline in that workspace. Both original packages remain intact in the cache. Retain the upstream licenses and source, local modifications, build scripts, corresponding sources and any required notices for distributed components. Reported package metadata is only the starting point for that review.
+
+## Tools and planned applications
+
 | Component | Use | Upstream terms |
 | --- | --- | --- |
 | [GNU Make](https://www.gnu.org/software/make/) | Development command interface | GPL-3.0-or-later |
