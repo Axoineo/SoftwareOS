@@ -43,7 +43,7 @@
     "title": "Implement trusted catalog",
     "work": "Build crates/catalog and parity tests against supplied TOML files. Add safe path and ownership checks.",
     "acceptance": "Reject invalid version, writable executable, traversal, unknown keys and duplicate IDs. Missing package disables only that entry.",
-    "status": "todo"
+    "status": "done"
   },
   {
     "id": "P01",

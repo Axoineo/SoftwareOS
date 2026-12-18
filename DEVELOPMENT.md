@@ -15,20 +15,20 @@ make setup
 make check
 ```
 
-The current workspace needs no external Rust crates or Python packages for these checks. [REUSE lint](CONTRIBUTING.md) runs separately in licensing CI.
+Run `make setup` before the first build and after a lockfile change. It fetches the exact Rust dependencies from [Cargo.lock](Cargo.lock). Provision the same Cargo cache on offline workers. The checks use the Python standard library. [REUSE lint](CONTRIBUTING.md) runs separately in licensing CI.
 
 ## Command reference
 
 | Command | Scope |
 | --- | --- |
 | `make help` | Show available commands and ticket assignments |
-| `make setup` | Check prerequisites and inspect locked workspace metadata |
+| `make setup` | Check prerequisites, fetch locked crates and inspect workspace metadata |
 | `make check-plan` | Check license policy, backlog dependencies, the lock and profile, VM harness and planning fixtures without Rust |
 | `make format` | Apply rustfmt to workspace sources |
 | `make lint` | Check formatting and run Clippy with warnings denied |
 | `make test` | Run Cargo tests, including actual failing Make invocations |
 | `make check` | Verify prerequisites, then run planning checks, lint and Rust tests |
-| `make build` | Compile all current Cargo targets, presently the contract tests |
+| `make build` | Compile the catalog library and all workspace test targets |
 | `make resolve` | Fetch missing snapshot files and verify the complete reviewed package lock |
 | `make iso` | Verify the cached inputs offline and make one development ISO in a new disposable root |
 | `make rebuild-check` | Make two independent images and compare their installed packages with the lock and each other |
@@ -86,6 +86,12 @@ The [build decision](docs/adr/0002.md) explains the trust boundary and what the 
 ### Refresh the snapshot
 
 Choose a single archive day and independently check both database hashes. Update both dates and digests in `locks/snapshot.toml` together. Start with a fresh `out/b02/` in a new worker. Run `python3 build/resolve.py --update` to propose a replacement lock. Review additions, removals, provider choices, licenses, signatures and source availability. Repeat `make resolve`, `make check`, `make rebuild-check` and the VM test. Keep the previous revision and matching cache for rollback. Changing a live package root or builder tool also requires a reviewed lock refresh.
+
+## C01 trusted catalog
+
+The [catalog contract](docs/adr/0003.md) defines the eight fields, trust checks and failure handling. Run `cargo test --locked --offline -p softwareos-catalog` after setup. The unit tests read the supplied manifests directly, exercise disposable files with the test user's UID and simulate package availability. Production always checks UID 0.
+
+On Arch, separately run `cargo test --locked --offline -p softwareos-catalog local_arch_package_queries -- --ignored` to check the installed pacman client and its owner through read-only queries. The ordinary CI worker has no Arch package database. Neither test launches an application.
 
 ## Development workflow
 

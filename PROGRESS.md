@@ -5,6 +5,17 @@ SPDX-License-Identifier: CC-BY-4.0
 
 # SoftwareOS progress
 
+## C01 · Trusted application catalog
+
+**Passed locally on 18 December 2026** on `c01/trusted-catalog` based on B02 revision `f2df3ee`. The [Rust catalog](crates/catalog/src/lib.rs) accepts the two supplied profiles and returns availability in ID order. [ADR 0003](docs/adr/0003.md) defines the schema, system paths and trust assumptions.
+
+- In a clean local clone with the proposed changes, Rust 1.93.0, Arch Linux x86-64 and a prefilled Cargo cache, `CARGO_NET_OFFLINE=true` was set for `make setup`, `make check` and `make build`. All passed. The 8.51-second check ran 19 Python tests, eight catalog tests, two command tests, rustfmt and Clippy. The checks left the staged source unchanged.
+- The [catalog tests](crates/catalog/src/tests.rs) covered both manifests, invalid version and types, extra fields, duplicate IDs, traversal, shell commands, missing files, symlinks, unsafe permissions, wrong filesystem or package owners and failed package queries. Removing wireshark-cli from the simulated inventory disabled Wireshark and left Blender available.
+- The Arch-only test is excluded from generic CI. Running `cargo test --locked --offline -p softwareos-catalog local_arch_package_queries -- --ignored` separately confirmed the installed pacman package and its ownership of `/usr/bin/pacman`.
+- Checked all 15 archived crate hashes and license declarations against [Cargo.lock](Cargo.lock) and the [inventory](THIRD_PARTY_LICENSES.md#rust-catalog-dependencies). The Linux catalog tree uses six external crates. Lockfile SHA-256 was `d37a2f3a26d832e7d2f91a845509da46a56650fd66d0d307181419611e469080`. REUSE lint passed for 127 files.
+
+This is library validation. The production catalog has not been installed in the live image. No real Blender or Wireshark session was launched. U01 can now integrate the catalog with an ordinary-user selector. P01 and Q01 are also ready. Revert the catalog, workspace metadata and lock together to return to the B02 build.
+
 ## B02 · Freeze package closure
 
 **Inventory acceptance passed locally on 18 December 2026.** On `b02/package-closure` based on `0e4e1ba`, two clean rootless builds produced identical lists of 204 installed packages. Both lists match the [lock](locks/arch-x86_64.json). The ISO hashes differ. The test establishes package inventory repeatability only.

@@ -13,6 +13,20 @@ The [B02 lock](locks/arch-x86_64.json) records each package's base, version, arc
 
 The [worker](build/worker.sh) selects an existing mount routine in its temporary copy of Arch's GPL-2.0-only `pacstrap` from `arch-install-scripts`. The [image builder](build/image.py) adapts the upstream GPL-3.0-or-later Archiso baseline in that workspace. Both original packages remain intact in the cache. Retain the upstream licenses and source, local modifications, build scripts, corresponding sources and any required notices for distributed components. Reported package metadata is only the starting point for that review.
 
+## Rust catalog dependencies
+
+[Cargo.lock](Cargo.lock) records exact versions, registries and archive checksums. The following declarations come from the locked crates' package manifests. The catalog enables TOML parsing with the standard library and Serde. Run `cargo tree --locked --offline -p softwareos-catalog` after setup to confirm the active tree.
+
+| Use | Crates | Declared terms |
+| --- | --- | --- |
+| Direct parser | toml | MIT OR Apache-2.0 |
+| Active dependencies | serde_core, serde_spanned, toml_datetime, toml_parser | MIT OR Apache-2.0 |
+| Active dependency | winnow | MIT |
+| Additional locked dependencies outside the current Linux build tree | equivalent, hashbrown, indexmap, proc-macro2, quote, serde_derive, syn, toml_writer | MIT OR Apache-2.0 |
+| Additional locked dependency | unicode-ident | (MIT OR Apache-2.0) AND Unicode-3.0 |
+
+No crate source is vendored. Before shipping a linked runtime, collect the selected upstream license texts, copyright notices and any applicable NOTICE files from the exact source archives. Preserve applicable Unicode notices. Include the matching build inputs and sources in the distribution review.
+
 ## Tools and planned applications
 
 | Component | Use | Upstream terms |
