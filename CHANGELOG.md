@@ -7,6 +7,7 @@ SPDX-License-Identifier: CC-BY-4.0
 
 ## Unreleased
 
+- Added a Rust catalog for reviewed Blender and offline Wireshark profiles, with filesystem and Arch package ownership checks.
 - Added a dated Arch package lock, SoftwareOS live profile, signed local build repository and two-build inventory check. Moved artwork to `assets/branding/`.
 - Added the stock Archiso baseline builder and an isolated UEFI boot test with ISO verification, private firmware variables and serial login evidence.
 - Established a Rust workspace and command checks with a pinned toolchain, offline Cargo builds and read-only development CI.

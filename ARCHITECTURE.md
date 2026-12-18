@@ -5,7 +5,7 @@ SPDX-License-Identifier: CC-BY-4.0
 
 # SoftwareOS architecture
 
-The workspace covers image construction, development commands and planning inputs. The following architecture describes the target system. [ADR 0001](docs/adr/0001.md) records the initial choices and exclusions.
+The workspace covers image construction, catalog validation, development commands and planning inputs. The following architecture describes the target system. [ADR 0001](docs/adr/0001.md) records the initial choices and exclusions.
 
 ## One primary session
 
@@ -17,7 +17,7 @@ The workspace covers image construction, development commands and planning input
 
 ## Trust and data
 
-The [catalog fixtures](SoftwareOS/catalog/) describe Blender and offline Wireshark. C01 will validate the schema, ownership, unique IDs, executable paths and packages. A missing package disables its own entry. Manifest data cannot supply shell commands or request privileges. Applications run with the user's file access. The session supervisor cannot install packages or modify boot entries.
+The [catalog fixtures](SoftwareOS/catalog/) describe Blender and offline Wireshark. The [C01 catalog](docs/adr/0003.md) validates the schema, ownership, unique IDs, executable paths and packages. A missing package disables its own entry. Manifest data cannot supply shell commands or request privileges. Applications run with the user's file access. The session supervisor cannot install packages or modify boot entries.
 
 ## Building and updating
 

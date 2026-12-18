@@ -11,20 +11,23 @@ pending := smoke:I01 bench:Q01 image:D01 \
            upgrade-test:R04 recovery-test:R04 release-check:L01
 unavailable := $(foreach pair,$(pending),$(firstword $(subst :, ,$(pair))))
 
-.PHONY: help setup check check-plan format lint test build clean vm resolve iso rebuild-check $(unavailable)
+.PHONY: help setup prerequisites check check-plan format lint test build clean vm resolve iso rebuild-check $(unavailable)
 
 help:
 	@echo "Development: setup check check-plan format lint test build clean vm resolve iso rebuild-check"
 	@echo "Unavailable (target:ticket): $(pending)"
 
-setup:
+setup: prerequisites
+	cargo fetch --locked
+	cargo metadata --locked --offline --format-version 1 >/dev/null
+
+prerequisites:
 	@$(PYTHON) tools/check_toolchain.py
 	@git --version
 	@cargo fmt --version
 	@cargo clippy --version
-	cargo metadata --locked --offline --format-version 1 >/dev/null
 
-check: setup check-plan lint test
+check: prerequisites check-plan lint test
 
 check-plan:
 	$(PYTHON) tools/check_licenses.py
