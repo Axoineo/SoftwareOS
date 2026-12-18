@@ -18,7 +18,7 @@ SoftwareOS is an Arch Linux distribution in development for x86-64 UEFI PCs. Its
 
 The first live demo will start at a keyboard-driven selector. Open Blender, save a scene and close it. Choose Wireshark, inspect an offline capture and return to the selector. Reopen the scene in the same boot. Dialogs, child processes and secondary windows belong to the active session. Switching applications should require no reboot.
 
-**Current status** — The unmodified Archiso baseline reached a serial login under UEFI in QEMU. [View the boot evidence](PROGRESS.md) or [repeat the VM test](DEVELOPMENT.md#b01-baseline-boot). The SoftwareOS selector, application sessions and installable image are still planned. Hardware support and performance remain unverified.
+**Current status** — The SoftwareOS development ISO reached a serial login prompt under UEFI in QEMU. Two clean builds installed the same 204 package versions. [View the test evidence](PROGRESS.md) or [build and test the live image](DEVELOPMENT.md#b02-locked-live-image). The selector, application sessions and installer are still planned. Hardware support and performance remain unverified.
 
 ## Design
 

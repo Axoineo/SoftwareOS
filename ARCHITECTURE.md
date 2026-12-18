@@ -5,7 +5,7 @@ SPDX-License-Identifier: CC-BY-4.0
 
 # SoftwareOS architecture
 
-The current workspace tests development commands and planning inputs. The following architecture describes the target system. [ADR 0001](docs/adr/0001.md) records the initial choices and exclusions.
+The workspace covers image construction, development commands and planning inputs. The following architecture describes the target system. [ADR 0001](docs/adr/0001.md) records the initial choices and exclusions.
 
 ## One primary session
 
@@ -21,6 +21,6 @@ The [catalog fixtures](SoftwareOS/catalog/) describe Blender and offline Wiresha
 
 ## Building and updating
 
-B01 starts with a disposable UEFI guest. B02 will lock the full Arch package closure, including repository date, signatures, hashes and source provenance. Compare inventories across clean builds. A baseline boot is separate from a working SoftwareOS session.
+B01 starts with a disposable UEFI guest. [B02](docs/adr/0002.md) locks a dated Arch snapshot, package bases, versions, hashes and signing fingerprints. An offline worker creates a signed local repository and compares the installed package inventories from two clean builds. The live session and ordinary user login are future work.
 
 Installed deployments will share the same verified inputs as the live image. Keep state and user data separate from two system slots. Stage a signed candidate in the inactive slot, verify its dm-verity root and matching systemd-boot kernel image, then trial boot. Promote only after storage, graphics and selector health checks pass. Preserve the previous working deployment after a failure. Rolling updates must keep the kernel, drivers, applications and shared libraries compatible.

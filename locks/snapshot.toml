@@ -1,0 +1,11 @@
+# SPDX-FileCopyrightText: Copyright © 2026 Axoineo
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+# Pin both databases together. Date changes require a complete lock refresh.
+[core]
+date = "2026-12-16"
+sha256 = "14324250d60351fb0d50f936704c28c8c146b51d7dfea3b7f9e8ae0767fc3448"
+
+[extra]
+date = "2026-12-16"
+sha256 = "215de5bc0604c034f3747d522f05d6fa005ca2f8e4f80b78faa81d8fe7c8bffa"

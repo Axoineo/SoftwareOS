@@ -31,7 +31,7 @@
     "title": "Freeze package closure",
     "work": "Implement make resolve and make iso, local signed repo, dependency lock, baseline overlays and clean rebuild comparison.",
     "acceptance": "Two clean builds match inventories. Mixed dates and tampered package fixtures fail.",
-    "status": "todo"
+    "status": "done"
   },
   {
     "id": "C01",

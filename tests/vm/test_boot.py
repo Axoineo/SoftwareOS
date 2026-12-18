@@ -107,13 +107,17 @@ send(b'Linux version 7.3.8\\nArch Linux 7.3.8 (ttyS0)\\r\\narchiso login: ')
             patch.object(boot, "KEY_DELAY", 0),
             patch.object(boot, "SCREEN_DELAY", 0),
         ):
-            command.return_value = [sys.executable, "-c", f"edit={boot.EDIT!r}\n" + guest]
-            boot.run(args)
+            for brand in ("Arch Linux", "SoftwareOS"):
+                command.return_value = [
+                    sys.executable, "-c", f"edit={boot.EDIT!r}\n" + guest.replace("Arch Linux", brand)
+                ]
+                boot.run(args)
             command.return_value = [sys.executable, "-c", "print('Kernel panic')"]
             with self.assertRaises(RuntimeError):
                 boot.run(args)
         reports = [json.loads(p.read_text()) for p in self.root.glob("out/b01/run-*/report.json")]
-        self.assertCountEqual([r["status"] for r in reports], ["passed", "failed"])
+        self.assertCountEqual([r["status"] for r in reports], ["passed", "passed", "failed"])
+        self.assertCountEqual([r.get("system") for r in reports], ["Arch Linux", "SoftwareOS", None])
         self.assertEqual(nvram.read_bytes(), bytes(540672))
 
     def test_silent_or_early_exit_is_not_success(self):

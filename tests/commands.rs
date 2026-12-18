@@ -5,9 +5,7 @@
 use std::path::Path;
 use std::process::{Command, Output};
 
-const PENDING: [(&str, &str); 8] = [
-    ("resolve", "B02"),
-    ("iso", "B02"),
+const PENDING: [(&str, &str); 6] = [
     ("smoke", "I01"),
     ("bench", "Q01"),
     ("image", "D01"),
@@ -55,6 +53,9 @@ fn help_describes_available_and_pending_commands() {
         "build",
         "clean",
         "vm",
+        "resolve",
+        "iso",
+        "rebuild-check",
     ] {
         assert!(words.contains(&target), "missing make {target}");
     }
