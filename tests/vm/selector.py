@@ -1,0 +1,132 @@
+# SPDX-FileCopyrightText: Copyright © 2026 Axoineo
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+"""Exercise tty1 through a private QEMU monitor and the virtual keyboard."""
+import json
+import os
+from pathlib import Path
+import select
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+
+import boot
+
+
+def response(proc):
+    if not select.select([proc.stdout], [], [], 15)[0]:
+        raise TimeoutError("QEMU monitor did not respond")
+    line = proc.stdout.readline()
+    if not line:
+        raise RuntimeError("QEMU monitor exited, see qemu.log")
+    return json.loads(line)
+
+
+def request(proc, command, **args):
+    proc.stdin.write(json.dumps({"execute": command, "arguments": args}).encode() + b"\n")
+    while True:
+        reply = response(proc)
+        if "error" in reply:
+            raise RuntimeError(reply["error"])
+        if "return" in reply:
+            return reply["return"]
+
+
+def keys(proc, *codes):
+    for code in codes:
+        request(proc, "send-key", keys=[{"type": "qcode", "data": code}], **{"hold-time": 80})
+        time.sleep(0.25)
+
+
+def screen(proc, folder, label, expected, timeout):
+    deadline = time.monotonic() + timeout
+    frame = folder / f"{label}.png"
+    while time.monotonic() < deadline:
+        request(proc, "screendump", filename=frame.name, format="png")
+        text = subprocess.check_output(
+            ["tesseract", str(frame), "stdout", "-l", "eng", "--psm", "6"],
+            text=True, stderr=subprocess.DEVNULL, timeout=15,
+        )
+        frame.with_suffix(".txt").write_text(text)
+        normalized = " ".join(text.lower().split())
+        if "not ready" in normalized or "selection disabled" in normalized:
+            raise RuntimeError(f"selector unavailable, see {frame}")
+        if all(term in normalized for term in expected):
+            print(f"Passed {label}", flush=True)
+            return
+        time.sleep(4 if label == "ready" else 1)
+    raise TimeoutError(f"did not see {expected} in {frame}")
+
+
+def exercise(proc, folder):
+    if "QMP" not in response(proc):
+        raise RuntimeError("invalid QMP greeting")
+    request(proc, "qmp_capabilities")
+    deadline = time.monotonic() + 60
+    serial = folder / "serial.log"
+    while not serial.exists() or b"SoftwareOS (x86_64, UEFI)" not in serial.read_bytes():
+        if time.monotonic() >= deadline or proc.poll() is not None:
+            raise TimeoutError("missing UEFI menu")
+        time.sleep(0.2)
+    keys(proc, "ret")
+    screen(proc, folder, "ready", ["ready", "live", "uid 1000", "blender", "wireshark"], 360)
+    for command, label, expected in [
+        (["1", "ret"], "select", "selected blender"),
+        (["c", "ret"], "cancel", "selection cancelled"),
+        (["2", "ret"], "second", "selected wireshark"),
+        (["ret"], "unavailable", "unavailable - missing packages"),
+        (["r", "ret"], "reload", "reload requested"),
+    ]:
+        keys(proc, *command)
+        screen(proc, folder, label, ["ready", expected], 15)
+
+
+def run():
+    iso = Path(os.environ["ISO"]).resolve()
+    checksum = boot.verify_iso(iso, os.environ["ISO_SHA256"])
+    rom, template = boot.firmware(os.getenv("OVMF_CODE"), os.getenv("OVMF_VARS"))
+    if "eng" not in subprocess.check_output(["tesseract", "--list-langs"], text=True).splitlines():
+        raise RuntimeError("install the Tesseract English model for console checks")
+    root = Path("out/u01").resolve()
+    root.mkdir(parents=True, exist_ok=True)
+    folder = Path(tempfile.mkdtemp(prefix="run-", dir=root))
+    print(f"Selector evidence: {folder}", flush=True)
+    nvram = folder / "OVMF_VARS.fd"
+    shutil.copyfile(template, nvram)
+    command = boot.qemu_command(iso, rom, nvram, os.getenv("ACCEL", "tcg"))
+    command[command.index("stdio")] = "file:serial.log"
+    command.extend(["-qmp", "stdio"])
+    report = {
+        "iso_sha256": checksum, "command": command, "status": "failed",
+        "firmware": {str(p): boot.digest(p) for p in (rom, template)},
+    }
+    start = time.monotonic()
+    try:
+        with (folder / "qemu.log").open("wb") as log, subprocess.Popen(
+            command, cwd=folder, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+            stderr=log, bufsize=0,
+        ) as proc:
+            try:
+                exercise(proc, folder)
+                report["status"] = "passed"
+            finally:
+                proc.terminate()
+                try:
+                    proc.wait(timeout=5)
+                except subprocess.TimeoutExpired:
+                    proc.kill()
+    except Exception as exc:
+        report["error"] = str(exc)
+        raise
+    finally:
+        report["elapsed_seconds"] = round(time.monotonic() - start, 2)
+        (folder / "report.json").write_text(json.dumps(report, indent=2) + "\n")
+
+
+if __name__ == "__main__":
+    try:
+        run()
+    except (KeyError, OSError, ValueError, RuntimeError, subprocess.SubprocessError) as error:
+        sys.exit(f"Selector VM failed: {error}")

@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: Copyright © 2026 Axoineo
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-"""Check a local B02 build against the checkout without mounting the ISO."""
+"""Check a local live build against the checkout without mounting the ISO."""
 import argparse
 import base64
 import hashlib
@@ -14,7 +14,7 @@ import tempfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "build"))
 import image
-from resolve import LOCK, PROFILE
+from resolve import LOCK, PROFILE, ROOT
 
 
 def check_repository(folder, packages):
@@ -55,18 +55,35 @@ def check_overlay(iso):
 
         def read(name):
             return subprocess.check_output(
-                ["dump.erofs", "--cat", f"--path=/etc/{name}", filesystem]
+                ["dump.erofs", "--cat", f"--path=/{name}", filesystem]
             )
 
         for name in ("hostname", "issue"):
-            if read(name) != (PROFILE / "airootfs/etc" / name).read_bytes():
+            if read(f"etc/{name}") != (PROFILE / "airootfs/etc" / name).read_bytes():
                 raise ValueError(f"unexpected /etc/{name}")
-        if not read("shadow").startswith(b"root:!:"):
-            raise ValueError("expected locked root account")
-        if read("cloud/cloud-init.disabled") != b"":
+        shadow = read("etc/shadow").splitlines()
+        for user in (b"root", b"live"):
+            if not any(line.startswith(user + b":!:") for line in shadow):
+                raise ValueError("expected locked root and live accounts")
+        login = b"live:x:1000:1000:SoftwareOS Live:/home/live:/usr/bin/softwareos-selector"
+        if login not in read("etc/passwd").splitlines():
+            raise ValueError("live user must log in to the selector")
+        override = "etc/systemd/system/getty@tty1.service.d/selector.conf"
+        if read(override) != (PROFILE / "airootfs" / override).read_bytes():
+            raise ValueError("unexpected tty1 configuration")
+        for name in ("blender.toml", "wireshark.toml"):
+            if read(f"usr/share/softwareos/catalog/{name}") != (ROOT / "SoftwareOS/catalog" / name).read_bytes():
+                raise ValueError(f"catalog mismatch for {name}")
+        binary = "usr/bin/softwareos-selector"
+        sha = hashlib.sha256(read(binary)).hexdigest()
+        if (iso.parent / "selector.sha256").read_text() != f"{sha}  {binary}\n":
+            raise ValueError("selector digest mismatch")
+        if (iso.parent / "Cargo.lock").read_bytes() != (ROOT / "Cargo.lock").read_bytes():
+            raise ValueError("Rust inputs differ from checkout")
+        if read("etc/cloud/cloud-init.disabled") != b"":
             raise ValueError("unexpected cloud-init marker")
         for unit in ("sshd.service", "sshd.socket", "cloud-init.target"):
-            if read(f"systemd/system/{unit}") != b"/dev/null":
+            if read(f"etc/systemd/system/{unit}") != b"/dev/null":
                 raise ValueError(f"missing mask for {unit}")
 
 

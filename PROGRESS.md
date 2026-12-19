@@ -5,6 +5,42 @@ SPDX-License-Identifier: CC-BY-4.0
 
 # SoftwareOS progress
 
+## U01 · Ordinary-user live selector
+
+**Passed locally on 19 December 2026** on `u01/tty-selector`, based on C01 `92db773`. [ADR 0004](docs/adr/0004.md) documents the tty1 login and in-process supervisor. B02 `f2df3ee` and C01 `92db773` were pushed and verified in order. Both workspace and licensing workflows passed on the pushed branches.
+
+| Item | Local evidence |
+| --- | --- |
+| Image | `out/b02/build-c_kegff6/artifacts/softwareos-2026.12.16-x86_64.iso`, 522,530,816 bytes |
+| ISO SHA-256 | `622c062ab052fd7cfcd03b246d0b4fda5aaae0f3a00a38359434a6be6fa3b66a` |
+| Selector | 889,328 bytes, SHA-256 `8bd88f664ec975c38976dfca606d589c6dd69405475a53440568307150c323c7` |
+| Inputs | Same 204 installed Arch packages as B02, Rust 1.93.0, offline Cargo release build. Cargo.lock SHA-256 `f324682d5ec8df08baed9b401f4c2c514d9bac1e14f62251d75ae8f49b89980c`. |
+
+To repeat the [live build](DEVELOPMENT.md#b02-locked-live-image), provision the locked caches, put the test tools on PATH and configure Tesseract English data. Run these commands from the checkout root and substitute your own build directory and digest.
+
+```sh
+# Licensed under GPL-3.0-or-later
+make iso
+artifacts=out/b02/build-c_kegff6/artifacts
+(cd "$artifacts" && sha256sum -c SHA256SUMS)
+python3 -B tests/build/inspect_iso.py "$artifacts"
+make vm-selector ISO="$artifacts/softwareos-2026.12.16-x86_64.iso" ISO_SHA256=622c062ab052fd7cfcd03b246d0b4fda5aaae0f3a00a38359434a6be6fa3b66a
+```
+
+Checksums, the signed local repository, live inventory and extracted filesystem passed inspection. The selector and both manifests were present, the accounts had locked passwords and SSH was masked. Running the packaged binary with piped input correctly blocked selection and retry outside a seat session.
+
+Offline `make check` passed 22 Python and 16 Rust tests plus formatting and Clippy. The separate Arch-only pacman test passed. REUSE lint passed for 135 files. A later release-mode build of the selector had different symbols and a different GNU build ID. Comparing disposable copies with `objcopy --strip-all --remove-section .note.gnu.build-id` produced identical files (SHA-256 `1a97623d44ec87f94a375e73a6f19be21764350a8c2cddb002ede98337fc66e5`). The original binaries were preserved. Full binary reproducibility remains unverified.
+
+The first harness attempt could not bind a monitor socket. A subsequent run in `out/u01/run-6iii1f3b/` reached the selector as UID 1000 on seat0, selected Blender, cancelled and selected Wireshark. OCR misread Wireshark's initial letter in the unavailable message. The screenshot confirmed the correct label. The runner now uses private process pipes and checks the selected ID separately from the missing-package message.
+
+**Final VM result** — The first pipe-based run was interrupted by SIGTERM before login. The fresh run in `out/u01/run-11rjtznx/` passed in 164.25 seconds including keyboard actions under software emulation. QEMU booted the verified read-only ISO with private OVMF variables, no NIC and no data disk. The virtual keyboard selected Blender, cancelled, selected Wireshark, confirmed its missing-package message and reloaded the catalog. The selector remained available. The local `out/u01/U01-evidence.zip` contains the six screens, OCR output, VM report, lockfiles and digests.
+
+Neither application is installed. Bad-catalog recovery is covered by supervisor tests using malformed and repaired manifests. No guest catalog was edited during boot testing. No root shell, host account changes, installation, application performance or hardware qualification is part of this test. To roll back, discard the VM and use the previous B02 control.
+
+### Release readiness
+
+The development image is private. The remaining v0.1 work after U01 covers P01 fixtures, G01 graphics sessions, Q01 measurements, A01 Blender, A02 offline Wireshark, Q02 safety and I01 integration. I01 includes 20 alternating launches, crash recovery and same-boot file preservation. See the [public release checkpoints](ROADMAP.md#when-can-we-share-an-image).
+
 ## C01 · Trusted application catalog
 
 **Passed locally on 18 December 2026** on `c01/trusted-catalog` based on B02 revision `f2df3ee`. The [Rust catalog](crates/catalog/src/lib.rs) accepts the two supplied profiles and returns availability in ID order. [ADR 0003](docs/adr/0003.md) defines the schema, system paths and trust assumptions.

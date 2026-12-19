@@ -33,6 +33,7 @@ Run `make setup` before the first build and after a lockfile change. It fetches 
 | `make iso` | Verify the cached inputs offline and make one development ISO in a new disposable root |
 | `make rebuild-check` | Make two independent images and compare their installed packages with the lock and each other |
 | `make vm` | Verify a supplied ISO digest and boot it in a headless UEFI guest. See [B01](#b01-baseline-boot). |
+| `make vm-selector` | Boot the live ISO and exercise tty1 with a virtual keyboard and screen checks |
 | `make clean` | Clear the local Cargo target directory, keeping image and evidence files under `out/` |
 
 The [Makefile](Makefile) registers pending work. Each pending command fails with its ticket ID. Q01 owns `bench`, I01 owns `smoke`, D01 owns `image`, R04 owns `upgrade-test` and `recovery-test`, and L01 owns `release-check`. Replace a pending entry and its [negative test](tests/commands.rs) together. Keep image creation, disk operations and release signing out of ordinary checks.
@@ -73,13 +74,13 @@ Each launch stores `serial.log`, `qemu.log`, `SHA256SUMS`, `command.txt` and `re
 
 ## B02 locked live image
 
-Use a disposable x86-64 Arch Linux worker with reviewed sources and a private checkout. Run as an ordinary user with Bash, GNU Make, Python 3.11+, pacman, archlinux-keyring, curl, GnuPG including gpgv, bsdtar, util-linux and shadow. The worker needs user namespaces and subordinate UID and GID ranges with working `newuidmap` and `newgidmap`. Keep host storage devices, personal files and production keys away from this worker. Never substitute sudo if namespace setup fails.
+Use a disposable x86-64 Arch Linux worker with reviewed sources and a private checkout. Run as an ordinary user with Bash, GNU Make, Python 3.11+, pacman, archlinux-keyring, curl, GnuPG including gpgv, bsdtar, util-linux and shadow. The worker needs user namespaces and subordinate UID and GID ranges with working `newuidmap` and `newgidmap`. Provision the pinned Rust toolchain and run `make setup` before disconnecting the worker. Keep host storage devices, personal files and production keys away from this worker. Never substitute sudo if namespace setup fails.
 
 1. Review [the snapshot](locks/snapshot.toml), [package roots](profiles/live/packages.x86_64) and [lock](locks/arch-x86_64.json). Run `make resolve` with HTTPS access to the Arch Linux Archive. Save the verified `out/b02/inputs/` databases and `out/b02/cache/` packages and detached signatures together. A changed file stops resolution. Investigate the mismatch and quarantine the suspect copy before retrying.
 2. Disconnect the worker. Run `make iso` for a single build or `make rebuild-check` for the two-build acceptance test. Each run prints its own `out/b02/build-*/` directory. Inspect `build.log` and `command.txt`. A failed build can leave a partial worker directory. Retain logs and discard the disposable worker after testing.
 3. In each completed `artifacts/` directory, run `sha256sum -c SHA256SUMS`. Retain the trusted build output separately. The printed ISO digest identifies this specific build.
 4. From the checkout root, run `python3 -B tests/build/inspect_iso.py "$ARTIFACTS"` for each trusted local artifacts directory. Set `ARTIFACTS` to its path and provide `dump.erofs` from erofs-utils on PATH. The check uses temporary space for one live filesystem, compares package records and signatures against the checkout, verifies the local database signature and reads the live overlay without mounting it. The public key from the build checks internal consistency only.
-5. Once image construction finishes, use the ISO and SHA-256 values printed by the builder with `make vm ISO="$ISO" ISO_SHA256="$ISO_SHA256"`. For a SoftwareOS image, inspect `out/b02/run-*/report.json` and `serial.log` for a SoftwareOS UEFI menu, kernel and ttyS0 login. The guest has no interactive user yet.
+5. Once image construction finishes, use the ISO and SHA-256 values printed by the builder with `make vm ISO="$ISO" ISO_SHA256="$ISO_SHA256"`. For a SoftwareOS image, inspect `out/b02/run-*/report.json` and `serial.log` for a SoftwareOS UEFI menu, kernel and ttyS0 login. This checks the separate serial login prompt. See U01 below to test the application selector.
 
 The [build decision](docs/adr/0002.md) explains the trust boundary and what the comparison proves. These are internal development images. Complete [source and distribution review](docs/RELEASING.md) before sharing any image.
 
@@ -92,6 +93,19 @@ Choose a single archive day and independently check both database hashes. Update
 The [catalog contract](docs/adr/0003.md) defines the eight fields, trust checks and failure handling. Run `cargo test --locked --offline -p softwareos-catalog` after setup. The unit tests read the supplied manifests directly, exercise disposable files with the test user's UID and simulate package availability. Production always checks UID 0.
 
 On Arch, separately run `cargo test --locked --offline -p softwareos-catalog local_arch_package_queries -- --ignored` to check the installed pacman client and its owner through read-only queries. The ordinary CI worker has no Arch package database. Neither test launches an application.
+
+## U01 live selector
+
+Follow the [locked build procedure](#b02-locked-live-image). For the U01 test, provide QEMU and OVMF as in B01 plus the Tesseract command and English trained data on the test host. Neither OCR nor QEMU runs inside the live image. Set `TESSDATA_PREFIX` if the model is outside the default installation.
+
+```sh
+# Licensed under GPL-3.0-or-later
+make vm-selector ISO="$ISO" ISO_SHA256="$ISO_SHA256"
+```
+
+The [runner](tests/vm/selector.py) opens the verified CD read-only in a fresh UEFI guest with no network, data disks or host shares. QEMU monitor commands use private process pipes. The runner selects the default GRUB entry and checks the VGA console after each keyboard action. See `out/u01/run-*/` for the report, boot menu log, screen captures and OCR text. Review screenshots when recognition fails. The serial test and keyboard test use different consoles.
+
+For a manual test, use the same disposable media settings. At tty1 check the live identity, seat and application list. Type a number and Enter to select, C and Enter to cancel, or Enter again to recheck availability. R and Enter reload the catalog and clear the selection. A malformed catalog disables selection. The supervisor tests exercise failure, replacement and retry with in-memory fixtures. No host catalog changes are needed.
 
 ## Development workflow
 

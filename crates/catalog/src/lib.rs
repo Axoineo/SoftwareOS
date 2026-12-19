@@ -4,7 +4,7 @@
 //! Validate reviewed live applications without launching a process from a manifest.
 #![forbid(unsafe_code)]
 
-use std::collections::BTreeSet;
+use std::collections::BTreeMap;
 use std::fs;
 use std::io::{self, Error, ErrorKind};
 use std::os::unix::fs::MetadataExt;
@@ -47,12 +47,18 @@ static APPLICATIONS: [Application; 2] = [
 #[derive(Debug, PartialEq, Eq)]
 pub struct Entry {
     application: &'static Application,
+    version: Option<String>,
     missing: Vec<&'static str>,
 }
 
 impl Entry {
     pub fn application(&self) -> &'static Application {
         self.application
+    }
+
+    /// Installed version of the package owning the executable.
+    pub fn version(&self) -> Option<&str> {
+        self.version.as_deref()
     }
 
     pub fn missing_packages(&self) -> &[&'static str] {
@@ -181,7 +187,7 @@ fn check_node(path: &Path, uid: u32, kind: Kind) -> io::Result<()> {
 }
 
 trait Packages {
-    fn installed(&self) -> io::Result<BTreeSet<String>>;
+    fn installed(&self) -> io::Result<BTreeMap<String, String>>;
     fn owner(&self, executable: &str) -> io::Result<String>;
 }
 
@@ -206,8 +212,23 @@ impl Pacman {
 }
 
 impl Packages for Pacman {
-    fn installed(&self) -> io::Result<BTreeSet<String>> {
-        Ok(Self::query(&["-Qq"])?.lines().map(str::to_owned).collect())
+    fn installed(&self) -> io::Result<BTreeMap<String, String>> {
+        let mut installed = BTreeMap::new();
+        for row in Self::query(&["-Q"])?.lines() {
+            let (name, version) = row
+                .split_once(' ')
+                .ok_or_else(|| invalid("invalid package record"))?;
+            if name.is_empty()
+                || version.is_empty()
+                || !version.bytes().all(|b| b.is_ascii_graphic())
+                || installed
+                    .insert(name.to_owned(), version.to_owned())
+                    .is_some()
+            {
+                return Err(invalid("invalid or duplicate package record"));
+            }
+        }
+        Ok(installed)
     }
 
     fn owner(&self, executable: &str) -> io::Result<String> {
@@ -257,7 +278,7 @@ fn load_from(system: &System<'_>, packages: &impl Packages) -> io::Result<Vec<En
             .packages
             .iter()
             .copied()
-            .filter(|p| !installed.contains(*p))
+            .filter(|p| !installed.contains_key(*p))
             .collect();
         if missing.is_empty() {
             system.checked(Path::new(app.executable), Kind::Executable)?;
@@ -270,6 +291,7 @@ fn load_from(system: &System<'_>, packages: &impl Packages) -> io::Result<Vec<En
         }
         entries.push(Entry {
             application: app,
+            version: installed.get(app.packages[0]).cloned(),
             missing,
         });
     }

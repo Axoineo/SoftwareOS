@@ -19,6 +19,14 @@ The first demonstration is a disposable x86-64 UEFI live image. A user can save 
 
 After S01 acceptance, **B01, C01 and P01** can proceed independently. U01 requires both B02 and C01. G01 must exercise a test window before integrating either full application. The two qualification tickets also depend on P01.
 
+## When can we share an image?
+
+**v0.1 is an internal live demonstration.** I01 requires Blender and offline Wireshark to alternate 20 times in one boot, preserve the saved project and recover from crashes. It also requires recorded performance and safety checks. A bootable selector alone cannot demonstrate that workflow.
+
+**An earlier public live alpha would be a separate release decision.** The current plan has no scheduled alpha. If maintainers choose one after I01, scope it to a disposable live session on tested systems. Document data loss on reboot, known issues, how to exit safely and how to report problems. Apply the [public image checklist](docs/RELEASING.md), including the complete source download, verified notices, SBOM, signed manifest and checksums, independent review and release approval. Keep development signing keys out of publication.
+
+**v1.0 is the first planned stable public release.** It also needs the installed preview, signed upgrade and rollback trials, hardware qualification, distribution review and L03 release approval described below. See [progress](PROGRESS.md) for the latest tests.
+
 ## From live demo to release
 
 | Phase | Outcome | Evidence needed |

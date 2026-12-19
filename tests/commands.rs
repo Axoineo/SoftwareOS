@@ -53,6 +53,7 @@ fn help_describes_available_and_pending_commands() {
         "build",
         "clean",
         "vm",
+        "vm-selector",
         "resolve",
         "iso",
         "rebuild-check",
