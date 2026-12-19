@@ -50,7 +50,7 @@ fn reject_invalid_fields_types_and_commands() {
 
 struct Fixture {
     root: PathBuf,
-    installed: BTreeSet<String>,
+    installed: BTreeMap<String, String>,
     owner: &'static str,
 }
 
@@ -67,7 +67,7 @@ impl Fixture {
             root,
             installed: ["blender", "wireshark-qt", "wireshark-cli"]
                 .into_iter()
-                .map(String::from)
+                .map(|name| (name.to_owned(), "1.2-3".to_owned()))
                 .collect(),
             owner: "blender",
         };
@@ -128,7 +128,7 @@ impl Drop for Fixture {
 }
 
 impl Packages for Fixture {
-    fn installed(&self) -> io::Result<BTreeSet<String>> {
+    fn installed(&self) -> io::Result<BTreeMap<String, String>> {
         Ok(self.installed.clone())
     }
 
@@ -146,6 +146,7 @@ fn order_by_id_and_disable_only_the_incomplete_entry() {
     let mut fixture = Fixture::new();
     let ready = fixture.load().unwrap();
     assert_eq!(ready.len(), 2);
+    assert_eq!(ready[0].version(), Some("1.2-3"));
     assert!(ready.iter().all(Entry::is_available));
     assert_eq!(ready[0].application().id, "blender");
     fixture.installed.remove("wireshark-cli");
@@ -244,7 +245,7 @@ fn package_inventory_failure_is_not_a_missing_package() {
     struct Broken;
 
     impl Packages for Broken {
-        fn installed(&self) -> io::Result<BTreeSet<String>> {
+        fn installed(&self) -> io::Result<BTreeMap<String, String>> {
             Err(Error::other("inventory unavailable"))
         }
 
@@ -265,6 +266,6 @@ fn package_inventory_failure_is_not_a_missing_package() {
 #[test]
 #[ignore = "requires a provisioned Arch installation with a real local pacman database"]
 fn local_arch_package_queries() {
-    assert!(Pacman.installed().unwrap().contains("pacman"));
+    assert!(Pacman.installed().unwrap().contains_key("pacman"));
     assert_eq!(Pacman.owner(PACMAN).unwrap(), "pacman");
 }

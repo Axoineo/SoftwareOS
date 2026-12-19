@@ -1,0 +1,13 @@
+# SPDX-FileCopyrightText: Copyright © 2026 Axoineo
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+[package]
+name = "softwareos-selector"
+version = "0.1.0"
+publish = false
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+softwareos-catalog = { path = "../catalog" }

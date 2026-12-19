@@ -80,6 +80,22 @@ class ClosureTests(unittest.TestCase):
             self.assertFalse(list(etc.rglob("*.license")))
             for unit in ("sshd.service", "sshd.socket", "cloud-init.target"):
                 self.assertEqual((etc / "systemd/system" / unit).readlink(), Path("/dev/null"))
+            selector = worker / "sample-selector"
+            selector.write_bytes(b"test binary")
+            image.install_session(live, selector)
+            self.assertIn("live:x:1000:1000:SoftwareOS Live:/home/live:/usr/bin/softwareos-selector",
+                          (etc / "passwd").read_text().splitlines())
+            self.assertEqual((etc / "shadow").read_text().splitlines(),
+                             ["root:!:::::::", "live:!:::::::"])
+            self.assertEqual((etc / "group").read_text().splitlines(), ["root:x:0:root", "live:x:1000:"])
+            override = etc / "systemd/system/getty@tty1.service.d/selector.conf"
+            self.assertIn("--autologin live ", override.read_text())
+            self.assertFalse(list(etc.rglob("serial-getty*")))
+            self.assertEqual((live / "airootfs/usr/bin/softwareos-selector").read_bytes(), b"test binary")
+            self.assertIn('file_permissions["/usr/bin/softwareos-selector"]="0:0:755"',
+                          (live / "profiledef.sh").read_text())
+            catalog = live / "airootfs/usr/share/softwareos/catalog"
+            self.assertEqual(sorted(p.name for p in catalog.iterdir()), ["blender.toml", "wireshark.toml"])
 
     @patch("resolve.subprocess.run")
     def test_modified_package_fails_even_when_downloads_are_enabled(self, run):

@@ -39,7 +39,30 @@ def overlay(worker):
     (etc / "cloud/cloud-init.disabled").touch()
 
 
-def stage(worker, packages):
+def install_session(profile, selector):
+    root = profile / "airootfs"
+    etc = root / "etc"
+    # Archiso populates the home directory from this preinstalled account.
+    (etc / "passwd").write_text(
+        "root:x:0:0::/root:/usr/bin/bash\n"
+        "live:x:1000:1000:SoftwareOS Live:/home/live:/usr/bin/softwareos-selector\n"
+    )
+    (etc / "group").write_text("root:x:0:root\nlive:x:1000:\n")
+    (etc / "gshadow").write_text("root:::root\nlive:!::\n")
+    (etc / "shadow").write_text("root:!:::::::\nlive:!:::::::\n")
+    binary = root / "usr/bin/softwareos-selector"
+    binary.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(selector, binary)
+    with (profile / "profiledef.sh").open("a") as stream:
+        stream.write('file_permissions["/usr/bin/softwareos-selector"]="0:0:755"\n')
+        stream.write('file_permissions["/etc/gshadow"]="0:0:400"\n')
+    catalog = root / "usr/share/softwareos/catalog"
+    catalog.mkdir(parents=True)
+    for name in ("blender", "wireshark"):
+        shutil.copyfile(ROOT / "SoftwareOS/catalog" / f"{name}.toml", catalog / f"{name}.toml")
+
+
+def stage(worker, packages, selector):
     repo = worker / "packages"
     repo.mkdir(parents=True)
     for package in packages:
@@ -59,6 +82,7 @@ def stage(worker, packages):
                 "--exclude=.INSTALL", "-xf", path, "-C", worker,
             ], check=True)
     overlay(worker)
+    install_session(worker / "profile", selector)
     shutil.copyfile(ROOT / "build/worker.sh", worker / "build.sh")
 
 
@@ -79,7 +103,11 @@ def build(lock):
                str(ROOT / "build/isolate.sh"), str(int(day.timestamp()))]
     (folder / "command.txt").write_text(shlex.join(command) + "\n")
     worker = folder / "worker"
-    stage(worker, lock["packages"])
+    target = folder / "cargo"
+    subprocess.run(["cargo", "build", "--release", "--locked", "--offline",
+                    "--target-dir", target, "-p", "softwareos-selector"], cwd=ROOT, check=True)
+    selector = target / "release/softwareos-selector"
+    stage(worker, lock["packages"], selector)
     with (folder / "build.log").open("wb") as log:
         subprocess.run(command, cwd=folder, check=True, stdout=log, stderr=subprocess.STDOUT)
     artifacts = folder / "artifacts"
@@ -89,6 +117,10 @@ def build(lock):
     listing = inventory(iso, lock["packages"])
     (artifacts / "pkglist.x86_64.txt").write_bytes(listing)
     shutil.copyfile(LOCK, artifacts / LOCK.name)
+    (artifacts / "selector.sha256").write_text(
+        f"{digest(selector)}  usr/bin/softwareos-selector\n"
+    )
+    shutil.copyfile(ROOT / "Cargo.lock", artifacts / "Cargo.lock")
     checksum = digest(iso)
     (artifacts / "SHA256SUMS").write_text(
         "".join(f"{digest(path)}  {path.name}\n" for path in sorted(artifacts.iterdir()))

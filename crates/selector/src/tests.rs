@@ -1,0 +1,118 @@
+// SPDX-FileCopyrightText: Copyright © 2026 Axoineo
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+use super::*;
+
+const BLENDER: &str = include_str!("../../../SoftwareOS/catalog/blender.toml");
+const WIRESHARK: &str = include_str!("../../../SoftwareOS/catalog/wireshark.toml");
+
+fn catalog() -> io::Result<Vec<Choice>> {
+    Ok(vec![
+        Choice {
+            app: softwareos_catalog::parse_manifest(BLENDER)?,
+            version: Some("4.5-1".into()),
+            missing: vec![],
+        },
+        Choice {
+            app: softwareos_catalog::parse_manifest(WIRESHARK)?,
+            version: None,
+            missing: vec!["wireshark-qt", "wireshark-cli"],
+        },
+    ])
+}
+
+fn bad_catalog() -> io::Result<Vec<Choice>> {
+    softwareos_catalog::parse_manifest(&format!("{BLENDER}\nroot = true"))?;
+    panic!("bad manifest unexpectedly passed")
+}
+
+fn screen(supervisor: &Supervisor, notice: &str) -> String {
+    let mut out = Vec::new();
+    draw(&mut out, supervisor, notice).unwrap();
+    String::from_utf8(out).unwrap()
+}
+
+#[test]
+fn console_shows_versions_missing_dependencies_and_keys() {
+    let text = screen(&Supervisor::new(catalog), "");
+    for label in [
+        "Ready",
+        "Blender",
+        "4.5-1",
+        "Wireshark",
+        "wireshark-cli",
+        "Number + Enter",
+        "C + Enter",
+        "R + Enter",
+    ] {
+        assert!(text.contains(label), "{label}");
+    }
+}
+
+#[test]
+fn keyboard_selects_cancels_and_checks_availability() {
+    let mut supervisor = Supervisor::new(catalog);
+    for cancel in ["C", "c", "\x1b"] {
+        supervisor.command("1", catalog);
+        assert!(screen(&supervisor, "").contains("Selected blender"));
+        assert!(supervisor.command(cancel, catalog).contains("cancelled"));
+        assert!(!screen(&supervisor, "").contains("Selected"));
+    }
+    supervisor.command("2", catalog);
+    assert!(
+        supervisor
+            .command("", catalog)
+            .contains("Wireshark unavailable")
+    );
+    supervisor.command("1", catalog);
+    assert!(supervisor.command("", catalog).contains("not available"));
+}
+
+#[test]
+fn error_blocks_selection_and_retry_restores_only_a_valid_catalog() {
+    let mut supervisor = Supervisor::new(bad_catalog);
+    assert!(screen(&supervisor, "").contains("selection disabled"));
+    supervisor.command("1", catalog);
+    supervisor.command("r", bad_catalog);
+    assert!(!screen(&supervisor, "").contains("Blender"));
+    supervisor.command("R", catalog);
+    assert!(screen(&supervisor, "").contains("Blender"));
+    supervisor.command("1", catalog);
+    supervisor.command("", bad_catalog);
+    assert!(!screen(&supervisor, "").contains("Blender"));
+    supervisor.command("r", catalog);
+    assert!(!screen(&supervisor, "").contains("Selected"));
+}
+
+#[test]
+fn confirm_rechecks_id_instead_of_reusing_position() {
+    let mut supervisor = Supervisor::new(catalog);
+    supervisor.command("1", catalog);
+    let message = supervisor.command("", || {
+        let mut items = catalog()?;
+        items.remove(0);
+        Ok(items)
+    });
+    assert!(message.contains("no longer listed"));
+    assert!(!screen(&supervisor, "").contains("Selected"));
+}
+
+#[test]
+fn invalid_input_never_confirms_a_stale_selection() {
+    let mut supervisor = Supervisor::new(catalog);
+    for input in ["0", "3", "-1", "sudo", "1;sh", "999999999999999999999999"] {
+        supervisor.command("1", catalog);
+        supervisor.command(input, catalog);
+        assert_eq!(supervisor.command("", catalog), "Select a number first");
+    }
+}
+
+#[test]
+fn empty_catalog_and_terminal_control_bytes_fail_safely() {
+    let mut supervisor = Supervisor::new(|| Ok(vec![]));
+    assert!(screen(&supervisor, "").contains("Catalog is empty"));
+    supervisor.command("r", || Err(io::Error::other("\x1b[31munsafe\r\n")));
+    let text = screen(&supervisor, "");
+    assert!(!text.contains("\x1b[31m"));
+    assert!(!text.contains('\r'));
+}

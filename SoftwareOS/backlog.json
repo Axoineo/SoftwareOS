@@ -68,7 +68,7 @@
     "title": "Start the selector",
     "work": "Package seat0 login, user supervisor and accessible tty selector. Supply readiness and error states.",
     "acceptance": "Boot offline as ordinary user. Keyboard selects, cancels and recovers from bad catalog without a root console.",
-    "status": "todo"
+    "status": "done"
   },
   {
     "id": "G01",

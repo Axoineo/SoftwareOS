@@ -83,6 +83,13 @@ name = "softwareos-contracts"
 version = "0.1.0"
 
 [[package]]
+name = "softwareos-selector"
+version = "0.1.0"
+dependencies = [
+ "softwareos-catalog",
+]
+
+[[package]]
 name = "syn"
 version = "3.0.10"
 source = "registry+https://github.com/rust-lang/crates.io-index"

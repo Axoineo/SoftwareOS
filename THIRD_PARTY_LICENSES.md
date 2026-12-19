@@ -39,6 +39,7 @@ No crate source is vendored. Before shipping a linked runtime, collect the selec
 | [Blender](https://www.blender.org/about/license/) | Catalog example | GPL-3.0-or-later for Blender as a whole, component terms vary |
 | [Wireshark](https://www.wireshark.org/docs/wsug_html_chunked/ChIntroLicense.html) | Catalog example | GPL-2.0-or-later, review bundled libraries separately |
 | [Archiso](https://gitlab.archlinux.org/archlinux/archiso) | Stock baseline builder and profile | GPL-3.0-or-later |
+| [Tesseract](https://github.com/tesseract-ocr/tesseract) and [English model](https://github.com/tesseract-ocr/tessdata) | Host-only recognition of VM screenshots | Arch packages report Apache. Preserve model and tool notices if redistributed. |
 | [QEMU](https://www.qemu.org/) | Disposable VM tests | GPL-2.0-only and component-specific licenses, including GPL-2.0-or-later, LGPL, BSD and MIT |
 | [EDK II OVMF](https://github.com/tianocore/edk2) | UEFI firmware and variable template | Arch package lists BSD-2-Clause-Patent, Apache-2.0 and MIT |
 | [Linux kernel](https://docs.kernel.org/process/license-rules.html) | Archiso baseline | GPL-2.0-only with file-specific terms and syscall exception where indicated |

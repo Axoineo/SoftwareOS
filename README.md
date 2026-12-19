@@ -16,9 +16,11 @@ SPDX-License-Identifier: CC-BY-4.0
 
 SoftwareOS is an Arch Linux distribution in development for x86-64 UEFI PCs. Its goal is to give one primary application as much of the machine as possible while keeping the controls and supporting services it needs.
 
-The first live demo will start at a keyboard-driven selector. Open Blender, save a scene and close it. Choose Wireshark, inspect an offline capture and return to the selector. Reopen the scene in the same boot. Dialogs, child processes and secondary windows belong to the active session. Switching applications should require no reboot.
+The first live demo will let you open Blender, save a scene and close it. Choose Wireshark, inspect an offline capture and return to the selector. Reopen the scene in the same boot. Dialogs, child processes and secondary windows belong to the active session. Switching applications should require no reboot.
 
-**Current status** — The SoftwareOS development ISO reached a serial login prompt under UEFI in QEMU. Two clean builds installed the same 204 package versions. [View the test evidence](PROGRESS.md) or [build and test the live image](DEVELOPMENT.md#b02-locked-live-image). The [Rust catalog](docs/adr/0003.md) validates Blender and Wireshark manifests. The selector, application sessions and installer are still planned. Hardware support and performance remain unverified.
+**Current status** — The development ISO boots under UEFI in QEMU to a [keyboard-driven selector](DEVELOPMENT.md#u01-live-selector) running as an ordinary user. It lists Blender and Wireshark and explains which packages are missing. The image cannot launch either application yet. Hardware support and performance remain unverified.
+
+**Release status** — v0.1 is an internal demo target. No public ISO is ready. See the [test evidence](PROGRESS.md), [release milestones](ROADMAP.md#when-can-we-share-an-image) and [development build instructions](DEVELOPMENT.md#b02-locked-live-image).
 
 ## Design
 
