@@ -153,14 +153,147 @@ fn trial(
     Ok(())
 }
 
-fn scope() -> Result<PathBuf> {
+fn scope_named(unit: &str) -> Result<PathBuf> {
     let membership = fs::read_to_string("/proc/self/cgroup")?;
     let name = membership
         .trim()
         .strip_prefix("0::/")
-        .filter(|s| s.ends_with("/softwareos-g01.scope"))
-        .ok_or_else(|| Error::other("use make graphics-test in a cgroup v2 user session"))?;
+        .filter(|s| s.ends_with(&format!("/{unit}")))
+        .ok_or_else(|| Error::other(format!("expected to run in {unit}")))?;
     Ok(Path::new("/sys/fs/cgroup").join(name).join("cgroup.procs"))
+}
+
+fn scope() -> Result<PathBuf> {
+    scope_named("softwareos-g01.scope")
+        .map_err(|_| Error::other("use make graphics-test in a cgroup v2 user session"))
+}
+
+/// Scope for one reviewed application session. The selector starts exactly one at a time.
+pub const APP_SCOPE: &str = "softwareos-app.scope";
+
+fn others(procs: &Path) -> Result<Vec<String>> {
+    let own = std::process::id().to_string();
+    Ok(fs::read_to_string(procs)?
+        .split_whitespace()
+        .filter(|pid| *pid != own)
+        .map(str::to_owned)
+        .collect())
+}
+
+/// How a session ended, for the selector's one-line notice.
+#[derive(Debug, PartialEq, Eq)]
+pub enum Ending {
+    Closed,
+    Failed(ExitStatus),
+    CompositorStopped(ExitStatus),
+}
+
+impl Ending {
+    pub fn describe(&self, name: &str) -> String {
+        match self {
+            Self::Closed => format!("{name} closed"),
+            Self::Failed(status) => format!("{name} stopped - {status}"),
+            Self::CompositorStopped(status) => {
+                format!("{name} ended - compositor stopped {status}")
+            }
+        }
+    }
+}
+
+/// Run one application under a private labwc until either exits, then leave the scope
+/// holding only this process. The caller supplies a reviewed program. Its
+/// environment is replaced. Both start without a shell and with no inherited input.
+pub fn session(
+    runtime: &Path,
+    home: &Path,
+    labwc: Command,
+    program: Command,
+) -> Result<(Ending, usize)> {
+    session_in(&scope_named(APP_SCOPE)?, runtime, home, labwc, program)
+}
+
+fn session_in(
+    procs: &Path,
+    runtime: &Path,
+    home: &Path,
+    mut labwc: Command,
+    mut program: Command,
+) -> Result<(Ending, usize)> {
+    if !others(procs)?.is_empty() {
+        return Err(Error::other("application scope is not empty"));
+    }
+    let dir = runtime.join(format!("softwareos-app-{}", std::process::id()));
+    DirBuilder::new().mode(0o700).create(&dir)?;
+    let result = (|| {
+        let _primary = claim(&dir)?;
+        fs::write(
+            dir.join("rc.xml"),
+            include_str!("../../../tests/graphics/rc.xml"),
+        )?;
+        labwc.arg("-C").arg(&dir).env("WLR_RENDERER", "pixman");
+        let mut compositor = Owned::start(&mut labwc, &dir)?;
+        until(|| {
+            compositor.running()?;
+            Ok(fs::metadata(dir.join("wayland-0"))
+                .is_ok_and(|m| m.file_type().is_socket())
+                .then_some(()))
+        })?;
+        let child = program
+            .env_clear()
+            .env("HOME", home)
+            .env("XDG_RUNTIME_DIR", &dir)
+            .env("WAYLAND_DISPLAY", "wayland-0")
+            .env("XDG_SESSION_TYPE", "wayland")
+            .env("QT_QPA_PLATFORM", "wayland")
+            .env("GDK_BACKEND", "wayland")
+            .env("NO_AT_BRIDGE", "1")
+            .env("PATH", "/usr/bin")
+            .env("LANG", "C.UTF-8")
+            .current_dir(home)
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()?;
+        println!("started {:?} pid={}", program.get_program(), child.id());
+        let mut app = Owned(child);
+        // A person closes the application, so there is no deadline here.
+        let ending = loop {
+            if let Some(status) = app.0.try_wait()? {
+                break if status.success() {
+                    Ending::Closed
+                } else {
+                    Ending::Failed(status)
+                };
+            }
+            if let Some(status) = compositor.0.try_wait()? {
+                app.0.kill()?;
+                app.exit()?;
+                break Ending::CompositorStopped(status);
+            }
+            std::thread::sleep(Duration::from_millis(100));
+        };
+        if compositor.0.try_wait()?.is_none() {
+            let sent = Command::new("/usr/bin/kill")
+                .args(["-TERM", &compositor.0.id().to_string()])
+                .status()?;
+            if !sent.success() {
+                return Err(Error::other("cannot stop labwc"));
+            }
+            compositor.exit()?;
+        }
+        Ok(ending)
+    })();
+    fs::remove_dir_all(&dir)?;
+    let ending = result?;
+    // Helpers the application left behind do not outlive the session.
+    let stray = others(procs)?;
+    if !stray.is_empty() {
+        let mut kill = Command::new("/usr/bin/kill");
+        kill.arg("-KILL").args(&stray);
+        kill.status()?;
+        until(|| Ok(others(procs)?.is_empty().then_some(())))?;
+    }
+    Ok((ending, stray.len()))
 }
 
 pub fn run(
@@ -237,5 +370,101 @@ mod tests {
         assert!(!owned.exit()?.success());
         assert!(owned.running().is_err());
         Ok(())
+    }
+
+    /// Binds the Wayland socket like labwc, then lives for the given seconds.
+    fn fake_compositor(seconds: &str) -> Command {
+        let mut cmd = Command::new("/usr/bin/python3");
+        cmd.env_clear().args([
+            "-c",
+            "import socket, sys, time\ns = socket.socket(socket.AF_UNIX)\ns.bind('wayland-0')\ntime.sleep(float(sys.argv[1]))",
+            seconds,
+        ]);
+        cmd
+    }
+
+    fn sandbox(name: &str) -> Result<(PathBuf, PathBuf)> {
+        let base = std::env::temp_dir().join(format!("softwareos-{name}-{}", std::process::id()));
+        DirBuilder::new().mode(0o700).create(&base)?;
+        let procs = base.join("cgroup.procs");
+        fs::write(&procs, std::process::id().to_string())?;
+        Ok((base, procs))
+    }
+
+    fn program(script: &str) -> Command {
+        let mut cmd = Command::new("/usr/bin/sh");
+        cmd.env_clear().env("SECRET", "leak").args(["-c", script]);
+        cmd
+    }
+
+    #[test]
+    fn a_closed_application_stops_its_compositor_and_cleans_up() -> Result<()> {
+        let (base, procs) = sandbox("close")?;
+        let (ending, stray) = session_in(
+            &procs,
+            &base,
+            &base,
+            fake_compositor("60"),
+            program("exit 0"),
+        )?;
+        assert_eq!((ending, stray), (Ending::Closed, 0));
+        assert_eq!(fs::read_dir(&base)?.count(), 1, "runtime directory removed");
+        fs::remove_dir_all(base)
+    }
+
+    #[test]
+    fn an_application_crash_is_reported_not_hidden() -> Result<()> {
+        let (base, procs) = sandbox("crash")?;
+        let (ending, _) = session_in(
+            &procs,
+            &base,
+            &base,
+            fake_compositor("60"),
+            program("kill -SEGV $$"),
+        )?;
+        assert!(matches!(ending, Ending::Failed(status) if status.signal() == Some(11)));
+        assert!(ending.describe("App").starts_with("App stopped"));
+        fs::remove_dir_all(base)
+    }
+
+    #[test]
+    fn a_compositor_crash_ends_the_application() -> Result<()> {
+        let (base, procs) = sandbox("compositor")?;
+        let (ending, _) = session_in(
+            &procs,
+            &base,
+            &base,
+            fake_compositor("0.5"),
+            program("exec sleep 60"),
+        )?;
+        assert!(matches!(ending, Ending::CompositorStopped(status) if status.success()));
+        fs::remove_dir_all(base)
+    }
+
+    #[test]
+    fn the_application_gets_only_the_session_environment() -> Result<()> {
+        let (base, procs) = sandbox("env")?;
+        let home = base.join("home");
+        DirBuilder::new().mode(0o700).create(&home)?;
+        let check = r#"test -z "$SECRET" && test "$PWD" = "$HOME" && test "$WAYLAND_DISPLAY" = wayland-0 && test -S "$XDG_RUNTIME_DIR/wayland-0" && test "$QT_QPA_PLATFORM" = wayland && test "$PATH" = /usr/bin && test ! -t 0"#;
+        let (ending, _) = session_in(&procs, &base, &home, fake_compositor("60"), program(check))?;
+        assert_eq!(ending, Ending::Closed);
+        fs::remove_dir_all(base)
+    }
+
+    #[test]
+    fn a_session_refuses_a_scope_that_is_already_in_use() -> Result<()> {
+        let (base, procs) = sandbox("busy")?;
+        fs::write(&procs, format!("{}\n1\n", std::process::id()))?;
+        let error = session_in(
+            &procs,
+            &base,
+            &base,
+            fake_compositor("60"),
+            program("exit 0"),
+        )
+        .unwrap_err();
+        assert!(error.to_string().contains("not empty"));
+        fs::remove_dir_all(base)
     }
 }

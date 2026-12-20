@@ -254,6 +254,15 @@ class CommandTests(unittest.TestCase):
         commands = {argument for arguments in found.values() for argument in arguments}
         self.assertEqual(commands, {
             "PACMAN", '"/usr/bin/kill"', '"/usr/bin/labwc"', '"/usr/bin/loginctl"',
-            '"/usr/bin/softwareos-window"', '"/usr/bin/stty"', '"/usr/bin/systemd-run"'})
+            '"/usr/bin/softwareos-window"', '"/usr/bin/stty"', '"/usr/bin/systemd-run"',
+            "app.executable"})
+        # Only the session program starts a registry entry, after the installed catalog,
+        # ownership and availability checks. The registry is compiled from reviewed source.
+        self.assertEqual([name for name, args in found.items() if "app.executable" in args],
+                         ["softwareos-session.rs"])
+        session = (image.ROOT / "crates/selector/src/bin/softwareos-session.rs").read_text()
+        self.assertIn("softwareos_catalog::load()?", session)
+        self.assertIn("if !entry.is_available()", session)
+        self.assertLess(session.index("is_available"), session.index("Command::new(app.executable)"))
         catalog = (image.ROOT / "crates/catalog/src/lib.rs").read_text()
         self.assertIn('const PACMAN: &str = "/usr/bin/pacman";', catalog)

@@ -28,24 +28,35 @@ pub enum State {
     },
 }
 
-pub struct Supervisor(State);
+pub struct Supervisor(State, Option<&'static Application>);
 
 impl Supervisor {
     pub fn new(load: impl FnOnce() -> io::Result<Vec<Choice>>) -> Self {
         match load() {
-            Ok(entries) if !entries.is_empty() => Self(State::Ready {
-                entries,
-                selected: None,
-            }),
-            Ok(_) => Self(State::Error("Catalog is empty".into())),
-            Err(e) => Self(State::Error(
-                e.to_string()
-                    .chars()
-                    .map(|c| if c.is_ascii_graphic() { c } else { ' ' })
-                    .take(140)
-                    .collect(),
-            )),
+            Ok(entries) if !entries.is_empty() => Self(
+                State::Ready {
+                    entries,
+                    selected: None,
+                },
+                None,
+            ),
+            Ok(_) => Self(State::Error("Catalog is empty".into()), None),
+            Err(e) => Self(
+                State::Error(
+                    e.to_string()
+                        .chars()
+                        .map(|c| if c.is_ascii_graphic() { c } else { ' ' })
+                        .take(140)
+                        .collect(),
+                ),
+                None,
+            ),
         }
+    }
+
+    /// The application confirmed by the last command, for the caller to start once.
+    pub fn take_launch(&mut self) -> Option<&'static Application> {
+        self.1.take()
     }
 
     pub fn state(&self) -> &State {
@@ -82,7 +93,11 @@ impl Supervisor {
                 Some(entry) if !entry.missing.is_empty() => {
                     format!("{} unavailable - missing packages", entry.app.name)
                 }
-                Some(_) => "Graphics sessions are not available in this build".into(),
+                Some(entry) => {
+                    let app = entry.app;
+                    self.1 = Some(app);
+                    format!("Starting {}", app.name)
+                }
             };
         }
         let entry = input

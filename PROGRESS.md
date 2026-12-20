@@ -15,6 +15,14 @@ Removed six unused roots and kept Python explicit. Offline resolution at the sam
 
 **Reduced image** — The initial compression run was interrupted. A fresh offline `make iso` produced `out/b02/build-g_uy4_da/artifacts/`, SHA-256 `8c5011b16e397475cbfb49f8619b54b4710edfee56a3e6b7b7b01649b81d80b6`. Artifact checksums and `python3 -B tests/build/inspect_iso.py` passed, including repository signature, package inventory and security checks. `make vm-hardening ACCEL=kvm` passed all four scenarios in `out/q02/run-x42fffsi/` with one pre-boot firmware retry on the initramfs break test. `make check` passed 62 Python and 19 Rust tests. The optional Arch package query, `make build`, `git diff --cached --check` and `reuse --no-multiprocessing lint` passed with 171 files covered. The guest sampler result above is from the original Q02 image.
 
+## A02 · Offline Wireshark
+
+**In progress on 20 December 2026** on `a02/wireshark-offline` from `9b673c1`. The [handoff](docs/handoffs/A02.md) lists open requests.
+
+The selector can now start an installed catalog entry under labwc through `softwareos-session`, with no application named in the supervisor. See [ADR 0007](docs/adr/0007.md). Five host tests use a fake compositor to check normal close, application crash, compositor crash, environment replacement and refusal of a busy scope. The environment test found that variables set by the caller reached the application. The session now replaces them. The [VM runner](tests/vm/wireshark.py) and its offline tests check keyboard input and reading the saved pcapng file.
+
+`make check` passed 68 Python tests, Rust formatting, Clippy and tests. REUSE lint passed for 176 files. The image does not include Wireshark yet, so no guest run has happened. Neither the session program nor the Wireshark workflow has been verified in a VM. Roll back by reverting the session program and the supervisor change together.
+
 ## Q01 · Performance measurement
 
 **Local sampler validation on 20 December 2026** on `q01/performance-sampler` from `913f6fb`. The [sampler](tools/bench.py) and [control template](tests/bench/controls.toml) implement the collection step of the [benchmark protocol](BENCHMARKS.md). The [handoff](docs/handoffs/Q01.md) records ownership and the read-only interface for Q02.
