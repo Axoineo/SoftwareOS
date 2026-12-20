@@ -44,6 +44,7 @@ fn console_shows_versions_missing_dependencies_and_keys() {
         "Number + Enter",
         "C + Enter",
         "R + Enter",
+        "G + Enter",
     ] {
         assert!(text.contains(label), "{label}");
     }

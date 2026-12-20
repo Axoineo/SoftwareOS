@@ -11,10 +11,10 @@ pending := smoke:I01 bench:Q01 image:D01 \
            upgrade-test:R04 recovery-test:R04 release-check:L01
 unavailable := $(foreach pair,$(pending),$(firstword $(subst :, ,$(pair))))
 
-.PHONY: help setup prerequisites check check-plan format lint test build clean vm vm-selector resolve iso rebuild-check $(unavailable)
+.PHONY: help setup prerequisites check check-plan format lint test build clean vm vm-selector vm-graphics graphics-test resolve iso rebuild-check $(unavailable)
 
 help:
-	@echo "Development: setup check check-plan format lint test build clean vm vm-selector resolve iso rebuild-check"
+	@echo "Development: setup check check-plan format lint test build clean vm vm-selector vm-graphics graphics-test resolve iso rebuild-check"
 	@echo "Unavailable (target:ticket): $(pending)"
 
 setup: prerequisites
@@ -58,6 +58,9 @@ vm:
 vm-selector:
 	$(PYTHON) tests/vm/selector.py
 
+vm-graphics:
+	$(PYTHON) tests/vm/selector.py --graphics
+
 resolve:
 	$(PYTHON) build/resolve.py
 
@@ -70,3 +73,10 @@ rebuild-check:
 $(unavailable):
 	@echo "make $@ is unavailable. See ticket $(patsubst $@:%,%,$(filter $@:%,$(pending)))." >&2
 	@exit 2
+
+graphics-test:
+	mkdir -p out/g01
+	$(CC) -Wall -Wextra -Werror tests/graphics/window.c -o out/g01/window $$(pkg-config --cflags --libs gtk+-3.0)
+	cargo build --locked --offline -p softwareos-selector --example graphics --target-dir target
+	systemd-run --user --scope --collect --quiet --unit=softwareos-g01.scope \
+		"$(CURDIR)/target/debug/examples/graphics"

@@ -39,7 +39,10 @@ def overlay(worker):
     (etc / "cloud/cloud-init.disabled").touch()
 
 
-def install_session(profile, selector):
+SESSION_PROGRAMS = ("softwareos-selector", "softwareos-graphics", "softwareos-window")
+
+
+def install_session(profile, bindir):
     root = profile / "airootfs"
     etc = root / "etc"
     # Archiso populates the home directory from this preinstalled account.
@@ -50,11 +53,11 @@ def install_session(profile, selector):
     (etc / "group").write_text("root:x:0:root\nlive:x:1000:\n")
     (etc / "gshadow").write_text("root:::root\nlive:!::\n")
     (etc / "shadow").write_text("root:!:::::::\nlive:!:::::::\n")
-    binary = root / "usr/bin/softwareos-selector"
-    binary.parent.mkdir(parents=True, exist_ok=True)
-    shutil.copyfile(selector, binary)
+    (root / "usr/bin").mkdir(parents=True, exist_ok=True)
     with (profile / "profiledef.sh").open("a") as stream:
-        stream.write('file_permissions["/usr/bin/softwareos-selector"]="0:0:755"\n')
+        for name in SESSION_PROGRAMS:
+            shutil.copyfile(bindir / name, root / "usr/bin" / name)
+            stream.write(f'file_permissions["/usr/bin/{name}"]="0:0:755"\n')
         stream.write('file_permissions["/etc/gshadow"]="0:0:400"\n')
     catalog = root / "usr/share/softwareos/catalog"
     catalog.mkdir(parents=True)
@@ -62,7 +65,7 @@ def install_session(profile, selector):
         shutil.copyfile(ROOT / "SoftwareOS/catalog" / f"{name}.toml", catalog / f"{name}.toml")
 
 
-def stage(worker, packages, selector):
+def stage(worker, packages, bindir):
     repo = worker / "packages"
     repo.mkdir(parents=True)
     for package in packages:
@@ -82,7 +85,7 @@ def stage(worker, packages, selector):
                 "--exclude=.INSTALL", "-xf", path, "-C", worker,
             ], check=True)
     overlay(worker)
-    install_session(worker / "profile", selector)
+    install_session(worker / "profile", bindir)
     shutil.copyfile(ROOT / "build/worker.sh", worker / "build.sh")
 
 
@@ -106,8 +109,11 @@ def build(lock):
     target = folder / "cargo"
     subprocess.run(["cargo", "build", "--release", "--locked", "--offline",
                     "--target-dir", target, "-p", "softwareos-selector"], cwd=ROOT, check=True)
-    selector = target / "release/softwareos-selector"
-    stage(worker, lock["packages"], selector)
+    bindir = target / "release"
+    gtk = subprocess.check_output(["pkg-config", "--cflags", "--libs", "gtk+-3.0"], text=True)
+    subprocess.run(["cc", "-Wall", "-Wextra", "-Werror", ROOT / "tests/graphics/window.c",
+                    "-o", bindir / "softwareos-window", *shlex.split(gtk)], check=True)
+    stage(worker, lock["packages"], bindir)
     with (folder / "build.log").open("wb") as log:
         subprocess.run(command, cwd=folder, check=True, stdout=log, stderr=subprocess.STDOUT)
     artifacts = folder / "artifacts"
@@ -118,7 +124,7 @@ def build(lock):
     (artifacts / "pkglist.x86_64.txt").write_bytes(listing)
     shutil.copyfile(LOCK, artifacts / LOCK.name)
     (artifacts / "selector.sha256").write_text(
-        f"{digest(selector)}  usr/bin/softwareos-selector\n"
+        "".join(f"{digest(bindir / name)}  usr/bin/{name}\n" for name in SESSION_PROGRAMS)
     )
     shutil.copyfile(ROOT / "Cargo.lock", artifacts / "Cargo.lock")
     checksum = digest(iso)

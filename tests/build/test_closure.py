@@ -80,9 +80,9 @@ class ClosureTests(unittest.TestCase):
             self.assertFalse(list(etc.rglob("*.license")))
             for unit in ("sshd.service", "sshd.socket", "cloud-init.target"):
                 self.assertEqual((etc / "systemd/system" / unit).readlink(), Path("/dev/null"))
-            selector = worker / "sample-selector"
-            selector.write_bytes(b"test binary")
-            image.install_session(live, selector)
+            for name in image.SESSION_PROGRAMS:
+                (worker / name).write_bytes(name.encode())
+            image.install_session(live, worker)
             self.assertIn("live:x:1000:1000:SoftwareOS Live:/home/live:/usr/bin/softwareos-selector",
                           (etc / "passwd").read_text().splitlines())
             self.assertEqual((etc / "shadow").read_text().splitlines(),
@@ -91,9 +91,10 @@ class ClosureTests(unittest.TestCase):
             override = etc / "systemd/system/getty@tty1.service.d/selector.conf"
             self.assertIn("--autologin live ", override.read_text())
             self.assertFalse(list(etc.rglob("serial-getty*")))
-            self.assertEqual((live / "airootfs/usr/bin/softwareos-selector").read_bytes(), b"test binary")
-            self.assertIn('file_permissions["/usr/bin/softwareos-selector"]="0:0:755"',
-                          (live / "profiledef.sh").read_text())
+            for name in ("softwareos-selector", "softwareos-graphics", "softwareos-window"):
+                self.assertEqual((live / "airootfs/usr/bin" / name).read_bytes(), name.encode())
+                self.assertIn(f'file_permissions["/usr/bin/{name}"]="0:0:755"',
+                              (live / "profiledef.sh").read_text())
             catalog = live / "airootfs/usr/share/softwareos/catalog"
             self.assertEqual(sorted(p.name for p in catalog.iterdir()), ["blender.toml", "wireshark.toml"])
 

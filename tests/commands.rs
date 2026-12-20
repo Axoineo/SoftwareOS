@@ -54,6 +54,8 @@ fn help_describes_available_and_pending_commands() {
         "clean",
         "vm",
         "vm-selector",
+        "vm-graphics",
+        "graphics-test",
         "resolve",
         "iso",
         "rebuild-check",

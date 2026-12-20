@@ -80,7 +80,7 @@
     "title": "Prove the graphics lifecycle",
     "work": "Implement scoped launch, owned-process cleanup, labwc session and status events. Use a graphical fixture before real apps.",
     "acceptance": "Launch and close ten times. Duplicate launch denied. Kill fixture and compositor independently. Verify VT restoration and no orphans.",
-    "status": "todo"
+    "status": "done"
   },
   {
     "id": "Q01",

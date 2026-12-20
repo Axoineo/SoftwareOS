@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: Copyright © 2026 Axoineo
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Ordinary-user console for the live image. No shell or application execution.
+//! Ordinary-user console for the live image. Only the fixed graphics check can run.
 #![forbid(unsafe_code)]
 
 use std::io::{self, BufRead, IsTerminal, Write};
@@ -90,7 +90,7 @@ fn draw(out: &mut impl Write, supervisor: &Supervisor, notice: &str) -> io::Resu
             }
             writeln!(
                 out,
-                "\nNumber + Enter   Select application\nC + Enter        Cancel selection\nR + Enter        Reload catalog"
+                "\nNumber + Enter   Select application\nC + Enter        Cancel selection\nR + Enter        Reload catalog\nG + Enter        Run graphics check"
             )?;
             if let Some(id) = selected {
                 writeln!(out, "\nSelected {id}   /   Enter to check availability")?;
@@ -99,6 +99,47 @@ fn draw(out: &mut impl Write, supervisor: &Supervisor, notice: &str) -> io::Resu
     }
     write!(out, "\n{notice}\nChoice > ")?;
     out.flush()
+}
+
+fn graphics_check() -> io::Result<String> {
+    live_session()?;
+    let saved = Command::new("/usr/bin/stty")
+        .arg("-g")
+        .stdin(std::process::Stdio::inherit())
+        .output()?;
+    if !saved.status.success() {
+        return Err(io::Error::other("cannot save terminal state"));
+    }
+    let result = Command::new("/usr/bin/systemd-run")
+        .args([
+            "--user",
+            "--scope",
+            "--quiet",
+            "--collect",
+            "--unit=softwareos-g01.scope",
+            "/usr/bin/softwareos-graphics",
+        ])
+        .output();
+    if !Command::new("/usr/bin/stty")
+        .arg(String::from_utf8_lossy(&saved.stdout).trim())
+        .status()?
+        .success()
+    {
+        return Err(io::Error::other("cannot restore tty1"));
+    }
+    live_session()?;
+    let result = result?;
+    if result.status.success() {
+        return Ok("Graphics passed - 10 closes, 2 crashes, duplicates denied, scope clean".into());
+    }
+    let message = String::from_utf8_lossy(&result.stderr);
+    let detail = message.lines().rev().take(4).collect::<Vec<_>>().join(" ");
+    let safe: String = detail
+        .chars()
+        .filter(|c| c.is_ascii_graphic() || *c == ' ')
+        .take(250)
+        .collect();
+    Ok(format!("Graphics failed - {safe}"))
 }
 
 fn main() -> io::Result<()> {
@@ -114,7 +155,16 @@ fn main() -> io::Result<()> {
         if input.read_line(&mut command)? == 0 {
             return Ok(());
         }
-        notice = supervisor.command(command.trim(), load);
+        if command.trim().eq_ignore_ascii_case("g")
+            && matches!(supervisor.state(), State::Ready { .. })
+        {
+            writeln!(out, "Starting graphics check...")?;
+            out.flush()?;
+            notice = graphics_check().unwrap_or_else(|e| format!("Graphics failed - {e}"));
+            supervisor = Supervisor::new(load);
+        } else {
+            notice = supervisor.command(command.trim(), load);
+        }
     }
 }
 

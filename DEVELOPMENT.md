@@ -34,6 +34,8 @@ Run `make setup` before the first build and after a lockfile change. It fetches 
 | `make rebuild-check` | Make two independent images and compare their installed packages with the lock and each other |
 | `make vm` | Verify a supplied ISO digest and boot it in a headless UEFI guest. See [B01](#b01-baseline-boot). |
 | `make vm-selector` | Boot the live ISO and exercise tty1 with a virtual keyboard and screen checks |
+| `make graphics-test` | Exercise a private headless labwc session with a GTK test window |
+| `make vm-graphics` | Repeat the keyboard checks and verify return from labwc in a disposable guest |
 | `make clean` | Clear the local Cargo target directory, keeping image and evidence files under `out/` |
 
 The [Makefile](Makefile) registers pending work. Each pending command fails with its ticket ID. Q01 owns `bench`, I01 owns `smoke`, D01 owns `image`, R04 owns `upgrade-test` and `recovery-test`, and L01 owns `release-check`. Replace a pending entry and its [negative test](tests/commands.rs) together. Keep image creation, disk operations and release signing out of ordinary checks.
@@ -74,7 +76,7 @@ Each launch stores `serial.log`, `qemu.log`, `SHA256SUMS`, `command.txt` and `re
 
 ## B02 locked live image
 
-Use a disposable x86-64 Arch Linux worker with reviewed sources and a private checkout. Run as an ordinary user with Bash, GNU Make, Python 3.11+, pacman, archlinux-keyring, curl, GnuPG including gpgv, bsdtar, util-linux and shadow. The worker needs user namespaces and subordinate UID and GID ranges with working `newuidmap` and `newgidmap`. Provision the pinned Rust toolchain and run `make setup` before disconnecting the worker. Keep host storage devices, personal files and production keys away from this worker. Never substitute sudo if namespace setup fails.
+Use a disposable x86-64 Arch Linux worker with reviewed sources and a private checkout. Run as an ordinary user with Bash, GNU Make, Python 3.11+, pacman, archlinux-keyring, curl, GnuPG including gpgv, bsdtar, util-linux, shadow, a C compiler, pkg-config and GTK 3 development files matching the live ABI. The worker needs user namespaces and subordinate UID and GID ranges with working `newuidmap` and `newgidmap`. Provision the pinned Rust toolchain and run `make setup` before disconnecting the worker. Keep host storage devices, personal files and production keys away from this worker. Never substitute sudo if namespace setup fails.
 
 1. Review [the snapshot](locks/snapshot.toml), [package roots](profiles/live/packages.x86_64) and [lock](locks/arch-x86_64.json). Run `make resolve` with HTTPS access to the Arch Linux Archive. Save the verified `out/b02/inputs/` databases and `out/b02/cache/` packages and detached signatures together. A changed file stops resolution. Investigate the mismatch and quarantine the suspect copy before retrying.
 2. Disconnect the worker. Run `make iso` for a single build or `make rebuild-check` for the two-build acceptance test. Each run prints its own `out/b02/build-*/` directory. Inspect `build.log` and `command.txt`. A failed build can leave a partial worker directory. Retain logs and discard the disposable worker after testing.
@@ -106,6 +108,26 @@ make vm-selector ISO="$ISO" ISO_SHA256="$ISO_SHA256"
 The [runner](tests/vm/selector.py) opens the verified CD read-only in a fresh UEFI guest with no network, data disks or host shares. QEMU monitor commands use private process pipes. The runner selects the default GRUB entry and checks the VGA console after each keyboard action. See `out/u01/run-*/` for the report, boot menu log, screen captures and OCR text. Review screenshots when recognition fails. The serial test and keyboard test use different consoles.
 
 For a manual test, use the same disposable media settings. At tty1 check the live identity, seat and application list. Type a number and Enter to select, C and Enter to cancel, or Enter again to recheck availability. R and Enter reload the catalog and clear the selection. A malformed catalog disables selection. The supervisor tests exercise failure, replacement and retry with in-memory fixtures. No host catalog changes are needed.
+
+## G01 graphics lifecycle
+
+Run the [graphics probe](docs/adr/0005.md) as an ordinary user. For the headless test use a systemd user session on cgroup v2, labwc with wlroots, GTK 3 development files, pkg-config, a C compiler and a font. No real display, input devices, graphics drivers or VM are needed for the headless backend. It defaults to `/usr/bin/labwc`. To use a trusted private extraction, set `G01_LABWC` and `G01_LIBDIR` to absolute paths for the executable and libraries. These variables apply only to the host example.
+
+```sh
+# Licensed under GPL-3.0-or-later
+make graphics-test
+```
+
+Expect ten closes followed by one forced window exit and one forced compositor exit. Every trial checks the window painted, a duplicate was refused and the cgroup contains only the runner after cleanup. A Wayland disconnect message is expected when labwc is killed. Retain the process events for diagnosis. The test uses a fixed user scope so concurrent runs conflict.
+
+To test the console transition, follow the U01 procedure with the new ISO and run the following command.
+
+```sh
+# Licensed under GPL-3.0-or-later
+make vm-graphics ISO="$ISO" ISO_SHA256="$ISO_SHA256"
+```
+
+The guest uses a standard QEMU VGA display. The runner presses G and Enter in the selector, looks for the first test window, checks the result on tty1 and reloads the catalog with R and Enter. Inspect `out/g01/run-*/` for screenshots, OCR text and the VM report. For manual testing in the same disposable guest, leave the window alone until the automated checks finish. The first window stays open for eight seconds. The probe cannot open arbitrary commands, Blender or Wireshark.
 
 ## Development workflow
 
