@@ -55,7 +55,7 @@
     "title": "Create reproducible test inputs",
     "work": "Generate a small Blender scene recipe and a synthetic offline three-packet fixture. Pin fixture hashes or deterministic generation settings.",
     "acceptance": "Document expected results and redistribution rights. No user projects or real traffic required.",
-    "status": "todo"
+    "status": "done"
   },
   {
     "id": "U01",

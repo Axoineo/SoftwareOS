@@ -47,6 +47,8 @@ fn help_describes_available_and_pending_commands() {
         "setup",
         "check",
         "check-plan",
+        "fixtures",
+        "fixtures-verify",
         "format",
         "lint",
         "test",

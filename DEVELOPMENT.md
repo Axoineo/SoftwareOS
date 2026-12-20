@@ -24,6 +24,8 @@ Run `make setup` before the first build and after a lockfile change. It fetches 
 | `make help` | Show available commands and ticket assignments |
 | `make setup` | Check prerequisites, fetch locked crates and inspect workspace metadata |
 | `make check-plan` | Check license policy, backlog dependencies, the lock and profile, VM harness and planning fixtures without Rust |
+| `make fixtures` | Generate the reviewed P01 Blender recipe and three-packet capture in a new output directory |
+| `make fixtures-verify` | Generate the same inputs, verify packet filters in TShark and reopen and render the project in Blender |
 | `make format` | Apply rustfmt to workspace sources |
 | `make lint` | Check formatting and run Clippy with warnings denied |
 | `make test` | Run Cargo tests, including actual failing Make invocations |
@@ -95,6 +97,10 @@ Choose a single archive day and independently check both database hashes. Update
 The [catalog contract](docs/adr/0003.md) defines the eight fields, trust checks and failure handling. Run `cargo test --locked --offline -p softwareos-catalog` after setup. The unit tests read the supplied manifests directly, exercise disposable files with the test user's UID and simulate package availability. Production always checks UID 0.
 
 On Arch, separately run `cargo test --locked --offline -p softwareos-catalog local_arch_package_queries -- --ignored` to check the installed pacman client and its owner through read-only queries. The ordinary CI worker has no Arch package database. Neither test launches an application.
+
+## P01 application fixtures
+
+Follow the [fixture guide](tests/fixtures/README.md) for expected frames, scene settings and redistribution rights. `make fixtures` needs only Python. Run `make fixtures-verify` on a disposable worker with trusted Blender and TShark binaries. Record the versions and retain the generated checksums alongside each run. To change an input, review the generator and expected results, reproduce the change independently, then update the pinned digest and tests together.
 
 ## U01 live selector
 
