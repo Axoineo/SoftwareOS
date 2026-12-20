@@ -6,6 +6,7 @@ from pathlib import Path
 import struct
 import tempfile
 import unittest
+from unittest.mock import patch
 
 import wireshark
 
@@ -49,6 +50,24 @@ class SavedCaptureTests(unittest.TestCase):
         for packets in (changed, late, expected[:2], expected + expected[:1]):
             self.assertNotEqual(wireshark.frames(pcapng(packets)), expected)
 
+    def test_submicrosecond_timestamp_change_fails_verification(self):
+        data = bytearray(pcapng(wireshark.expected_frames(), 9))
+        ticks = struct.pack("<I", wireshark.EPOCH * 10**9 & 0xffffffff)
+        self.assertEqual(data.count(ticks), 1)
+        data[data.index(ticks)] += 1
+        with self.assertRaises(ValueError):
+            wireshark.frames(data)
+
+    def test_packet_length_must_fit_in_the_block(self):
+        packets = wireshark.expected_frames()
+        data = pcapng(packets)
+        # The second frame is exactly 64 bytes with no padding.
+        bad = data.replace(struct.pack("<II", 64, 64) + packets[1][1],
+                           struct.pack("<II", 65, 65) + packets[1][1])
+        self.assertNotEqual(bad, data)
+        with self.assertRaises(ValueError):
+            wireshark.frames(bad)
+
     def test_malformed_files_are_rejected(self):
         good = pcapng(wireshark.expected_frames())
         for data in (wireshark.capture(), good[:-1], good[:-4] + b"\0\0\0\0",
@@ -66,6 +85,21 @@ class InputTests(unittest.TestCase):
         self.assertEqual(wireshark.chord("A"), ["shift", "a"])
         with self.assertRaises(KeyError):
             wireshark.chord(";")
+
+    def test_full_workflow_can_type_the_compound_filter(self):
+        # Drive every production keystroke. Mock only the monitor, screen and time.
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            (folder / "ready.txt").write_text("Ready\n  12  Wireshark 5.0\n")
+            with (patch.object(wireshark.selector, "response", return_value={"QMP": {}}),
+                  patch.object(wireshark.selector, "request"),
+                  patch.object(wireshark.selector, "screen"),
+                  patch.object(wireshark, "press") as press,
+                  patch.object(wireshark.time, "sleep")):
+                wireshark.exercise(None, folder, 1)
+            keys = [call.args[1:] for call in press.call_args_list]
+            self.assertEqual(keys[:3], [("1",), ("2",), ("ret",)])
+            self.assertEqual(keys.count(("shift", "7")), 2)
 
     def test_menu_number_comes_from_the_screen(self):
         with tempfile.TemporaryDirectory() as tmp:

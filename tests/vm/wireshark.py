@@ -38,11 +38,12 @@ FILTER = "udp.dstport == 49153"
 
 # US layout. Each character is one key, optionally with shift.
 QCODES = {" ": "spc", "/": "slash", ".": "dot", "-": "minus", "_": ("shift", "minus"),
+          "&": ("shift", "7"),
           "=": "equal", '"': ("shift", "apostrophe"), "\n": "ret"}
 
 
 def chord(char):
-    if char.isascii() and char.islower() or char.isdigit():
+    if char.isascii() and (char.islower() or char.isdigit()):
         return [char]
     if char.isascii() and char.isupper():
         return ["shift", char.lower()]
@@ -141,11 +142,15 @@ def frames(data):
             rates.append(resolution(body[8:]))
         elif kind == 6:
             iface, high, low, captured, original = struct.unpack_from("<IIIII", body)
-            if captured != original:
+            if captured != original or 20 + captured + (-captured % 4) > len(body):
                 raise ValueError("saved packet was truncated")
+            if iface >= len(rates):
+                raise ValueError("unknown packet interface")
             ticks = (high << 32) | low
-            packets.append((ticks * 10 ** 6 // rates[iface] - EPOCH * 10 ** 6,
-                            body[20:20 + captured]))
+            micros, remainder = divmod(ticks * 10 ** 6, rates[iface])
+            if remainder:
+                raise ValueError("saved timestamp differs from the microsecond fixture")
+            packets.append((micros - EPOCH * 10 ** 6, body[20:20 + captured]))
         elif kind in (2, 3):
             raise ValueError("unexpected obsolete or simple packet block")
     return packets
@@ -182,10 +187,10 @@ def saved_file(disk, folder, timeout):
 
 def listed_number(folder, label):
     text = (folder / f"{label}.txt").read_text().lower()
-    match = re.search(r"(\d)\s+wireshark", text)
-    if not match:
-        raise RuntimeError("Wireshark is not listed")
-    return match.group(1)
+    numbers = re.findall(r"^[ \t]*>?[ \t]*([1-9][0-9]*)[ \t]+wireshark\b", text, re.M)
+    if len(numbers) != 1:
+        raise RuntimeError("expected one numbered Wireshark entry")
+    return numbers[0]
 
 
 def exercise(monitor, folder, graphics_timeout):

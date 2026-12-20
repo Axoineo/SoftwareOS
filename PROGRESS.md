@@ -5,6 +5,14 @@ SPDX-License-Identifier: CC-BY-4.0
 
 # SoftwareOS progress
 
+## Independent review after PR #11
+
+**20 December 2026** · Main at `cfc0d00` passed [workspace CI](https://github.com/Axoineo/SoftwareOS/actions/runs/50656071761) and [licensing CI](https://github.com/Axoineo/SoftwareOS/actions/runs/50656071773). Nine of the twelve tickets through the internal v0.1 demo are complete. A01, A02 and I01 remain open. See the [review handoff](docs/handoffs/Q01.md#a02-independent-review).
+
+On `review/a02-quality`, the pre-fix A02 runner raised a key error for the compound filter, read menu number 12 as 2, and accepted both a one-nanosecond timestamp change and an oversized declared packet length. The updated tests exercise the workflow's keystrokes with a simulated monitor and reject both saved-file discrepancies. A disposable helper survived a failed application spawn before the launcher fix. After the fix it stopped and the private directory was removed. This test uses a real child process and a simulated scope membership file.
+
+`make check` passed 75 Python and 38 Rust test executions, including the shared launcher tests in both binaries. The optional Arch query passed separately. `make build`, `make resolve` and REUSE lint passed. Local log at `out/review/a02-check.log`. No new ISO or guest run is claimed. Opus owns the offline Wireshark guest workflow. Real session cleanup, installed capture privileges and saved data still require guest verification.
+
 ## A02 integration after PR #10
 
 **20 December 2026** · Integrated `origin/main` at `bcddfee` into `a02/catalog-integration` at `dc16594` without conflicts. The combined checkout passed `make check` with 72 Python and 36 Rust tests. The optional local Arch package query also passed separately. `make build`, `make resolve` and `reuse --no-multiprocessing lint` passed with 372 verified packages and 181 files covered. See `out/q01/integration/merged-check.log`. The installed dumpcap audit and end-to-end offline Wireshark VM workflow remain pending.
