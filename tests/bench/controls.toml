@@ -1,0 +1,18 @@
+# SPDX-FileCopyrightText: Copyright © 2026 Axoineo
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+# Copy under out/q01 for each configuration. Fill observed values only.
+# Leave unobserved fields commented so the report records null.
+# system = "minimal Arch"
+# mode = "live"
+# build = "ISO SHA-256 or build ID"
+# snapshot = "Arch snapshot date and package inventory digest"
+# workload = "idle selector, cold boot 1 of 5"
+# gpu = "GPU model and renderer"
+# driver = "driver name and version"
+# firmware = "system and device firmware versions"
+# display = "resolution, refresh rate and scale"
+# power = "power source, CPU governor and profile"
+# ambient = "room temperature in degrees Celsius"
+# labwc = "package version and configuration digest"
+# fixture_sha256 = "SHA-256 of the workload input"
