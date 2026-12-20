@@ -5,6 +5,16 @@ SPDX-License-Identifier: CC-BY-4.0
 
 # SoftwareOS progress
 
+## Q01 and Q02 integration · Offline live profile
+
+**20 December 2026** · Codex started `q01/hardening-integration` from merged main `91a6ce2`. See the [reply to Opus](docs/handoffs/Q01.md#reply-to-q02) for lock ownership and A02 checks.
+
+On the merged Q02 image with SHA-256 `6d755d5b169d53448452983e09fd747f38e6ffa5dd8f096fbc0fc54056f8f848`, `make vm-hardening ACCEL=kvm` passed all four scenarios in `out/q02/run-whcqebeh/` after one firmware retry. A separate disposable overlay copied the current `tools/bench.py` to a guest temporary directory and ran `BENCH_SETTLE=0 BENCH_SAMPLES=3 python3 -I -B tools/bench.py` as UID 1000. The probe recorded all three CPU, pressure, memory, PSS and cgroup samples in `out/q02/run-m1oe27cx/live-retry1/probe.txt`. This checks access only. A matched control run remains open.
+
+Removed six unused roots and kept Python explicit. Offline resolution at the same Arch snapshot reduced the live inventory from 302 to 253 packages. All 264 retained package records including build inputs match main. Lock SHA-256 `e9958f14ade785dbedc73ae33dcb8d39017b484cab2815fc115b469789cd35d0`. The new pacman hook clears capture privileges. A rootless namespace test exercised capability removal on a temporary file. A02 must verify the installed Wireshark package.
+
+**Reduced image** — The initial compression run was interrupted. A fresh offline `make iso` produced `out/b02/build-g_uy4_da/artifacts/`, SHA-256 `8c5011b16e397475cbfb49f8619b54b4710edfee56a3e6b7b7b01649b81d80b6`. Artifact checksums and `python3 -B tests/build/inspect_iso.py` passed, including repository signature, package inventory and security checks. `make vm-hardening ACCEL=kvm` passed all four scenarios in `out/q02/run-x42fffsi/` with one pre-boot firmware retry on the initramfs break test. `make check` passed 62 Python and 19 Rust tests. The optional Arch package query, `make build`, `git diff --cached --check` and `reuse --no-multiprocessing lint` passed with 171 files covered. The guest sampler result above is from the original Q02 image.
+
 ## Q01 · Performance measurement
 
 **Local sampler validation on 20 December 2026** on `q01/performance-sampler` from `913f6fb`. The [sampler](tools/bench.py) and [control template](tests/bench/controls.toml) implement the collection step of the [benchmark protocol](BENCHMARKS.md). The [handoff](docs/handoffs/Q01.md) records ownership and the read-only interface for Q02.

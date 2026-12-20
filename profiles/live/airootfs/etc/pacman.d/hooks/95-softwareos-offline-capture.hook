@@ -1,0 +1,15 @@
+# SPDX-FileCopyrightText: Copyright © 2026 Axoineo
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+# wireshark-cli installs capabilities on dumpcap in its package script.
+# Offline analysis requires none. The final filesystem audit also rejects capabilities.
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Type = Package
+Target = wireshark-cli
+
+[Action]
+Description = Removing live capture privileges from dumpcap...
+When = PostTransaction
+Exec = /usr/bin/setcap -r /usr/bin/dumpcap

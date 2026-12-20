@@ -57,6 +57,7 @@ fn help_describes_available_and_pending_commands() {
         "vm",
         "vm-selector",
         "vm-graphics",
+        "vm-hardening",
         "graphics-test",
         "resolve",
         "iso",

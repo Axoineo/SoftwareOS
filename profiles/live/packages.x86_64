@@ -2,17 +2,12 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 
 base
-cloud-init
 gtk3
-hyperv
 labwc
 linux
 mkinitcpio
 mkinitcpio-archiso
-open-vm-tools
-openssh
 pv
-qemu-guest-agent
+python
 syslinux
 ttf-dejavu
-virtualbox-guest-utils-nox

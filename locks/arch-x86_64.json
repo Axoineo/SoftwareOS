@@ -13,20 +13,15 @@
   "archive": "https://archive.archlinux.org/repos/2026/12/16",
   "roots": [
     "base",
-    "cloud-init",
     "gtk3",
-    "hyperv",
     "labwc",
     "linux",
     "mkinitcpio",
     "mkinitcpio-archiso",
-    "open-vm-tools",
-    "openssh",
     "pv",
-    "qemu-guest-agent",
+    "python",
     "syslinux",
-    "ttf-dejavu",
-    "virtualbox-guest-utils-nox"
+    "ttf-dejavu"
   ],
   "builder": [
     "archiso",
@@ -370,21 +365,6 @@
       "live": true
     },
     {
-      "name": "cloud-init",
-      "version": "26.2.1-1",
-      "base": "cloud-init",
-      "arch": "any",
-      "repo": "extra",
-      "filename": "cloud-init-26.2.1-1-any.pkg.tar.zst",
-      "sha256": "3b88061a0d168083511ec38235e518d6c43df605170526ae6a4bbc646a1073fb",
-      "signer": "62CC73F884E52957B2FDD8839B7A287D9A2EC608",
-      "signature_sha256": "3c245888916f42c173577657d4995c3cc1455911c462eda20499d963e4c389af",
-      "licenses": [
-        "GPL-3.0-only OR Apache-2.0"
-      ],
-      "live": true
-    },
-    {
       "name": "coreutils",
       "version": "9.12-3",
       "base": "coreutils",
@@ -563,21 +543,6 @@
       "licenses": [
         "GPL-2.0-only",
         "LGPL-2.1-only"
-      ],
-      "live": true
-    },
-    {
-      "name": "dhclient",
-      "version": "4.4.3.P1-4",
-      "base": "dhcp",
-      "arch": "x86_64",
-      "repo": "extra",
-      "filename": "dhclient-4.4.3.P1-4-x86_64.pkg.tar.zst",
-      "sha256": "926b06834283ef8486b53a244668f0926e20973b79eb484aafb6480ebf1e3893",
-      "signer": "0429897DE5F3BDAC537A30696D42BDD116E0068F",
-      "signature_sha256": "670b339b9db3643d5ce6031913d803572f8b06421cbc67615d745912a8cfb57f",
-      "licenses": [
-        "custom:isc-dhcp"
       ],
       "live": true
     },
@@ -761,37 +726,6 @@
       "signature_sha256": "1dceedc431402030d4221135dab5adacdb85bc506b9fc45274ba5ffa8a02c6a0",
       "licenses": [
         "LGPL-2.1-or-later"
-      ],
-      "live": true
-    },
-    {
-      "name": "fuse-common",
-      "version": "3.18.3-1",
-      "base": "fuse3",
-      "arch": "x86_64",
-      "repo": "extra",
-      "filename": "fuse-common-3.18.3-1-x86_64.pkg.tar.zst",
-      "sha256": "6948976906ea830ab210401402ab849e8b5211dd34952e82a92e28a9db3a7389",
-      "signer": "62CC73F884E52957B2FDD8839B7A287D9A2EC608",
-      "signature_sha256": "6202ae950d264333c1e8d34de77d199568ee9ba51935e4690c4f19035540eb74",
-      "licenses": [
-        "GPL-2.0-only"
-      ],
-      "live": true
-    },
-    {
-      "name": "fuse3",
-      "version": "3.18.3-1",
-      "base": "fuse3",
-      "arch": "x86_64",
-      "repo": "extra",
-      "filename": "fuse3-3.18.3-1-x86_64.pkg.tar.zst",
-      "sha256": "7171289bad5b88b01b2a2737ecc2a4b0a334a2fc045b6d74c9af57aa863c9547",
-      "signer": "62CC73F884E52957B2FDD8839B7A287D9A2EC608",
-      "signature_sha256": "87c2dda46f7d10de3fe776ea034e8899995a728a40e9cc9146ad5ebbb0d38a7f",
-      "licenses": [
-        "GPL-2.0-only",
-        "LGPL-2.1-only"
       ],
       "live": true
     },
@@ -1249,21 +1183,6 @@
       "live": true
     },
     {
-      "name": "hyperv",
-      "version": "7.3.9-1",
-      "base": "linux-tools",
-      "arch": "x86_64",
-      "repo": "extra",
-      "filename": "hyperv-7.3.9-1-x86_64.pkg.tar.zst",
-      "sha256": "9d984cb4fefe3c79e24d7e8375c42dc7e8bec46f5bf91dd08031299ecd08ef5d",
-      "signer": "F00B96D15228013FFC9C9D0393B11DAA4C197E3D",
-      "signature_sha256": "cb2a5752bc5757c05645a3df89624e71541b708fe078909f14446f351b3b7a1b",
-      "licenses": [
-        "GPL-2.0-only"
-      ],
-      "live": true
-    },
-    {
       "name": "iana-etc",
       "version": "20260617-1",
       "base": "iana-etc",
@@ -1608,21 +1527,6 @@
       "live": true
     },
     {
-      "name": "libbsd",
-      "version": "0.12.2-2",
-      "base": "libbsd",
-      "arch": "x86_64",
-      "repo": "extra",
-      "filename": "libbsd-0.12.2-2-x86_64.pkg.tar.zst",
-      "sha256": "e26194849786b0202828a348be3f4b90d410604cd7d48f113a4301584a49895a",
-      "signer": "54C1FD273361EA514A237793F296BDE50368C6CE",
-      "signature_sha256": "7920a93b716da702ce784718b35cd54d222517c19369c9b1e919a295e31731f8",
-      "licenses": [
-        "custom"
-      ],
-      "live": true
-    },
-    {
       "name": "libburn",
       "version": "1.5.8-1",
       "base": "libburn",
@@ -1770,21 +1674,6 @@
       "signature_sha256": "d0facb6e60ebfeb6699fda3ebaee3dae218bd3988e039d56ea29343a349331b6",
       "licenses": [
         "MIT"
-      ],
-      "live": true
-    },
-    {
-      "name": "libdnet",
-      "version": "1.18.3-1",
-      "base": "libdnet",
-      "arch": "x86_64",
-      "repo": "extra",
-      "filename": "libdnet-1.18.3-1-x86_64.pkg.tar.zst",
-      "sha256": "a36d0f9f845fcf3348e46a39d32440fd320c0f3d1147296845cfa03d46b63928",
-      "signer": "0429897DE5F3BDAC537A30696D42BDD116E0068F",
-      "signature_sha256": "38efc6813187b41a6021d1e5ae97d75ddbc8258484f9f3cf83ae81a731ab7310",
-      "licenses": [
-        "BSD"
       ],
       "live": true
     },
@@ -2198,21 +2087,6 @@
       "live": true
     },
     {
-      "name": "libmd",
-      "version": "1.3.0-1",
-      "base": "libmd",
-      "arch": "x86_64",
-      "repo": "extra",
-      "filename": "libmd-1.3.0-1-x86_64.pkg.tar.zst",
-      "sha256": "54147206639feaec7559f284e1094dd12523eb9bbec0ec877f99af87eedf123c",
-      "signer": "E75CD4814A77AD943C7AB5A3E0959FEA8B550539",
-      "signature_sha256": "3c8e4ae2ce884abe9c948e16bd3e8b8622712bf3d2029e107ecddafe25f876c1",
-      "licenses": [
-        "BSD-3-Clause AND BSD-2-Clause AND ISC AND Beerware AND CC-PDM-1.0"
-      ],
-      "live": true
-    },
-    {
       "name": "libmnl",
       "version": "1.0.5-2",
       "base": "libmnl",
@@ -2224,21 +2098,6 @@
       "signature_sha256": "785af185aeead92c65a29ba9e2facee7eb4c4f053000cc0d7334430bc5a29b23",
       "licenses": [
         "LGPL2.1"
-      ],
-      "live": true
-    },
-    {
-      "name": "libmspack",
-      "version": "1:1.12-1",
-      "base": "libmspack",
-      "arch": "x86_64",
-      "repo": "extra",
-      "filename": "libmspack-1:1.12-1-x86_64.pkg.tar.zst",
-      "sha256": "c4f41e5e010210e047f7bd5f83ed849cc44fbd1b444bbfe63f50841e629a67c0",
-      "signer": "0429897DE5F3BDAC537A30696D42BDD116E0068F",
-      "signature_sha256": "b5c9e270503313edbcc7826dfcc401c27222173b069bbfe65d9e47c74e18ecd1",
-      "licenses": [
-        "LGPL-2.1-only"
       ],
       "live": true
     },
@@ -2560,21 +2419,6 @@
       "live": true
     },
     {
-      "name": "libsigc++",
-      "version": "2.12.2-1",
-      "base": "libsigc++",
-      "arch": "x86_64",
-      "repo": "extra",
-      "filename": "libsigc++-2.12.2-1-x86_64.pkg.tar.zst",
-      "sha256": "7933a268bb2010db2c1f56a594e0cf8fcb9718f02c27cf45ddf5a22f4c4528a4",
-      "signer": "83BC8889351B5DEBBB68416EB8AC08600F108CDF",
-      "signature_sha256": "59081c264f69567558de7ffc5e7056d463415fe6c47e6d05fe37aeb0d681d054",
-      "licenses": [
-        "LGPL-2.1-or-later"
-      ],
-      "live": true
-    },
-    {
       "name": "libsoup3",
       "version": "3.8.2-1",
       "base": "libsoup3",
@@ -2714,21 +2558,6 @@
       "live": true
     },
     {
-      "name": "libtool",
-      "version": "2.6.2-5",
-      "base": "libtool",
-      "arch": "x86_64",
-      "repo": "core",
-      "filename": "libtool-2.6.2-5-x86_64.pkg.tar.zst",
-      "sha256": "75da3b1ff54182ba18061714996943cb04d59b5206adfc76241ebb33934984cc",
-      "signer": "05C7775A9E8B977407FE08E69D4C5AA15426DA0A",
-      "signature_sha256": "a50e6f85b43d864a034833082dcc50995f109e0e09ea6af78d4c1f56d53c599e",
-      "licenses": [
-        "LGPL-2.0-or-later WITH Libtool-exception"
-      ],
-      "live": true
-    },
-    {
       "name": "libtsan",
       "version": "16.2.1+r23+gd564253eb6c8-1",
       "base": "gcc",
@@ -2787,23 +2616,6 @@
       "signer": "C5D2A6E0ED2D11C66B9FA2A306313911057DD5A8",
       "signature_sha256": "87fcec4d381bbbc2a18c9c4654f90154369f42419d8bb0efd5322880a93e87d6",
       "licenses": [
-        "MIT"
-      ],
-      "live": true
-    },
-    {
-      "name": "liburing",
-      "version": "2.15-1",
-      "base": "liburing",
-      "arch": "x86_64",
-      "repo": "extra",
-      "filename": "liburing-2.15-1-x86_64.pkg.tar.zst",
-      "sha256": "ceaf9e41bcd5cb06efcffbc90a39628b7a5cae5490c5e6db810a792450070ad2",
-      "signer": "62CC73F884E52957B2FDD8839B7A287D9A2EC608",
-      "signature_sha256": "3847e970c8f76de1aaeb30552440b4f00fad088fcf3dea3ec49494272bd45e5d",
-      "licenses": [
-        "GPL-2.0-only WITH Linux-syscall-note OR MIT",
-        "LGPL-2.0-or-later",
         "MIT"
       ],
       "live": true
@@ -3145,36 +2957,6 @@
       "live": true
     },
     {
-      "name": "libxslt",
-      "version": "1.1.45-3",
-      "base": "libxslt",
-      "arch": "x86_64",
-      "repo": "extra",
-      "filename": "libxslt-1.1.45-3-x86_64.pkg.tar.zst",
-      "sha256": "755ed3949fabdba7ddce286d0d8608fbb7edbb213414712217de8d7583e6cc86",
-      "signer": "83BC8889351B5DEBBB68416EB8AC08600F108CDF",
-      "signature_sha256": "682af2ce0c200f76c07e97ad3098c4a5cbe229a7a0e394829ca6e8819f7537f3",
-      "licenses": [
-        "MIT"
-      ],
-      "live": true
-    },
-    {
-      "name": "libxss",
-      "version": "1.2.5-1",
-      "base": "libxss",
-      "arch": "x86_64",
-      "repo": "extra",
-      "filename": "libxss-1.2.5-1-x86_64.pkg.tar.zst",
-      "sha256": "79fd8fc47e77f479e6e4229a6957f26a6dd549bac7e047bafecdcaf5fde58889",
-      "signer": "ADC8A1FCC15E01D45310419E94657AB20F2A092B",
-      "signature_sha256": "9e2f3e65f6a2bdec41a55e2e9bdd5f0e2e511a7915229f5145bdf4db337be94d",
-      "licenses": [
-        "X11"
-      ],
-      "live": true
-    },
-    {
       "name": "libxtst",
       "version": "1.2.6-1",
       "base": "libxtst",
@@ -3205,21 +2987,6 @@
       "signature_sha256": "84022023fb62df3e50c09cdb8805a789a47bfa3e92996d7289fb9356d1fceb0d",
       "licenses": [
         "X11-distribute-modifications-variant"
-      ],
-      "live": true
-    },
-    {
-      "name": "libyaml",
-      "version": "0.2.5-3",
-      "base": "libyaml",
-      "arch": "x86_64",
-      "repo": "extra",
-      "filename": "libyaml-0.2.5-3-x86_64.pkg.tar.zst",
-      "sha256": "cd2385982a050dfce2ef0ac435b36e9574ece347bdf4ad016ee5ea78e30b4940",
-      "signer": "54C1FD273361EA514A237793F296BDE50368C6CE",
-      "signature_sha256": "548ce73227d52a50bae9cb3c16b06fafa2a431bdfd04b739c8d376c6ff0b6896",
-      "licenses": [
-        "MIT"
       ],
       "live": true
     },
@@ -3310,21 +3077,6 @@
       "signature_sha256": "82c1506e2e79a60816e87b4fb1dd06d0edd6cda2788b4a7f6425f72b4bfd4872",
       "licenses": [
         "custom:OpenLDAP"
-      ],
-      "live": true
-    },
-    {
-      "name": "lsb-release",
-      "version": "2.0.r55.a25a4fc-1",
-      "base": "lsb-release",
-      "arch": "any",
-      "repo": "extra",
-      "filename": "lsb-release-2.0.r55.a25a4fc-1-any.pkg.tar.zst",
-      "sha256": "df9b41fbacaec44b86278dd87a104cb8105aa2ae016cb209e2cf1bac3a8ae00c",
-      "signer": "80247D99EABD3A4D1E3A1836E85B8683EB48BC95",
-      "signature_sha256": "fb48f2ab7aa3550fdc02a25cf8674718c39775b1cb7926641860a1c7717db99c",
-      "licenses": [
-        "GPL-2.0-or-later"
       ],
       "live": true
     },
@@ -3551,103 +3303,6 @@
       "signature_sha256": "09176d247c5d7d68a6feafebdf893c2e5dbe55bcde45ea1450f4d017815ec75c",
       "licenses": [
         "LGPL-2.1-or-later"
-      ],
-      "live": true
-    },
-    {
-      "name": "nspr",
-      "version": "4.41-1",
-      "base": "nspr",
-      "arch": "x86_64",
-      "repo": "core",
-      "filename": "nspr-4.41-1-x86_64.pkg.tar.zst",
-      "sha256": "a2cf3a8440795e83a13f26dfc83ce9a68318285d3a477ded184253b998fa128f",
-      "signer": "83BC8889351B5DEBBB68416EB8AC08600F108CDF",
-      "signature_sha256": "f1a8b3be8aa0163fa2dfa899bf92a85e03b92309cabcafbed16aaaab994c5efd",
-      "licenses": [
-        "MPL-2.0"
-      ],
-      "live": true
-    },
-    {
-      "name": "nss",
-      "version": "3.135-1",
-      "base": "nss",
-      "arch": "x86_64",
-      "repo": "core",
-      "filename": "nss-3.135-1-x86_64.pkg.tar.zst",
-      "sha256": "eabdd7d7054df3b045a22ffd3beabec4f0b5edb98f8ebfc8d05e44ba2ee9a8c6",
-      "signer": "83BC8889351B5DEBBB68416EB8AC08600F108CDF",
-      "signature_sha256": "18256a0879cb77189faf7d73edd724498774f816a78af3bec719d9ced5362b6b",
-      "licenses": [
-        "MPL-2.0"
-      ],
-      "live": true
-    },
-    {
-      "name": "numactl",
-      "version": "2.0.19-1",
-      "base": "numactl",
-      "arch": "x86_64",
-      "repo": "extra",
-      "filename": "numactl-2.0.19-1-x86_64.pkg.tar.zst",
-      "sha256": "699bce74daee11fa49de93999ba4e023f132bc51a7768dec845b2979d54f367d",
-      "signer": "62CC73F884E52957B2FDD8839B7A287D9A2EC608",
-      "signature_sha256": "cd17ec9ec82f945be850c8bb818cc20d93942a9fe4265dbc08db8b5e1b1b499b",
-      "licenses": [
-        "GPL-2.0-only",
-        "LGPL-2.1-only"
-      ],
-      "live": true
-    },
-    {
-      "name": "open-vm-tools",
-      "version": "6:13.1.10-2",
-      "base": "open-vm-tools",
-      "arch": "x86_64",
-      "repo": "extra",
-      "filename": "open-vm-tools-6:13.1.10-2-x86_64.pkg.tar.zst",
-      "sha256": "7476cc1765701c4b2638effd7f47b0d6285361af786ed055e57050daa374fa51",
-      "signer": "0429897DE5F3BDAC537A30696D42BDD116E0068F",
-      "signature_sha256": "a63be3fcda2f0b935ca11a949778241ffef8107ffb3b0a001574926f646f69f9",
-      "licenses": [
-        "LGPL-2.1-only"
-      ],
-      "live": true
-    },
-    {
-      "name": "openbsd-netcat",
-      "version": "1.239_1-1",
-      "base": "openbsd-netcat",
-      "arch": "x86_64",
-      "repo": "extra",
-      "filename": "openbsd-netcat-1.239_1-1-x86_64.pkg.tar.zst",
-      "sha256": "fb70266e3d67e9f823d18ef50a32003ded7a486f0a732142ef6ea55548eb155a",
-      "signer": "33EBB8A8E1C5653645B1232A45A650E2638C536D",
-      "signature_sha256": "2ea55e9b7e06bd3bb8ced62db5bb063723e26a29d21451392ef60125d6f00786",
-      "licenses": [
-        "BSD-2-Clause",
-        "BSD-3-Clause"
-      ],
-      "live": true
-    },
-    {
-      "name": "openssh",
-      "version": "10.6p2-1",
-      "base": "openssh",
-      "arch": "x86_64",
-      "repo": "core",
-      "filename": "openssh-10.6p2-1-x86_64.pkg.tar.zst",
-      "sha256": "0031b2ae2d65211c8f85f0212277b420f8aa1e051e817de6b86cbfe3da016106",
-      "signer": "2E36D8620221482FC45CB7F2A91764759326B440",
-      "signature_sha256": "408da8a0d706f63f866d57d7529ff83b354439029636d02168b4cc94d0066b03",
-      "licenses": [
-        "0BSD",
-        "BSD-2-Clause",
-        "BSD-3-Clause",
-        "ISC",
-        "LicenseRef-Public-Domain",
-        "MIT"
       ],
       "live": true
     },
@@ -3909,339 +3564,6 @@
       "live": true
     },
     {
-      "name": "python-attrs",
-      "version": "26.1.0-1",
-      "base": "python-attrs",
-      "arch": "any",
-      "repo": "extra",
-      "filename": "python-attrs-26.1.0-1-any.pkg.tar.zst",
-      "sha256": "197dc210fd563c3a721a7b4d0f19cb8bef6db7b3ca868d85571a2ecf6a3eaf50",
-      "signer": "B5971F2C5C10A9A08C60030F786C63F330D7CB92",
-      "signature_sha256": "15250ddbea7665e49284b8d1aa0379b1c80ae3da7fd07b17850fad2c824666aa",
-      "licenses": [
-        "MIT"
-      ],
-      "live": true
-    },
-    {
-      "name": "python-certifi",
-      "version": "2026.11.20-1",
-      "base": "python-certifi",
-      "arch": "any",
-      "repo": "extra",
-      "filename": "python-certifi-2026.11.20-1-any.pkg.tar.zst",
-      "sha256": "d58f7b701fde822f5c5daa988cba7458ef3c78db9391effa9ee9dcf065e2f28b",
-      "signer": "62CC73F884E52957B2FDD8839B7A287D9A2EC608",
-      "signature_sha256": "6db4aab8264fa65d43d08402ae603fbeba22960b14d186a5bb6b74f4cd1cf32a",
-      "licenses": [
-        "MPL-2.0"
-      ],
-      "live": true
-    },
-    {
-      "name": "python-charset-normalizer",
-      "version": "3.5.1-1",
-      "base": "python-charset-normalizer",
-      "arch": "any",
-      "repo": "extra",
-      "filename": "python-charset-normalizer-3.5.1-1-any.pkg.tar.zst",
-      "sha256": "10905c5019f4ec7a096b19dafb0027fd310adbf8e987db0fb376839893c122f1",
-      "signer": "04DC3FB1445FECA813C27EFAEA4F7B321A906AD9",
-      "signature_sha256": "660a5889d499607caa6ce63f3391a621f56e6a25e520cf4cf23e75542f7176df",
-      "licenses": [
-        "MIT"
-      ],
-      "live": true
-    },
-    {
-      "name": "python-configobj",
-      "version": "5.0.9-6",
-      "base": "python-configobj",
-      "arch": "any",
-      "repo": "extra",
-      "filename": "python-configobj-5.0.9-6-any.pkg.tar.zst",
-      "sha256": "39cd13fe83dbb9b05eb150213af2833132a834ba9e842ef80afbea62bab2a9c1",
-      "signer": "E499C79F53C96A54E572FEE1C06086337C50773E",
-      "signature_sha256": "1517f4f55fd79186d5fb66a9a36b36b0c3ee81ab6577d61e21412c46d6dc9a7d",
-      "licenses": [
-        "BSD-3-Clause"
-      ],
-      "live": true
-    },
-    {
-      "name": "python-idna",
-      "version": "3.22-1",
-      "base": "python-idna",
-      "arch": "any",
-      "repo": "extra",
-      "filename": "python-idna-3.22-1-any.pkg.tar.zst",
-      "sha256": "231b3c1de891e4b3d7952fcc0fa8de60095ccd3cf623ea75c595d8acd8415b31",
-      "signer": "B5971F2C5C10A9A08C60030F786C63F330D7CB92",
-      "signature_sha256": "cb3f31eb4640c365f1dcb8c79c791f04a60ee812cc53256eba6a33274de4dcf5",
-      "licenses": [
-        "BSD-3-Clause"
-      ],
-      "live": true
-    },
-    {
-      "name": "python-jinja",
-      "version": "1:3.1.6-3",
-      "base": "python-jinja",
-      "arch": "any",
-      "repo": "extra",
-      "filename": "python-jinja-1:3.1.6-3-any.pkg.tar.zst",
-      "sha256": "a09284358e1273d08b02b8743296c4830b77c66a67b80b6a0b9fe9b837c10a70",
-      "signer": "1519D5ABA65BF6FC2B73C7567A4E76095D8A52E4",
-      "signature_sha256": "0a76c72b61bc7cd2e6989ae3e03af6c68414fc71274986f24d5e89629edf515d",
-      "licenses": [
-        "BSD-3-Clause"
-      ],
-      "live": true
-    },
-    {
-      "name": "python-jsonpatch",
-      "version": "1.49-1",
-      "base": "python-jsonpatch",
-      "arch": "any",
-      "repo": "extra",
-      "filename": "python-jsonpatch-1.49-1-any.pkg.tar.zst",
-      "sha256": "89fa25c550e7f8c389bd7ae55e3b62135ec727a4f3b9060318a0213c552203be",
-      "signer": "B5971F2C5C10A9A08C60030F786C63F330D7CB92",
-      "signature_sha256": "c93ce1222316e9e677f2364f5b41057b67bc74294ca920205a3dc9df66171958",
-      "licenses": [
-        "BSD-3-Clause"
-      ],
-      "live": true
-    },
-    {
-      "name": "python-jsonpointer",
-      "version": "3.12-1",
-      "base": "python-jsonpointer",
-      "arch": "any",
-      "repo": "extra",
-      "filename": "python-jsonpointer-3.12-1-any.pkg.tar.zst",
-      "sha256": "7f2180bb4617ec6e68aa77a6ab83cac3c290b57d85c735e1e59db0ca567bc718",
-      "signer": "E75CD4814A77AD943C7AB5A3E0959FEA8B550539",
-      "signature_sha256": "c3d01dee4248f47061068cec4a366c787eef371e6644ca385a43d3ea0a9d29e8",
-      "licenses": [
-        "BSD-3-Clause"
-      ],
-      "live": true
-    },
-    {
-      "name": "python-jsonschema",
-      "version": "4.26.0-1",
-      "base": "python-jsonschema",
-      "arch": "any",
-      "repo": "extra",
-      "filename": "python-jsonschema-4.26.0-1-any.pkg.tar.zst",
-      "sha256": "f41f47d9916ba1afdcb46dfe0788f8dd1b463230537b149927ff223d0c113af2",
-      "signer": "E75CD4814A77AD943C7AB5A3E0959FEA8B550539",
-      "signature_sha256": "8433166ea90c39265402e77063e9b860aba921f11cd9e08cb5936b02135bfcb3",
-      "licenses": [
-        "MIT"
-      ],
-      "live": true
-    },
-    {
-      "name": "python-jsonschema-specifications",
-      "version": "2025.9.1-2",
-      "base": "python-jsonschema-specifications",
-      "arch": "any",
-      "repo": "extra",
-      "filename": "python-jsonschema-specifications-2025.9.1-2-any.pkg.tar.zst",
-      "sha256": "f523249021d380e0823b53b35b94a23de373255e3140288790e07dbe08cfd0f2",
-      "signer": "E499C79F53C96A54E572FEE1C06086337C50773E",
-      "signature_sha256": "ba65283101f8a945a01446e1245c09f31c402cd7c6632cf3204104696ceaf15e",
-      "licenses": [
-        "MIT"
-      ],
-      "live": true
-    },
-    {
-      "name": "python-markupsafe",
-      "version": "3.0.4-1",
-      "base": "python-markupsafe",
-      "arch": "x86_64",
-      "repo": "extra",
-      "filename": "python-markupsafe-3.0.4-1-x86_64.pkg.tar.zst",
-      "sha256": "fc242b277ed7824ee8b927fe2f7dee0f9c58da09f2016218cf2f5a0b01eea9be",
-      "signer": "B5971F2C5C10A9A08C60030F786C63F330D7CB92",
-      "signature_sha256": "ed8882a559152eb4da78a47c5f6a8e96f1e4f224b65210198eb7573b22f788d4",
-      "licenses": [
-        "BSD-3-Clause"
-      ],
-      "live": true
-    },
-    {
-      "name": "python-netifaces",
-      "version": "0.11.0-9",
-      "base": "python-netifaces",
-      "arch": "x86_64",
-      "repo": "extra",
-      "filename": "python-netifaces-0.11.0-9-x86_64.pkg.tar.zst",
-      "sha256": "b5295b9bf15a2149ca3db79d31243a513117c473aac078dc062d78500a623283",
-      "signer": "B5971F2C5C10A9A08C60030F786C63F330D7CB92",
-      "signature_sha256": "c883ec5ec501fea578893013ac1031630dc00f56232a3431671ef6b838d5331a",
-      "licenses": [
-        "MIT"
-      ],
-      "live": true
-    },
-    {
-      "name": "python-oauthlib",
-      "version": "4.0.1-1",
-      "base": "python-oauthlib",
-      "arch": "any",
-      "repo": "extra",
-      "filename": "python-oauthlib-4.0.1-1-any.pkg.tar.zst",
-      "sha256": "fe9912a543c759a867d2fdd5a95c67105a945e8f1f18a850e783eae6b893f209",
-      "signer": "0CADAACF70F64C654E131B3111675C743429DDEF",
-      "signature_sha256": "abde4ef1bf42777ab1834d508dcbe34e2e9018c28e6777e6e266002192f68180",
-      "licenses": [
-        "BSD-3-Clause"
-      ],
-      "live": true
-    },
-    {
-      "name": "python-pyserial",
-      "version": "3.5-9",
-      "base": "python-pyserial",
-      "arch": "any",
-      "repo": "extra",
-      "filename": "python-pyserial-3.5-9-any.pkg.tar.zst",
-      "sha256": "e3ca57b42d218b33d1a4cfa43fdfa0f8e4a73b32dc8095117c856fce13728700",
-      "signer": "E499C79F53C96A54E572FEE1C06086337C50773E",
-      "signature_sha256": "cbaf95d42767ce2ac85d05cfe70cbb4c1d4606cb4ecd45e30ca299ba0ad77c26",
-      "licenses": [
-        "BSD-3-Clause"
-      ],
-      "live": true
-    },
-    {
-      "name": "python-referencing",
-      "version": "0.37.0-4",
-      "base": "python-referencing",
-      "arch": "any",
-      "repo": "extra",
-      "filename": "python-referencing-0.37.0-4-any.pkg.tar.zst",
-      "sha256": "a0a7a2e36fba6dc88340428a2096fe60853fc0c32e4dcad5ec6316fa17025206",
-      "signer": "E499C79F53C96A54E572FEE1C06086337C50773E",
-      "signature_sha256": "d5cb249ed1f812e713f1f61d97f0343b664d69a89ad8eb63abec5125da21cdd4",
-      "licenses": [
-        "MIT"
-      ],
-      "live": true
-    },
-    {
-      "name": "python-requests",
-      "version": "2.34.2-1",
-      "base": "python-requests",
-      "arch": "any",
-      "repo": "extra",
-      "filename": "python-requests-2.34.2-1-any.pkg.tar.zst",
-      "sha256": "bb58c7d57e0052210fcca14f0efe7fa6ab9ba1b5af3d664ee7dc5c1caf2d3679",
-      "signer": "E75CD4814A77AD943C7AB5A3E0959FEA8B550539",
-      "signature_sha256": "de792c8414586b40687b93299860b3d62aa9590a11c4eb8c5db8ed86e27444c1",
-      "licenses": [
-        "Apache-2.0"
-      ],
-      "live": true
-    },
-    {
-      "name": "python-rpds-py",
-      "version": "2026.11.1-1",
-      "base": "python-rpds-py",
-      "arch": "x86_64",
-      "repo": "extra",
-      "filename": "python-rpds-py-2026.11.1-1-x86_64.pkg.tar.zst",
-      "sha256": "b48ab654f9230a35f27c94975fc864f0e562909adc046617a7362c3db8cc27b4",
-      "signer": "E75CD4814A77AD943C7AB5A3E0959FEA8B550539",
-      "signature_sha256": "485e0701167390aa71359ea8803e96f035879b1947094a93fb3f27e134f6105c",
-      "licenses": [
-        "MIT"
-      ],
-      "live": true
-    },
-    {
-      "name": "python-typing_extensions",
-      "version": "4.16.0-1",
-      "base": "python-typing_extensions",
-      "arch": "any",
-      "repo": "extra",
-      "filename": "python-typing_extensions-4.16.0-1-any.pkg.tar.zst",
-      "sha256": "842e53664795f35dc62cd0b3b5a4c8ee1261be780e8c20c064d83ee3d7330bcd",
-      "signer": "E75CD4814A77AD943C7AB5A3E0959FEA8B550539",
-      "signature_sha256": "1bac22c1f015717b3539ccd2a24dac2e9334dd99cf1e1d8af6383c08568de61d",
-      "licenses": [
-        "Python-2.0.1"
-      ],
-      "live": true
-    },
-    {
-      "name": "python-urllib3",
-      "version": "2.8.0-1",
-      "base": "python-urllib3",
-      "arch": "any",
-      "repo": "extra",
-      "filename": "python-urllib3-2.8.0-1-any.pkg.tar.zst",
-      "sha256": "c40a90730dd847ee6c79b2c049f8097e5b3e888a5add85a114775b424beca0de",
-      "signer": "B5971F2C5C10A9A08C60030F786C63F330D7CB92",
-      "signature_sha256": "809b23cefe3fd1a5e3e6ae129d86e3942901272a0a0652877addd16de00c77a1",
-      "licenses": [
-        "MIT"
-      ],
-      "live": true
-    },
-    {
-      "name": "python-yaml",
-      "version": "6.0.5-1",
-      "base": "python-yaml",
-      "arch": "x86_64",
-      "repo": "extra",
-      "filename": "python-yaml-6.0.5-1-x86_64.pkg.tar.zst",
-      "sha256": "c44e13491c5aef5e064f9ed68fc3a9a2b79bad0df599eb028dd2ef6e10f35e87",
-      "signer": "E75CD4814A77AD943C7AB5A3E0959FEA8B550539",
-      "signature_sha256": "822684547efe4ebefaeb6447793079b8a5fafe4252a3fc661243d23567ec4f70",
-      "licenses": [
-        "MIT"
-      ],
-      "live": true
-    },
-    {
-      "name": "qemu-guest-agent",
-      "version": "11.1.4-1",
-      "base": "qemu",
-      "arch": "x86_64",
-      "repo": "extra",
-      "filename": "qemu-guest-agent-11.1.4-1-x86_64.pkg.tar.zst",
-      "sha256": "0c06dd517b0a7484b819512b8fa7c09a14062e005fce3a99e28482ca2efcf30f",
-      "signer": "62CC73F884E52957B2FDD8839B7A287D9A2EC608",
-      "signature_sha256": "dccc2fea90233fe329a3cb2887065c4bd752d48510124f9a3941a13811bb226e",
-      "licenses": [
-        "BSD-2-Clause",
-        "BSD-2-Clause-Patent",
-        "BSD-3-Clause",
-        "CC0-1.0",
-        "FSFAP",
-        "GPL-1.0-or-later",
-        "GPL-2.0-only",
-        "GPL-2.0-only WITH Linux-syscall-note",
-        "GPL-2.0-only WITH Linux-syscall-note OR BSD-2-Clause",
-        "GPL-2.0-only WITH Linux-syscall-note OR BSD-3-Clause",
-        "GPL-2.0-or-later",
-        "GPL-2.0-or-later OR BSD-3-Clause",
-        "GPL-2.0-or-later WITH Linux-syscall-note",
-        "ISC",
-        "LGPL-2.1-only OR BSD-3-Clause",
-        "LGPL-2.0-or-later",
-        "LGPL-2.1-or-later",
-        "LicenseRef-Public-Domain",
-        "MIT"
-      ],
-      "live": true
-    },
-    {
       "name": "readline",
       "version": "8.3.6-1",
       "base": "readline",
@@ -4253,21 +3575,6 @@
       "signature_sha256": "af09d1ae970195567187bf232e0cfdd24fa2a4a1652f6dc419f57a206e1dd9fd",
       "licenses": [
         "GPL-3.0-or-later"
-      ],
-      "live": true
-    },
-    {
-      "name": "run-parts",
-      "version": "5.24-1",
-      "base": "run-parts",
-      "arch": "x86_64",
-      "repo": "extra",
-      "filename": "run-parts-5.24-1-x86_64.pkg.tar.zst",
-      "sha256": "a16d62bddedb68db490f34b1659ecc5cb2c969dc30091c5d4bffa0905da4753c",
-      "signer": "0429897DE5F3BDAC537A30696D42BDD116E0068F",
-      "signature_sha256": "5a54601158b6afb95c0bd2c274db40614e9817a474245f1e75c551ad1a9c192a",
-      "licenses": [
-        "GPL-2.0-or-later"
       ],
       "live": true
     },
@@ -4376,21 +3683,6 @@
         "GPL-2.0-or-later"
       ],
       "live": false
-    },
-    {
-      "name": "sudo",
-      "version": "1.9.17.p2-7",
-      "base": "sudo",
-      "arch": "x86_64",
-      "repo": "core",
-      "filename": "sudo-1.9.17.p2-7-x86_64.pkg.tar.zst",
-      "sha256": "62ab2b3292fa45bc2b7ab2ffacb9971c7f42ca384226e9bb49a87a5fcaf7625c",
-      "signer": "3E80CA1A8B89F69CBA57D98A76A5EF9054449A5C",
-      "signature_sha256": "f160a88771cde11c51baed9e86be519cc19dac147ced6cd34129fb6fd627afa3",
-      "licenses": [
-        "custom"
-      ],
-      "live": true
     },
     {
       "name": "syslinux",
@@ -4533,21 +3825,6 @@
       "live": true
     },
     {
-      "name": "uriparser",
-      "version": "1.0.3-1",
-      "base": "uriparser",
-      "arch": "x86_64",
-      "repo": "extra",
-      "filename": "uriparser-1.0.3-1-x86_64.pkg.tar.zst",
-      "sha256": "b92b180d1b6dd99dd53082742daed13e7e917747c3697dc426fb40e4a02c833e",
-      "signer": "0429897DE5F3BDAC537A30696D42BDD116E0068F",
-      "signature_sha256": "40382760961143620bcabff641fbfa79c66c3a333ae534de0a8ef9b54bd254a9",
-      "licenses": [
-        "custom"
-      ],
-      "live": true
-    },
-    {
       "name": "util-linux",
       "version": "2.42.4-1",
       "base": "util-linux",
@@ -4594,21 +3871,6 @@
       "live": true
     },
     {
-      "name": "virtualbox-guest-utils-nox",
-      "version": "7.2.24-1",
-      "base": "virtualbox",
-      "arch": "x86_64",
-      "repo": "extra",
-      "filename": "virtualbox-guest-utils-nox-7.2.24-1-x86_64.pkg.tar.zst",
-      "sha256": "e228e8fd3e60453aa625a2fb0807309b33ffe804401b094b3c019df8667086ec",
-      "signer": "0429897DE5F3BDAC537A30696D42BDD116E0068F",
-      "signature_sha256": "ff726972f2d2bc0352dc2c3a188d38eb3165b5909a7cfd5737365dfd4ba4d0ec",
-      "licenses": [
-        "GPL-3.0-only AND (GPL-3.0-only OR CDDL-1.0)"
-      ],
-      "live": true
-    },
-    {
       "name": "vulkan-icd-loader",
       "version": "1.4.363.0-1",
       "base": "vulkan-icd-loader",
@@ -4650,21 +3912,6 @@
       "signature_sha256": "14140b0368fa042e0dee4cba5ec57e11defd58a0a2a1ac18a13128ad27dfd7d0",
       "licenses": [
         "MIT"
-      ],
-      "live": true
-    },
-    {
-      "name": "which",
-      "version": "2.25-1",
-      "base": "which",
-      "arch": "x86_64",
-      "repo": "core",
-      "filename": "which-2.25-1-x86_64.pkg.tar.zst",
-      "sha256": "f9a30aca3eba69a4ad5e9b0117f8fcc60a33770e4ed435634b8d4c167363fe4f",
-      "signer": "5B7E3FB71B7F10329A1C03AB771DF6627EDF681F",
-      "signature_sha256": "8edf3db15dfba49663e3d8868d7389bf6c72f042b75a262afb85a1111031e268",
-      "licenses": [
-        "GPL-3.0-or-later"
       ],
       "live": true
     },
@@ -4756,21 +4003,6 @@
       "signature_sha256": "4c98969fbf389c6c7b36772b8356047ce28d3e53f4b6762ca63476883b61205c",
       "licenses": [
         "LicenseRef-xkeyboard-config"
-      ],
-      "live": true
-    },
-    {
-      "name": "xmlsec",
-      "version": "1.3.13-2",
-      "base": "xmlsec",
-      "arch": "x86_64",
-      "repo": "extra",
-      "filename": "xmlsec-1.3.13-2-x86_64.pkg.tar.zst",
-      "sha256": "e0a41d29707caa49860218c9d8800a793451ba547783366bc67f7e84bab97205",
-      "signer": "ADC8A1FCC15E01D45310419E94657AB20F2A092B",
-      "signature_sha256": "2a40cee290bc1b20d4093bf869670dde24da6e4a526bfd81e3ef079ed5ca0cc1",
-      "licenses": [
-        "MIT"
       ],
       "live": true
     },
