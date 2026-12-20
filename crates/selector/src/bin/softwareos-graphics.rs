@@ -4,6 +4,7 @@
 //! Development live image only. The selector verifies the active login.
 #![forbid(unsafe_code)]
 
+#[allow(dead_code)]
 #[path = "../graphics.rs"]
 mod graphics;
 

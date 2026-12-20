@@ -159,6 +159,19 @@ Four fresh guests boot the unmodified ISO. The first adds a root [probe](tests/v
 
 When a package change reports an unreviewed unit, find out what it does. Mask it in [the builder](build/image.py) unless the session needs it. Add it to the reviewed list in [the audit](tests/build/audit_live.py) only with a reason in the ticket.
 
+## A02 offline Wireshark
+
+Selecting an installed catalog entry and pressing Enter starts `softwareos-session` in `softwareos-app.scope`. It runs the application under a private labwc until a person closes it, then returns to the selector. See [ADR 0007](docs/adr/0007.md).
+
+Once the image includes Wireshark, run the offline workflow in a disposable guest with the same variables as `make vm`. It needs `debugfs`, `mke2fs` and the Tesseract English model.
+
+```sh
+# Licensed under GPL-3.0-or-later
+make vm-wireshark ACCEL=kvm ISO="$ISO" ISO_SHA256="$ISO_SHA256"
+```
+
+The runner adds the P01 capture to a private overlay disk and drives Wireshark with the virtual keyboard. Evidence goes to `out/a02/run-*/`. It includes screenshots, OCR text, the saved capture and `report.json`. The ISO stays read-only. Delete the run directory to discard the guest.
+
 ## Development workflow
 
 - Check [progress](PROGRESS.md) and [ticket dependencies](SoftwareOS/backlog.json). Use a branch per task and keep changes to the assigned scope. Preserve the standalone planning checks in `SoftwareOS/`.

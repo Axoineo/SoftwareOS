@@ -20,7 +20,7 @@ Users choose an application from a reviewed catalog. Image builders can [select 
 
 The first live demo will let you open Blender, save a scene and close it. Choose Wireshark, inspect an offline capture and return to the selector. Reopen the scene in the same boot. Dialogs, child processes and secondary windows belong to the active session. Switching applications should require no reboot.
 
-**Current status** — The development ISO boots under UEFI in QEMU to a [keyboard-driven selector](DEVELOPMENT.md#u01-live-selector) running as an ordinary user. The default profile lists Blender and Wireshark and explains which packages are missing. A [graphics check](DEVELOPMENT.md#g01-graphics-lifecycle) exercises a disposable window on labwc. The minimal image includes neither application. The separate A02 package profile adds Wireshark for offline testing. End-to-end qualification is pending. Hardware support and performance remain unverified.
+**Current status** — The development ISO boots under UEFI in QEMU to a [keyboard-driven selector](DEVELOPMENT.md#u01-live-selector) running as an ordinary user. The default profile lists Blender and Wireshark and explains which packages are missing. A [graphics check](DEVELOPMENT.md#g01-graphics-lifecycle) exercises a disposable window on labwc. The current package lock includes Wireshark for offline testing. Blender is still absent. End-to-end qualification is pending. Hardware support and performance remain unverified.
 
 **Release status** — v0.1 is an internal demo target. No public ISO is ready. See the [test evidence](PROGRESS.md), [release milestones](ROADMAP.md#when-can-we-share-an-image) and [development build instructions](DEVELOPMENT.md#b02-locked-live-image).
 

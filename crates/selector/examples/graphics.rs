@@ -4,6 +4,7 @@
 //! Disposable headless lifecycle probe. Never run by the live selector.
 #![forbid(unsafe_code)]
 
+#[allow(dead_code)]
 #[path = "../src/graphics.rs"]
 mod graphics;
 

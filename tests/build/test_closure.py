@@ -103,7 +103,8 @@ class ClosureTests(unittest.TestCase):
             override = etc / "systemd/system/getty@tty1.service.d/selector.conf"
             self.assertIn("--autologin live ", override.read_text())
             self.assertFalse(list(etc.rglob("serial-getty*")))
-            for name in ("softwareos-selector", "softwareos-graphics", "softwareos-window"):
+            for name in ("softwareos-selector", "softwareos-graphics", "softwareos-session",
+                         "softwareos-window"):
                 self.assertEqual((live / "airootfs/usr/bin" / name).read_bytes(), name.encode())
                 self.assertIn(f'file_permissions["/usr/bin/{name}"]="0:0:755"',
                               (live / "profiledef.sh").read_text())

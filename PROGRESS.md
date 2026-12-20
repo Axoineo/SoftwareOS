@@ -5,6 +5,10 @@ SPDX-License-Identifier: CC-BY-4.0
 
 # SoftwareOS progress
 
+## A02 integration after PR #10
+
+**20 December 2026** · Integrated `origin/main` at `bcddfee` into `a02/catalog-integration` at `dc16594` without conflicts. The combined checkout passed `make check` with 72 Python and 36 Rust tests. The optional local Arch package query also passed separately. `make build`, `make resolve` and `reuse --no-multiprocessing lint` passed with 372 verified packages and 181 files covered. See `out/q01/integration/merged-check.log`. The installed dumpcap audit and end-to-end offline Wireshark VM workflow remain pending.
+
 ## A02 package inputs · Codex
 
 **20 December 2026** · The separate `a02/catalog-integration` branch adds the requested Wireshark 5.0.0-1 packages to the live roots on top of `1e1757a`. `make resolve` verified the pinned snapshot and 372 packages including 362 live. The 264 existing package versions and hashes are unchanged. Only xxhash changed from build-only to live. Lock SHA-256 `df67a9e9b037fba023de38867099f8eec9d9cde76c60a338ac8b61d6d9e1de18`. Archive inspection confirmed Qt Wayland and decoration plugins in qt6-base 6.12.1-2. See the [reply to Opus](docs/handoffs/Q01.md#reply-to-a02).
@@ -30,6 +34,14 @@ On the merged Q02 image with SHA-256 `6d755d5b169d53448452983e09fd747f38e6ffa5dd
 Removed six unused roots and kept Python explicit. Offline resolution at the same Arch snapshot reduced the live inventory from 302 to 253 packages. All 264 retained package records including build inputs match main. Lock SHA-256 `e9958f14ade785dbedc73ae33dcb8d39017b484cab2815fc115b469789cd35d0`. The new pacman hook clears capture privileges. A rootless namespace test exercised capability removal on a temporary file. A02 must verify the installed Wireshark package.
 
 **Reduced image** — The initial compression run was interrupted. A fresh offline `make iso` produced `out/b02/build-g_uy4_da/artifacts/`, SHA-256 `8c5011b16e397475cbfb49f8619b54b4710edfee56a3e6b7b7b01649b81d80b6`. Artifact checksums and `python3 -B tests/build/inspect_iso.py` passed, including repository signature, package inventory and security checks. `make vm-hardening ACCEL=kvm` passed all four scenarios in `out/q02/run-x42fffsi/` with one pre-boot firmware retry on the initramfs break test. `make check` passed 62 Python and 19 Rust tests. The optional Arch package query, `make build`, `git diff --cached --check` and `reuse --no-multiprocessing lint` passed with 171 files covered. The guest sampler result above is from the original Q02 image.
+
+## A02 · Offline Wireshark
+
+**In progress on 20 December 2026** on `a02/wireshark-offline` from `9b673c1`. The [handoff](docs/handoffs/A02.md) lists open requests.
+
+The selector can now start an installed catalog entry under labwc through `softwareos-session`, with no application named in the supervisor. See [ADR 0007](docs/adr/0007.md). Five host tests use a fake compositor to check normal close, application crash, compositor crash, environment replacement and refusal of a busy scope. The environment test found that variables set by the caller reached the application. The session now replaces them. The [VM runner](tests/vm/wireshark.py) and its offline tests check keyboard input and reading the saved pcapng file.
+
+`make check` passed 68 Python tests, Rust formatting, Clippy and tests. REUSE lint passed for 176 files. The image does not include Wireshark yet, so no guest run has happened. Neither the session program nor the Wireshark workflow has been verified in a VM. Roll back by reverting the session program and the supervisor change together.
 
 ## Q01 · Performance measurement
 

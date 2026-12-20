@@ -89,8 +89,41 @@ fn keyboard_selects_cancels_and_checks_availability() {
             .command("", catalog)
             .contains("Wireshark unavailable")
     );
+    assert!(supervisor.take_launch().is_none());
     supervisor.command("1", catalog);
-    assert!(supervisor.command("", catalog).contains("not available"));
+    assert_eq!(supervisor.command("", catalog), "Starting Blender");
+    assert_eq!(supervisor.take_launch().map(|app| app.id), Some("blender"));
+    assert!(supervisor.take_launch().is_none(), "a launch is taken once");
+}
+
+#[test]
+fn only_a_confirmed_installed_entry_requests_a_launch() {
+    let mut supervisor = Supervisor::new(catalog);
+    for input in ["1", "C", "r", "2", "", "sudo", ""] {
+        supervisor.command(input, catalog);
+        assert!(supervisor.take_launch().is_none(), "{input:?}");
+    }
+    // A selection that disappears or loses its packages before Enter starts nothing.
+    supervisor.command("1", catalog);
+    supervisor.command("", || {
+        let mut items = catalog()?;
+        items[0].missing = vec!["blender"];
+        Ok(items)
+    });
+    assert!(supervisor.take_launch().is_none());
+    supervisor.command("1", catalog);
+    supervisor.command("", bad_catalog);
+    assert!(supervisor.take_launch().is_none());
+    assert!(screen(&supervisor, "").contains("selection disabled"));
+}
+
+#[test]
+fn installed_entries_say_enter_starts_them() {
+    let mut supervisor = Supervisor::new(catalog);
+    supervisor.command("1", catalog);
+    let text = screen(&supervisor, "");
+    assert!(text.contains("Installed - Enter starts a session"));
+    assert!(text.contains("Selected blender   /   Enter to start"));
 }
 
 #[test]

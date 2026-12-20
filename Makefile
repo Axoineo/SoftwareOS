@@ -75,7 +75,6 @@ vm-hardening:
 	$(PYTHON) tests/vm/hardening.py
 
 vm-wireshark:
-	@test -f tests/vm/wireshark.py || { echo "vm-wireshark requires the A02 workflow runner" >&2; exit 1; }
 	$(PYTHON) tests/vm/wireshark.py
 
 vm-graphics:
