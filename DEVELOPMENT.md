@@ -40,6 +40,7 @@ Run `make setup` before the first build and after a lockfile change. It fetches 
 | `make graphics-test` | Exercise a private headless labwc session with a GTK test window |
 | `make vm-graphics` | Repeat the keyboard checks and verify return from labwc in a disposable guest |
 | `make vm-hardening` | Run the live security probe and three recovery scenarios in disposable UEFI guests. See [Q02](#q02-live-hardening). |
+| `make vm-wireshark` | Run the A02 offline workflow on a Wireshark image with the A02 runner. Uses `ISO`, `ISO_SHA256`, `ACCEL`, `OVMF_CODE` and `OVMF_VARS`. Requires `debugfs`, `mke2fs` and Tesseract English. |
 | `make clean` | Clear the local Cargo target directory, keeping image and evidence files under `out/` |
 
 The [Makefile](Makefile) registers pending work. Each pending command fails with its ticket ID. I01 owns `smoke`, D01 owns `image`, R04 owns `upgrade-test` and `recovery-test`, and L01 owns `release-check`. Replace a pending entry and its [negative test](tests/commands.rs) together. Keep image creation, disk operations and release signing out of ordinary checks.

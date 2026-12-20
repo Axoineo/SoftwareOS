@@ -11,11 +11,11 @@ pending := smoke:I01 image:D01 \
            upgrade-test:R04 recovery-test:R04 release-check:L01
 unavailable := $(foreach pair,$(pending),$(firstword $(subst :, ,$(pair))))
 
-.PHONY: help setup prerequisites check check-plan format lint test build clean vm vm-selector vm-graphics vm-hardening graphics-test resolve iso rebuild-check $(unavailable)
+.PHONY: help setup prerequisites check check-plan format lint test build clean vm vm-selector vm-graphics vm-hardening vm-wireshark graphics-test resolve iso rebuild-check $(unavailable)
 .PHONY: bench fixtures fixtures-verify
 
 help:
-	@echo "Development: bench setup check check-plan format lint test build clean vm vm-selector vm-graphics vm-hardening graphics-test resolve iso rebuild-check"
+	@echo "Development: bench setup check check-plan format lint test build clean vm vm-selector vm-graphics vm-hardening vm-wireshark graphics-test resolve iso rebuild-check"
 	@echo "Application fixtures: fixtures fixtures-verify"
 	@echo "Unavailable (target:ticket): $(pending)"
 
@@ -73,6 +73,10 @@ vm-selector:
 
 vm-hardening:
 	$(PYTHON) tests/vm/hardening.py
+
+vm-wireshark:
+	@test -f tests/vm/wireshark.py || { echo "vm-wireshark requires the A02 workflow runner" >&2; exit 1; }
+	$(PYTHON) tests/vm/wireshark.py
 
 vm-graphics:
 	$(PYTHON) tests/vm/selector.py --graphics

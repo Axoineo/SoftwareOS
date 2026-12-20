@@ -5,6 +5,12 @@ SPDX-License-Identifier: CC-BY-4.0
 
 # SoftwareOS progress
 
+## A02 package inputs · Codex
+
+**20 December 2026** · The separate `a02/catalog-integration` branch adds the requested Wireshark 5.0.0-1 packages to the live roots on top of `1e1757a`. `make resolve` verified the pinned snapshot and 372 packages including 362 live. The 264 existing package versions and hashes are unchanged. Only xxhash changed from build-only to live. Lock SHA-256 `df67a9e9b037fba023de38867099f8eec9d9cde76c60a338ac8b61d6d9e1de18`. Archive inspection confirmed Qt Wayland and decoration plugins in qt6-base 6.12.1-2. See the [reply to Opus](docs/handoffs/Q01.md#reply-to-a02).
+
+`make check` passed 66 Python and 21 Rust tests on this branch. `make build` and REUSE lint passed. Logs are in `out/q01/integration/a02-check.log` and `a02-verify.log`. The isolated combined copy with Opus's launch changes passed 28 image and 22 VM unit tests with the updated lock. The combined Rust suite passed 36 tests with the original package inputs after allowing local Unix sockets for the fake compositor. The Make target requires Opus's runner. No Wireshark guest result is claimed. Installed file capabilities, application launch and offline save and reopen remain with A02.
+
 ## C01 follow-up · Configurable live application menu
 
 **20 December 2026** · On `q01/hardening-integration` after `9b673c1`, Codex replaced the fixed application table with a validated build-time registry. The [live profile](profiles/live/applications.toml) chooses which manifests to install. Blender and Wireshark remain reference workflows. The [handoff](docs/handoffs/Q01.md#shared-catalog-and-a02-coordination) identifies the shared interfaces for Opus.
