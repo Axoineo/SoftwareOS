@@ -7,6 +7,7 @@ SPDX-License-Identifier: CC-BY-4.0
 
 ## Unreleased
 
+- Added a reproducible Blender scene recipe and a three-packet offline capture with optional Blender and TShark checks.
 - Added a labwc graphics check with a GTK test window, headless crash tests and a disposable VM check for return to tty1.
 - Added an ordinary-user live console selector, catalog retry and a virtual keyboard test for tty1.
 - Added a Rust catalog for reviewed Blender and offline Wireshark profiles, with filesystem and Arch package ownership checks.

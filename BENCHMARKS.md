@@ -11,6 +11,8 @@ Q01 will implement the sampler. Until then, `make bench` exits with a diagnostic
 
 Compare the same workload on the same machine against minimal Arch with identical labwc settings. Record package snapshot, kernel, driver, firmware, CPU, RAM, GPU, display, power policy, ambient conditions and fixture digests. Separate live and installed runs. Use VMs for functional tests and physical hardware for performance and compatibility claims.
 
+Use the [P01 fixtures](tests/fixtures/README.md) for both systems. Generate once, check the input hashes and reuse the same capture and Blender project. Exclude fixture generation and validation from workload timing. Keep an unchanged copy for the next run.
+
 ## Protocol
 
 1. Run five cold boots per configuration. Measure kernel entry to an interactive selector separately from firmware time. Settle for 60 seconds, then sample at 1 Hz for 120 seconds. Measure sampler overhead on both builds.

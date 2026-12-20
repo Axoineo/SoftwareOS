@@ -12,9 +12,11 @@ pending := smoke:I01 bench:Q01 image:D01 \
 unavailable := $(foreach pair,$(pending),$(firstword $(subst :, ,$(pair))))
 
 .PHONY: help setup prerequisites check check-plan format lint test build clean vm vm-selector vm-graphics graphics-test resolve iso rebuild-check $(unavailable)
+.PHONY: fixtures fixtures-verify
 
 help:
 	@echo "Development: setup check check-plan format lint test build clean vm vm-selector vm-graphics graphics-test resolve iso rebuild-check"
+	@echo "Application fixtures: fixtures fixtures-verify"
 	@echo "Unavailable (target:ticket): $(pending)"
 
 setup: prerequisites
@@ -32,9 +34,16 @@ check: prerequisites check-plan lint test
 check-plan:
 	$(PYTHON) tools/check_licenses.py
 	$(PYTHON) SoftwareOS/tools/check.py
+	$(PYTHON) -m unittest discover -s tests/fixtures
 	$(PYTHON) -m unittest discover -s tests/build
 	$(PYTHON) -m unittest discover -s tests/vm
 	cd SoftwareOS && $(PYTHON) -m unittest discover -s tests
+
+fixtures:
+	$(PYTHON) tests/fixtures/generate.py
+
+fixtures-verify:
+	$(PYTHON) tests/fixtures/generate.py --verify
 
 format:
 	cargo fmt --all

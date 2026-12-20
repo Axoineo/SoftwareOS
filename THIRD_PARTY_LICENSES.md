@@ -48,8 +48,9 @@ No crate source is vendored. Before shipping a linked runtime, collect the selec
 | [CPython](https://docs.python.org/3/license.html) | Planning checks and tests, Python 3.11+ | PSF-2.0 with additional notices for included components |
 | [REUSE CLI](https://github.com/fsfe/reuse-tool) | CI and local checks | GPL-3.0-or-later for the CLI. The 6.3.0 package also declares Apache-2.0, CC0-1.0 and CC-BY-SA-4.0 |
 | [actions/checkout](https://github.com/actions/checkout/blob/main/LICENSE) | CI checkout | MIT |
-| [Blender](https://www.blender.org/about/license/) | Catalog example | GPL-3.0-or-later for Blender as a whole, component terms vary |
+| [Blender](https://www.blender.org/about/license/) | Catalog example and optional P01 background render | GPL-3.0-or-later for Blender as a whole, component terms vary |
 | [Wireshark](https://www.wireshark.org/docs/wsug_html_chunked/ChIntroLicense.html) | Catalog example | GPL-2.0-or-later, review bundled libraries separately |
+| TShark from Arch wireshark-cli | Optional offline P01 verification | TShark 5.0.0 reports GPL-2.0-or-later. The Arch 5.0.0-1 package declares GPL-2.0-only. Reconcile the package and component notices before redistribution. |
 | [Archiso](https://gitlab.archlinux.org/archlinux/archiso) | Stock baseline builder and profile | GPL-3.0-or-later |
 | [Tesseract](https://github.com/tesseract-ocr/tesseract) and [English model](https://github.com/tesseract-ocr/tessdata) | Host-only recognition of VM screenshots | Arch packages report Apache. Preserve model and tool notices if redistributed. |
 | [QEMU](https://www.qemu.org/) | Disposable VM tests | GPL-2.0-only and component-specific licenses, including GPL-2.0-or-later, LGPL, BSD and MIT |

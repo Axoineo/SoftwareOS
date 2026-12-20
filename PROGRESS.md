@@ -5,6 +5,27 @@ SPDX-License-Identifier: CC-BY-4.0
 
 # SoftwareOS progress
 
+## P01 · Reproducible application fixtures
+
+**Passed locally on 20 December 2026** on `p01/test-fixtures`. [G01 PR #6](https://github.com/Axoineo/SoftwareOS/pull/6) passed four checks and merged at `81d7164`. This branch includes that merge.
+
+The [fixture guide](tests/fixtures/README.md) documents expected results and redistribution rights. `make fixtures` creates a new private directory under `out/p01/`. The final inputs have the following SHA-256 values. Neither the live profile nor the image lock changed.
+
+| Input | SHA-256 |
+| --- | --- |
+| `traffic.pcap` | `0436ad5b7817063a737e306d95d102a89ec877e22822c5d75851bf47aa45d193` |
+| `scene.py` | `67d4c8f459b39ccd4bb29c82baf17f9f99a120d707214e39d0faf731e9dd4d15` |
+
+**Capture evidence** — libpcap 1.11.1 read frames of 66, 64 and 66 bytes. TShark 5.0.0 verified the IPv4 and UDP checksums. Both readers matched frames 1 and 3 for UDP destination port 49153. Reopening a pcapng copy preserved the two filter matches at 0 and 250 ms. Converting back to pcap changed the header snapshot length from 65535 to 262144 bytes. All record headers and frame bytes matched. No interface or user capture was used.
+
+**Blender evidence** — The initial render showed gray objects because the material display colors did not set the shader inputs. Blender also reported an audio connection failure and timed out during shutdown after 180 seconds. The recipe now sets shader colors explicitly and the background check disables audio. An initial channel-ratio test rejected a visibly correct render. The final check samples the saved PNG and compares channel differences. It rejects the original gray frame. Filename and date stamps are disabled.
+
+Two final `make fixtures-verify` runs in `out/p01/run-sgavdo87/` and `out/p01/run-p69wd9w5/` passed with Blender 5.3.1 and TShark 5.0.0. The applications were extracted privately from signed Arch packages checked against the 16 December snapshot. Both runs passed `sha256sum -c SHA256SUMS`, reopened the seven-object project and rendered frame 1 with 32 Cycles CPU samples. Visual inspection confirmed the three shapes and colors. The project and PNG file hashes differed. The PNGs include render timing. Decoding each image with `ffmpeg -v error -i frame.png -f rawvideo -pix_fmt rgb24 - | sha256sum` produced identical pixels with SHA-256 `2e3c24a7af588940a926db2a490ffebb44d606f15454173e6ad71ae4bed2f3a1`.
+
+`make check` passed 29 Python tests, 19 Rust tests, formatting, Clippy and license policy checks. The separate Arch pacman test and `make build` passed. `reuse --no-multiprocessing lint` covered all 146 files. The local `out/p01/P01-evidence.zip` includes the final inputs, project, render, generator source, notices and application logs.
+
+The optional tools used host libraries and private supplementary runtime libraries. No applications were installed in the live image. A01 and A02 still need interactive qualification. These checks provide no performance or hardware qualification. Discard a private run directory to roll back a fixture run. Keep any user-edited copies separately.
+
 ## G01 · Graphics lifecycle
 
 **Passed locally on 20 December 2026** on `g01/graphics-lifecycle`, based on the merged [U01 PR #5](https://github.com/Axoineo/SoftwareOS/pull/5) at `db67d19`. All four U01 GitHub checks passed. [ADR 0005](docs/adr/0005.md) describes the scope, test window and failure handling.
