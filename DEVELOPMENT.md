@@ -146,7 +146,7 @@ The guest uses a standard QEMU VGA display. The runner presses G and Enter in th
 
 [ADR 0006](docs/adr/0006.md) explains the policy. `make check` runs its negative tests offline. The `inspect_iso.py` step in [B02](#b02-locked-live-image) also audits accounts, units, modes, secrets, boot entries and the initramfs of a built ISO. It needs `fsck.erofs` and `dump.erofs` from erofs-utils, `unshare` and the builder's subordinate ID ranges.
 
-The offline profile omits cloud provisioning, SSH and guest integration agents. Keep Python explicit for the [Q01 sampler](BENCHMARKS.md). When adding Wireshark, check that the [pacman hook](profiles/live/airootfs/etc/pacman.d/hooks/95-softwareos-offline-capture.hook) removes file capabilities from `dumpcap` on install and upgrade. Verify the final filesystem with the same ISO audit. Offline analysis needs no capture privileges.
+The offline profile omits cloud provisioning, SSH and guest integration agents. Keep Python explicit for the [Q01 sampler](BENCHMARKS.md). A [pacman hook](profiles/live/airootfs/etc/pacman.d/hooks/91-softwareos-capabilities.hook) removes file capabilities from every program on install and upgrade, whichever application brings them. Wireshark's `dumpcap` is one example. Do not add per-package capability hooks. Verify the final filesystem with the same ISO audit. Offline analysis needs no capture privileges.
 
 Then check the running system. Provide QEMU and OVMF as in B01, plus `mke2fs` from e2fsprogs.
 
@@ -171,6 +171,10 @@ make vm-wireshark ACCEL=kvm ISO="$ISO" ISO_SHA256="$ISO_SHA256"
 ```
 
 The runner adds the P01 capture to a private overlay disk and drives Wireshark with the virtual keyboard. Evidence goes to `out/a02/run-*/`. It includes screenshots, OCR text, the saved capture and `report.json`. The ISO stays read-only. Delete the run directory to discard the guest.
+
+### Qualifying another application
+
+Wireshark is one example. The [shared toolkit](tests/vm/apps.py) boots the ISO, adds read-only input files through the overlay disk, starts a catalog entry from the selector, types with the virtual keyboard, checks screen text and reads saved files back. A runner for another application supplies only its catalog ID and name, inputs, keyboard steps, expected screen text and a check of the saved file. Copy the structure of [the Wireshark runner](tests/vm/wireshark.py), and keep application shortcuts and assertions in the new runner, not in the toolkit.
 
 ## Development workflow
 

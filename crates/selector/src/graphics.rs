@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: Copyright © 2026 Axoineo
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Shared lifecycle for the two fixed labwc test backends.
+//! Shared lifecycle for application sessions and the labwc graphics checks.
 
 use std::fs::{self, DirBuilder, File};
 use std::io::{self, Error, Result};
@@ -283,17 +283,46 @@ fn session_in(
         }
         Ok(ending)
     })();
-    fs::remove_dir_all(&dir)?;
-    let ending = result?;
-    // Helpers the application left behind do not outlive the session.
+    // Direct children have been reaped. Try both cleanup steps even when
+    // startup failed or the compositor exited unexpectedly.
+    let helpers = stop_helpers(procs);
+    let runtime = fs::remove_dir_all(&dir);
+    match (result, helpers, runtime) {
+        (Ok(ending), Ok(count), Ok(())) => Ok((ending, count)),
+        (Err(err), Ok(_), Ok(())) => Err(err),
+        (session, helpers, runtime) => {
+            let mut errors = Vec::new();
+            if let Err(err) = session {
+                errors.push(format!("session: {err}"));
+            }
+            if let Err(err) = helpers {
+                errors.push(format!("scope cleanup: {err}"));
+            }
+            if let Err(err) = runtime {
+                errors.push(format!("runtime cleanup: {err}"));
+            }
+            Err(Error::other(errors.join(", ")))
+        }
+    }
+}
+
+fn stop_helpers(procs: &Path) -> Result<usize> {
     let stray = others(procs)?;
     if !stray.is_empty() {
+        if stray
+            .iter()
+            .any(|pid| !matches!(pid.parse::<i32>(), Ok(2..)))
+        {
+            return Err(Error::other("invalid helper PID in application scope"));
+        }
         let mut kill = Command::new("/usr/bin/kill");
         kill.arg("-KILL").args(&stray);
+        // A helper can exit between listing and signalling. The scope itself
+        // determines whether the session has drained.
         kill.status()?;
         until(|| Ok(others(procs)?.is_empty().then_some(())))?;
     }
-    Ok((ending, stray.len()))
+    Ok(stray.len())
 }
 
 pub fn run(
@@ -410,6 +439,52 @@ mod tests {
         assert_eq!((ending, stray), (Ending::Closed, 0));
         assert_eq!(fs::read_dir(&base)?.count(), 1, "runtime directory removed");
         fs::remove_dir_all(base)
+    }
+
+    #[test]
+    fn failed_application_spawn_still_stops_scope_helpers() -> Result<()> {
+        let (base, procs) = sandbox("spawn-error")?;
+        // Model a helper that appears after the initial empty-scope check. Only
+        // this test's own sleep process is registered in the simulated scope.
+        let mut helper = Owned(Command::new("/usr/bin/sleep").arg("60").spawn()?);
+        let pid = helper.0.id();
+        let mut compositor = Command::new("/usr/bin/python3");
+        compositor.env_clear().args([
+            "-c",
+            "import pathlib, socket, sys, time
+pathlib.Path('../cgroup.procs').write_text(sys.argv[1])
+s = socket.socket(socket.AF_UNIX)
+s.bind('wayland-0')
+time.sleep(60)",
+            &pid.to_string(),
+        ]);
+        let scope = procs.clone();
+        let watcher = std::thread::spawn(move || -> Result<bool> {
+            let deadline = Instant::now() + Duration::from_secs(5);
+            while helper.0.try_wait()?.is_none() {
+                if Instant::now() > deadline {
+                    fs::write(scope, "")?;
+                    return Ok(false);
+                }
+                std::thread::sleep(Duration::from_millis(10));
+            }
+            fs::write(scope, "")?;
+            Ok(true)
+        });
+        let failure = session_in(
+            &procs,
+            &base,
+            &base,
+            compositor,
+            Command::new(base.join("absent-application")),
+        );
+        let stopped = watcher.join().unwrap()?;
+        let remaining = fs::read_dir(&base)?.count();
+        fs::remove_dir_all(base)?;
+        assert_eq!(failure.unwrap_err().kind(), io::ErrorKind::NotFound);
+        assert_eq!(remaining, 1, "private runtime directory should be gone");
+        assert!(stopped, "helper survived failed startup");
+        Ok(())
     }
 
     #[test]

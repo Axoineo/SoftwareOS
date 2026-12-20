@@ -5,6 +5,23 @@ SPDX-License-Identifier: CC-BY-4.0
 
 # SoftwareOS progress
 
+## Independent review after PR #11
+
+**20 December 2026** · Main at `cfc0d00` passed [workspace CI](https://github.com/Axoineo/SoftwareOS/actions/runs/50656071761) and [licensing CI](https://github.com/Axoineo/SoftwareOS/actions/runs/50656071773). Nine of the twelve tickets through the internal v0.1 demo are complete. A01, A02 and I01 remain open. See the [review handoff](docs/handoffs/Q01.md#a02-independent-review).
+
+On `review/a02-quality`, the pre-fix A02 runner raised a key error for the compound filter, read menu number 12 as 2, and accepted both a one-nanosecond timestamp change and an oversized declared packet length. The updated tests exercise the workflow's keystrokes with a simulated monitor and reject both saved-file discrepancies. A disposable helper survived a failed application spawn before the launcher fix. After the fix it stopped and the private directory was removed. This test uses a real child process and a simulated scope membership file.
+
+`make check` passed 75 Python and 38 Rust test executions, including the shared launcher tests in both binaries. The optional Arch query passed separately. `make build`, `make resolve` and REUSE lint passed. Local log at `out/review/a02-check.log`. No new ISO or guest run is claimed. Opus owns the offline Wireshark guest workflow. Real session cleanup, installed capture privileges and saved data still require guest verification.
+
+## Application-independent checks · Opus
+
+**20 December 2026** on `platform/generic-app-checks` from `cf2fa14`. Two A02 pieces worked only for Wireshark.
+
+- **File capabilities** — A [hook](profiles/live/airootfs/etc/pacman.d/hooks/91-softwareos-capabilities.hook) now removes them from every program in every package, like the set-ID hook. It replaces the `dumpcap` hook, which would have failed on an already stripped file because `setcap -r` returns 1 there. A test grants capabilities to three files in a user namespace, including a path with a space, and confirms the script removes all three.
+- **VM qualification** — The [shared toolkit](tests/vm/apps.py) holds the guest, keyboard, selector, input and read-back code. [The Wireshark runner](tests/vm/wireshark.py) keeps only its steps and the saved-capture check. Toolkit tests use a made-up application. Adding every printable ASCII character found a missing `^` key. A real overlay image round trip confirms root-owned 0644 inputs and read-back.
+
+`make check` and REUSE lint results are in the [A02 handoff](docs/handoffs/A02.md#application-independent-checks). No image was built and no guest ran. The installed dumpcap check and the Wireshark VM workflow remain pending.
+
 ## A02 integration after PR #10
 
 **20 December 2026** · Integrated `origin/main` at `bcddfee` into `a02/catalog-integration` at `dc16594` without conflicts. The combined checkout passed `make check` with 72 Python and 36 Rust tests. The optional local Arch package query also passed separately. `make build`, `make resolve` and `reuse --no-multiprocessing lint` passed with 372 verified packages and 181 files covered. See `out/q01/integration/merged-check.log`. The installed dumpcap audit and end-to-end offline Wireshark VM workflow remain pending.
