@@ -15,6 +15,10 @@ import time
 
 import boot
 
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "SoftwareOS/tools"))
+from applications import reviewed, selected
+
 
 def response(proc):
     if not select.select([proc.stdout], [], [], 15)[0]:
@@ -52,6 +56,10 @@ def screen(proc, folder, label, expected, timeout):
         )
         frame.with_suffix(".txt").write_text(text)
         normalized = " ".join(text.lower().split())
+        # Tesseract can read the console font's initial "u" as "w" on this line.
+        if label == "availability":
+            normalized = normalized.replace("wnavailable - missing packages",
+                                            "unavailable - missing packages")
         if "not ready" in normalized or "selection disabled" in normalized:
             raise RuntimeError(f"selector unavailable, see {frame}")
         if "graphics failed" in normalized:
@@ -74,12 +82,22 @@ def exercise(proc, folder, graphics=False):
             raise TimeoutError("missing UEFI menu")
         time.sleep(0.2)
     keys(proc, "ret")
-    screen(proc, folder, "ready", ["ready", "live", "uid 1000", "blender", "wireshark"], 540 if graphics else 360)
+    catalog = reviewed()
+    ids = [p.stem for p in selected(ROOT / "profiles/live/applications.toml")]
+    names = [catalog[key]["name"].lower() for key in ids]
+    screen(proc, folder, "ready", ["ready", "live", "uid 1000", *names], 540 if graphics else 360)
+    lock = json.loads((ROOT / "locks/arch-x86_64.json").read_text())
+    installed = {p["name"] for p in lock["packages"] if p["live"]}
+    missing = set(catalog[ids[-1]]["packages"]) - installed
+    # Enter may launch a real session once packages are installed. Leave that to
+    # application qualification, which knows how to close the program safely.
+    confirm = ((["ret"], "availability", "unavailable - missing packages") if missing
+               else (["c", "ret"], "cancel-installed", "selection cancelled"))
     for command, label, expected in [
-        (["1", "ret"], "select", "selected blender"),
+        (["1", "ret"], "select", f"selected {ids[0]}"),
         (["c", "ret"], "cancel", "selection cancelled"),
-        (["2", "ret"], "second", "selected wireshark"),
-        (["ret"], "unavailable", "unavailable - missing packages"),
+        ([*str(len(ids)), "ret"], "second", f"selected {ids[-1]}"),
+        confirm,
         (["r", "ret"], "reload", "reload requested"),
     ]:
         keys(proc, *command)

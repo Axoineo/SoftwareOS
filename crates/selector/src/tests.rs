@@ -33,6 +33,30 @@ fn screen(supervisor: &Supervisor, notice: &str) -> String {
 }
 
 #[test]
+fn single_alternative_application_can_be_selected_and_rechecked() {
+    fn alternative() -> io::Result<Vec<Choice>> {
+        Ok(vec![Choice {
+            app: softwareos_catalog::parse_manifest(include_str!(
+                "../../../SoftwareOS/catalog/inkscape.toml"
+            ))?,
+            version: None,
+            missing: vec!["inkscape"],
+        }])
+    }
+    let mut supervisor = Supervisor::new(alternative);
+    let menu = screen(&supervisor, "");
+    assert!(menu.contains("Inkscape"));
+    assert!(!menu.contains("Blender") && !menu.contains("Wireshark"));
+    supervisor.command("1", alternative);
+    assert!(screen(&supervisor, "").contains("Selected inkscape"));
+    assert!(
+        supervisor
+            .command("", alternative)
+            .contains("Inkscape unavailable")
+    );
+}
+
+#[test]
 fn console_shows_versions_missing_dependencies_and_keys() {
     let text = screen(&Supervisor::new(catalog), "");
     for label in [

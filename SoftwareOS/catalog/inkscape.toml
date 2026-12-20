@@ -1,0 +1,11 @@
+# SPDX-FileCopyrightText: Copyright © 2026 Axoineo
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+schema = 1
+id = "inkscape"
+name = "Inkscape"
+packages = ["inkscape"]
+executable = "/usr/bin/inkscape"
+args = []
+display = "wayland"
+profile = "graphics"

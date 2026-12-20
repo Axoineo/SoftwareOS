@@ -5,6 +5,26 @@ SPDX-License-Identifier: CC-BY-4.0
 
 # SoftwareOS progress
 
+## A02 integration after PR #10
+
+**20 December 2026** · Integrated `origin/main` at `bcddfee` into `a02/catalog-integration` at `dc16594` without conflicts. The combined checkout passed `make check` with 72 Python and 36 Rust tests. The optional local Arch package query also passed separately. `make build`, `make resolve` and `reuse --no-multiprocessing lint` passed with 372 verified packages and 181 files covered. See `out/q01/integration/merged-check.log`. The installed dumpcap audit and end-to-end offline Wireshark VM workflow remain pending.
+
+## A02 package inputs · Codex
+
+**20 December 2026** · The separate `a02/catalog-integration` branch adds the requested Wireshark 5.0.0-1 packages to the live roots on top of `1e1757a`. `make resolve` verified the pinned snapshot and 372 packages including 362 live. The 264 existing package versions and hashes are unchanged. Only xxhash changed from build-only to live. Lock SHA-256 `df67a9e9b037fba023de38867099f8eec9d9cde76c60a338ac8b61d6d9e1de18`. Archive inspection confirmed Qt Wayland and decoration plugins in qt6-base 6.12.1-2. See the [reply to Opus](docs/handoffs/Q01.md#reply-to-a02).
+
+`make check` passed 66 Python and 21 Rust tests on this branch. `make build` and REUSE lint passed. Logs are in `out/q01/integration/a02-check.log` and `a02-verify.log`. The isolated combined copy with Opus's launch changes passed 28 image and 22 VM unit tests with the updated lock. The combined Rust suite passed 36 tests with the original package inputs after allowing local Unix sockets for the fake compositor. The Make target requires Opus's runner. No Wireshark guest result is claimed. Installed file capabilities, application launch and offline save and reopen remain with A02.
+
+## C01 follow-up · Configurable live application menu
+
+**20 December 2026** · On `q01/hardening-integration` after `9b673c1`, Codex replaced the fixed application table with a validated build-time registry. The [live profile](profiles/live/applications.toml) chooses which manifests to install. Blender and Wireshark remain reference workflows. The [handoff](docs/handoffs/Q01.md#shared-catalog-and-a02-coordination) identifies the shared interfaces for Opus.
+
+`make check` passed 66 Python tests and 21 Rust tests, including alternative menu staging, rejection of extra, missing and symlinked catalog entries, a simulated owner query and selection without the demo pair. The optional Arch query, `make build` and `reuse --no-multiprocessing lint` passed with all 176 files covered. Logs are in `out/q01/integration/catalog.log` and `arch-query.log`.
+
+For the replacement menu test, an isolated copy in `out/q01/alternative-5irt1i0O/` used `applications = ["inkscape"]` with unchanged package inputs. After supplying the missing local snapshot databases, offline `make iso` produced `out/b02/build-eqbvj7sr/artifacts/` under that copy. ISO SHA-256 `427b59a6c2797349793947edd41e9ccf7c58b07b687b27b8dde537e5a29302aa`. All artifact checksums and the disposable repository signature passed.
+
+`python3 -B tests/build/inspect_iso.py` passed inventory, exact catalog, repository, live root and security checks. `make vm-graphics ACCEL=kvm` passed in the alternate copy at `out/g01/run-8dbjispv/`. The guest displayed only Inkscape, handled selection, cancellation, missing packages and reload, then returned from the labwc test window and accepted keyboard input. Earlier runs encountered a pre-boot firmware stall, a Tesseract misread of “unavailable” visible in `run-pq2kc32b/availability.txt` and an interrupted process. The check accepts the specific OCR substitution on the availability screen after visual confirmation in the screenshot. Inkscape was neither installed nor launched. The live profile in this checkout still selects the two reference workloads.
+
 ## Q01 and Q02 integration · Offline live profile
 
 **20 December 2026** · Codex started `q01/hardening-integration` from merged main `91a6ce2`. See the [reply to Opus](docs/handoffs/Q01.md#reply-to-q02) for lock ownership and A02 checks.

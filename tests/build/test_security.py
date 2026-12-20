@@ -52,6 +52,19 @@ class LiveRootTests(unittest.TestCase):
         path.chmod(mode)
         return path
 
+    def test_catalog_must_match_profile_exactly(self):
+        expected = [manifest.name for manifest in image.live_manifests()]
+        self.assertTrue(audit_live.catalog_matches(self.root, expected))
+        self.assertFalse(audit_live.catalog_matches(self.root, []))
+        extra = self.write("usr/share/softwareos/catalog/unexpected.toml")
+        self.assertFalse(audit_live.catalog_matches(self.root, expected))
+        extra.unlink()
+        entry = extra.parent / expected[0]
+        entry.unlink()
+        self.assertFalse(audit_live.catalog_matches(self.root, expected))
+        entry.symlink_to(image.live_manifests()[0])
+        self.assertFalse(audit_live.catalog_matches(self.root, expected))
+
     def audit(self):
         return audit_live.audit(self.root, os.getuid())
 

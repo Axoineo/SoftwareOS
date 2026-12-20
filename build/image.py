@@ -16,6 +16,14 @@ import tempfile
 from resolve import LOCK, OUT, PROFILE, ROOT, digest, resolve, verify_file
 
 
+sys.path.insert(0, str(ROOT / "SoftwareOS/tools"))
+from applications import selected
+
+
+def live_manifests():
+    return selected(PROFILE / "applications.toml")
+
+
 # Everything here is either remote access, a hypervisor or cloud control channel, or
 # disk, deployment and key management. An ordinary live session needs none of it.
 MASKED_UNITS = (
@@ -92,8 +100,8 @@ def install_session(profile, bindir):
         stream.write('file_permissions["/etc/gshadow"]="0:0:400"\n')
     catalog = root / "usr/share/softwareos/catalog"
     catalog.mkdir(parents=True)
-    for name in ("blender", "wireshark"):
-        shutil.copyfile(ROOT / "SoftwareOS/catalog" / f"{name}.toml", catalog / f"{name}.toml")
+    for manifest in live_manifests():
+        shutil.copyfile(manifest, catalog / manifest.name)
 
 
 def stage(worker, packages, bindir):

@@ -11,3 +11,5 @@ pv
 python
 syslinux
 ttf-dejavu
+wireshark-cli
+wireshark-qt

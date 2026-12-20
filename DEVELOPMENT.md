@@ -40,6 +40,7 @@ Run `make setup` before the first build and after a lockfile change. It fetches 
 | `make graphics-test` | Exercise a private headless labwc session with a GTK test window |
 | `make vm-graphics` | Repeat the keyboard checks and verify return from labwc in a disposable guest |
 | `make vm-hardening` | Run the live security probe and three recovery scenarios in disposable UEFI guests. See [Q02](#q02-live-hardening). |
+| `make vm-wireshark` | Run the A02 offline workflow on a Wireshark image with the A02 runner. Uses `ISO`, `ISO_SHA256`, `ACCEL`, `OVMF_CODE` and `OVMF_VARS`. Requires `debugfs`, `mke2fs` and Tesseract English. |
 | `make clean` | Clear the local Cargo target directory, keeping image and evidence files under `out/` |
 
 The [Makefile](Makefile) registers pending work. Each pending command fails with its ticket ID. I01 owns `smoke`, D01 owns `image`, R04 owns `upgrade-test` and `recovery-test`, and L01 owns `release-check`. Replace a pending entry and its [negative test](tests/commands.rs) together. Keep image creation, disk operations and release signing out of ordinary checks.
@@ -95,6 +96,10 @@ The [build decision](docs/adr/0002.md) explains the trust boundary and what the 
 Choose a single archive day and independently check both database hashes. Update both dates and digests in `locks/snapshot.toml` together. Start with a fresh `out/b02/` in a new worker. Run `python3 build/resolve.py --update` to propose a replacement lock. Review additions, removals, provider choices, licenses, signatures and source availability. Repeat `make resolve`, `make check`, `make rebuild-check` and the VM test. Keep the previous revision and matching cache for rollback. Changing a live package root or builder tool also requires a reviewed lock refresh.
 
 ## C01 trusted catalog
+
+Choose the menu by editing [applications.toml](profiles/live/applications.toml). For a single alternative, set `applications = ["inkscape"]`. Choose any nonempty subset of [reviewed manifests](SoftwareOS/catalog/). The selector orders them by ID. This changes the menu only. The live image reports missing packages until they are added to [the package roots](profiles/live/packages.x86_64) and the snapshot lock is regenerated and reviewed. Inkscape is a selection example with no application qualification yet.
+
+To add a native Wayland application, submit a schema 1 manifest named after its ID with the owning package first. Review the executable, dependencies, permissions, services, licenses and session needs. Cargo runs the Python 3.11+ catalog validator at build time. Run `make check`, rebuild the image, inspect it and run `make vm-selector` against the same profile. Qualify launch, dialogs, file handling, shutdown, crash recovery and resource usage separately. A catalog entry alone establishes no compatibility guarantee.
 
 The [catalog contract](docs/adr/0003.md) defines the eight fields, trust checks and failure handling. Run `cargo test --locked --offline -p softwareos-catalog` after setup. The unit tests read the supplied manifests directly, exercise disposable files with the test user's UID and simulate package availability. Production always checks UID 0.
 
@@ -162,7 +167,7 @@ Once the image includes Wireshark, run the offline workflow in a disposable gues
 
 ```sh
 # Licensed under GPL-3.0-or-later
-ACCEL=kvm python3 -B tests/vm/wireshark.py
+make vm-wireshark ACCEL=kvm ISO="$ISO" ISO_SHA256="$ISO_SHA256"
 ```
 
 The runner adds the P01 capture to a private overlay disk and drives Wireshark with the virtual keyboard. Evidence goes to `out/a02/run-*/`. It includes screenshots, OCR text, the saved capture and `report.json`. The ISO stays read-only. Delete the run directory to discard the guest.

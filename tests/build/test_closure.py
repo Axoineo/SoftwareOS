@@ -109,7 +109,21 @@ class ClosureTests(unittest.TestCase):
                 self.assertIn(f'file_permissions["/usr/bin/{name}"]="0:0:755"',
                               (live / "profiledef.sh").read_text())
             catalog = live / "airootfs/usr/share/softwareos/catalog"
-            self.assertEqual(sorted(p.name for p in catalog.iterdir()), ["blender.toml", "wireshark.toml"])
+            self.assertEqual(sorted(p.name for p in catalog.iterdir()), [p.name for p in image.live_manifests()])
+
+    def test_install_alternate_menu(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            profile = Path(tmp)
+            (profile / "airootfs/etc").mkdir(parents=True)
+            (profile / "applications.toml").write_text('applications = ["inkscape"]')
+            for name in image.SESSION_PROGRAMS:
+                (profile / name).touch()
+            with patch.object(image, "PROFILE", profile):
+                image.install_session(profile, profile)
+            catalog = profile / "airootfs/usr/share/softwareos/catalog"
+            self.assertEqual([p.name for p in catalog.iterdir()], ["inkscape.toml"])
+            self.assertEqual((catalog / "inkscape.toml").read_bytes(),
+                             (image.ROOT / "SoftwareOS/catalog/inkscape.toml").read_bytes())
 
     @patch("resolve.subprocess.run")
     def test_modified_package_fails_even_when_downloads_are_enabled(self, run):
