@@ -3,7 +3,9 @@
 
 base
 cloud-init
+gtk3
 hyperv
+labwc
 linux
 mkinitcpio
 mkinitcpio-archiso
@@ -12,4 +14,5 @@ openssh
 pv
 qemu-guest-agent
 syslinux
+ttf-dejavu
 virtualbox-guest-utils-nox

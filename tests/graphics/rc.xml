@@ -1,0 +1,16 @@
+<?xml version="1.0"?>
+<!--
+SPDX-FileCopyrightText: Copyright © 2026 Axoineo
+SPDX-License-Identifier: GPL-3.0-or-later
+-->
+<labwc_config>
+  <!-- Explicit bindings replace desktop launchers and root menus. -->
+  <keyboard>
+    <keybind key="A-F4"><action name="Close" /></keybind>
+  </keyboard>
+  <mouse>
+    <context name="Client">
+      <mousebind button="Left" action="Press"><action name="Focus" /></mousebind>
+    </context>
+  </mouse>
+</labwc_config>

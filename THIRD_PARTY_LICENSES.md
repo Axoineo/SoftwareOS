@@ -13,6 +13,18 @@ The [B02 lock](locks/arch-x86_64.json) records each package's base, version, arc
 
 The [worker](build/worker.sh) selects an existing mount routine in its temporary copy of Arch's GPL-2.0-only `pacstrap` from `arch-install-scripts`. The [image builder](build/image.py) adapts the upstream GPL-3.0-or-later Archiso baseline in that workspace. Both original packages remain intact in the cache. Retain the upstream licenses and source, local modifications, build scripts, corresponding sources and any required notices for distributed components. Reported package metadata is only the starting point for that review.
 
+## G01 graphics check
+
+The [package lock](locks/arch-x86_64.json) contains the complete graphics package selection and exact versions. The GTK test window links dynamically to the system libraries. The supervisor starts labwc as a separate process. Retain all package notices in the image and corresponding source review.
+
+| Component | Use | Declared Arch terms |
+| --- | --- | --- |
+| labwc | Wayland compositor | GPL-2.0-only |
+| wlroots0.20, wayland, seatd, libinput, pixman, libliftoff, xcb-util-errors | Display, input, seat and rendering libraries | MIT |
+| libsfdo | Desktop directory handling | BSD-2-Clause |
+| gtk3, glib2 | Test window | LGPL-2.1-or-later |
+| ttf-dejavu | Test font | Custom terms in `/usr/share/licenses/ttf-dejavu/LICENSE` |
+
 ## Rust catalog dependencies
 
 [Cargo.lock](Cargo.lock) records exact versions, registries and archive checksums. The following declarations come from the locked crates' package manifests. The catalog enables TOML parsing with the standard library and Serde. Run `cargo tree --locked --offline -p softwareos-catalog` after setup to confirm the active tree.

@@ -5,6 +5,45 @@ SPDX-License-Identifier: CC-BY-4.0
 
 # SoftwareOS progress
 
+## G01 · Graphics lifecycle
+
+**Passed locally on 20 December 2026** on `g01/graphics-lifecycle`, based on the merged [U01 PR #5](https://github.com/Axoineo/SoftwareOS/pull/5) at `db67d19`. All four U01 GitHub checks passed. [ADR 0005](docs/adr/0005.md) describes the scope, test window and failure handling.
+
+The lock refresh kept the Arch snapshot at 16 December 2026. All 217 previous package versions and hashes stayed fixed. The live image now includes 302 packages, adding 96 packages and promoting libdeflate and lzo from the build environment. `make resolve` verified all 313 packages including build tools. Lock SHA-256 `58c61868dcd4cc224648788052203e57f237e9b39641fc4815ec268d050abd8a`. The Rust lock is unchanged from U01.
+
+**Headless evidence** — Verified the extracted labwc 0.20.3-2, wlroots0.20 0.20.2-1 and supporting packages against the pinned database and Arch signatures. Used host GTK 3.24.52, Pixman and the Rust 1.93.0 toolchain. Run from the checkout root with the reviewed packages extracted under `out/g01/usr` or follow the [installed tool procedure](DEVELOPMENT.md#g01-graphics-lifecycle).
+
+```sh
+# Licensed under GPL-3.0-or-later
+G01_LABWC="$PWD/out/g01/usr/bin/labwc" G01_LIBDIR="$PWD/out/g01/usr/lib" make graphics-test
+```
+
+All 12 windows mapped and painted. Ten closed normally. A SIGKILL to the fixture left labwc running until the supervisor terminated it. A separate SIGKILL to labwc disconnected GTK. Every trial rejected a second claim and left only the runner in the cgroup. A concurrent submission to the same user scope was refused by systemd while the first run completed all 12 trials. See `out/g01/headless.log`, `primary.log` and `duplicate.log`.
+
+`make check` passed 24 Python and 19 Rust tests, formatting, Clippy and license policy checks. The optional Arch pacman test passed separately. `make build` and `reuse --no-multiprocessing lint` passed with all 141 files covered.
+
+One repeat exposed a transient `WouldBlock` after dropping the lock in the unit test. A parallel child spawn can briefly keep the descriptor open. The test now waits within a deadline for reacquisition after the drop. Duplicate checks during a session still fail immediately. All three graphics tests passed together in 100 consecutive runs with three test threads.
+
+**Build evidence** — Two independent `make iso` runs in fresh rootless namespaces on Arch x86-64 passed `sha256sum -c SHA256SUMS` and `python3 -B tests/build/inspect_iso.py "$artifacts"`. Each ISO is 691,351,552 bytes. Both had the correct signed local repository, account policy, catalog and three overlay executables.
+
+| Private build directory under `out/b02/` | ISO SHA-256 |
+| --- | --- |
+| `build-_d9c9z10/artifacts` | `d288767d619ac238b75c0296110b21ef0c2c2997c177248f08c5f49fa827d857` |
+| `build-_pgrbz5h/artifacts` | `32d8d4ae38c752c3388759b08a409dab0d1ceebde555515de1eeddf908f68597` |
+
+`cmp` confirmed identical installed package lists with SHA-256 `b8f7b8c6128f6317396aa248b3be2ee4fd18f379161edde941332f45d74ed73d`. The selector and GTK window digests matched. The graphics executable differed across the builds, which also straddled the addition of unit tests. Applying `objcopy --strip-all --remove-section .note.gnu.build-id` to private copies produced identical files with SHA-256 `98070e34dc41c7b08e97829b24c2c0590c0efe3f7c95b3b51310d674222f3553`. Full binary reproducibility remains unverified. Both initramfs builds reported possible missing firmware for 14 modules.
+
+**VM evidence** — The first attempt in `out/g01/run-emnz345e/` stopped before boot because QEMU lacked the optional VirtIO display module. The test uses standard VGA. In `run-pvnt0r69/`, a concurrent image build overlapped a guest Namespace Resource Manager failure and the selector missed the six-minute boot deadline. The G01 runner now allows nine minutes for an emulated boot. Run the guest after builds finish.
+
+```sh
+# Licensed under GPL-3.0-or-later
+make vm-graphics ISO=out/b02/build-_d9c9z10/artifacts/softwareos-2026.12.16-x86_64.iso ISO_SHA256=d288767d619ac238b75c0296110b21ef0c2c2997c177248f08c5f49fa827d857
+```
+
+The same verified ISO passed in 230.20 seconds including boot and all checks in `out/g01/run-l4ynu0p8/`. QEMU 11.1.4 used TCG, two vCPUs, 1536 MiB, private OVMF variables, a read-only CD, no data disk and no NIC. The six U01 checks passed. The virtual keyboard launched the test. The screenshots show the GTK window on labwc, the successful ten closes, two independent crashes, duplicate rejection and clean scope result back on tty1, followed by a successful keyboard reload. The local `out/g01/G01-evidence.zip` contains the report, screenshots, OCR, headless logs, lockfiles and digests.
+
+This qualifies the fixture with software rendering in a VM. Accelerator support, hardware boot, application process trees, file recovery and public distribution remain unverified. Roll back by discarding the guest and using the U01 image with its matching inputs. P01 remains a prerequisite for A01 and A02. See the [public release checkpoints](ROADMAP.md#when-can-we-share-an-image).
+
 ## U01 · Ordinary-user live selector
 
 **Passed locally on 19 December 2026** on `u01/tty-selector`, based on C01 `92db773`. [ADR 0004](docs/adr/0004.md) documents the tty1 login and in-process supervisor. B02 `f2df3ee` and C01 `92db773` were pushed and verified in order. Both workspace and licensing workflows passed on the pushed branches.

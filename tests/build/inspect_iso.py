@@ -74,10 +74,11 @@ def check_overlay(iso):
         for name in ("blender.toml", "wireshark.toml"):
             if read(f"usr/share/softwareos/catalog/{name}") != (ROOT / "SoftwareOS/catalog" / name).read_bytes():
                 raise ValueError(f"catalog mismatch for {name}")
-        binary = "usr/bin/softwareos-selector"
-        sha = hashlib.sha256(read(binary)).hexdigest()
-        if (iso.parent / "selector.sha256").read_text() != f"{sha}  {binary}\n":
-            raise ValueError("selector digest mismatch")
+        programs = [f"usr/bin/{name}" for name in image.SESSION_PROGRAMS]
+        expected = "".join(f"{hashlib.sha256(read(path)).hexdigest()}  {path}\n"
+                           for path in programs)
+        if (iso.parent / "selector.sha256").read_text() != expected:
+            raise ValueError("session program digest mismatch")
         if (iso.parent / "Cargo.lock").read_bytes() != (ROOT / "Cargo.lock").read_bytes():
             raise ValueError("Rust inputs differ from checkout")
         if read("etc/cloud/cloud-init.disabled") != b"":

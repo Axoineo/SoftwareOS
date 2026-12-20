@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 
 """Exercise tty1 through a private QEMU monitor and the virtual keyboard."""
+import argparse
 import json
 import os
 from pathlib import Path
@@ -53,6 +54,8 @@ def screen(proc, folder, label, expected, timeout):
         normalized = " ".join(text.lower().split())
         if "not ready" in normalized or "selection disabled" in normalized:
             raise RuntimeError(f"selector unavailable, see {frame}")
+        if "graphics failed" in normalized:
+            raise RuntimeError(f"graphics failed, see {frame}")
         if all(term in normalized for term in expected):
             print(f"Passed {label}", flush=True)
             return
@@ -60,7 +63,7 @@ def screen(proc, folder, label, expected, timeout):
     raise TimeoutError(f"did not see {expected} in {frame}")
 
 
-def exercise(proc, folder):
+def exercise(proc, folder, graphics=False):
     if "QMP" not in response(proc):
         raise RuntimeError("invalid QMP greeting")
     request(proc, "qmp_capabilities")
@@ -71,7 +74,7 @@ def exercise(proc, folder):
             raise TimeoutError("missing UEFI menu")
         time.sleep(0.2)
     keys(proc, "ret")
-    screen(proc, folder, "ready", ["ready", "live", "uid 1000", "blender", "wireshark"], 360)
+    screen(proc, folder, "ready", ["ready", "live", "uid 1000", "blender", "wireshark"], 540 if graphics else 360)
     for command, label, expected in [
         (["1", "ret"], "select", "selected blender"),
         (["c", "ret"], "cancel", "selection cancelled"),
@@ -82,14 +85,21 @@ def exercise(proc, folder):
         keys(proc, *command)
         screen(proc, folder, label, ["ready", expected], 15)
 
+    if graphics:
+        keys(proc, "g", "ret")
+        screen(proc, folder, "window", ["test window"], 100)
+        screen(proc, folder, "restored", ["ready", "graphics passed", "scope clean"], 360)
+        keys(proc, "r", "ret")
+        screen(proc, folder, "keyboard", ["ready", "reload requested"], 25)
 
-def run():
+
+def run(graphics=False):
     iso = Path(os.environ["ISO"]).resolve()
     checksum = boot.verify_iso(iso, os.environ["ISO_SHA256"])
     rom, template = boot.firmware(os.getenv("OVMF_CODE"), os.getenv("OVMF_VARS"))
     if "eng" not in subprocess.check_output(["tesseract", "--list-langs"], text=True).splitlines():
         raise RuntimeError("install the Tesseract English model for console checks")
-    root = Path("out/u01").resolve()
+    root = Path("out/g01" if graphics else "out/u01").resolve()
     root.mkdir(parents=True, exist_ok=True)
     folder = Path(tempfile.mkdtemp(prefix="run-", dir=root))
     print(f"Selector evidence: {folder}", flush=True)
@@ -109,7 +119,7 @@ def run():
             stderr=log, bufsize=0,
         ) as proc:
             try:
-                exercise(proc, folder)
+                exercise(proc, folder, graphics)
                 report["status"] = "passed"
             finally:
                 proc.terminate()
@@ -126,7 +136,9 @@ def run():
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--graphics", action="store_true", help="also exercise the labwc session")
     try:
-        run()
+        run(parser.parse_args().graphics)
     except (KeyError, OSError, ValueError, RuntimeError, subprocess.SubprocessError) as error:
         sys.exit(f"Selector VM failed: {error}")

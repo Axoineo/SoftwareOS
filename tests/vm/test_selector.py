@@ -32,6 +32,28 @@ class SelectorTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "unavailable"):
                 selector.screen(None, Path(tmp), "ready", ["ready"], 1)
 
+    @patch("selector.request")
+    @patch("selector.subprocess.check_output", return_value="Ready Graphics failed")
+    def test_graphics_failure_stops_the_vm_test(self, _ocr, _monitor):
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaisesRegex(RuntimeError, "graphics failed"):
+                selector.screen(None, Path(tmp), "restored", ["ready"], 1)
+
+    @patch("selector.screen")
+    @patch("selector.keys")
+    @patch("selector.request")
+    @patch("selector.response", return_value={"QMP": {}})
+    def test_graphics_requires_a_window_then_a_usable_selector(self, _hello, _qmp, keys, screen):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            (folder / "serial.log").write_bytes(b"SoftwareOS (x86_64, UEFI)")
+            selector.exercise(None, folder, graphics=True)
+            self.assertEqual([call.args[2] for call in screen.call_args_list[-3:]],
+                             ["window", "restored", "keyboard"])
+            self.assertIn("scope clean", screen.call_args_list[-2].args[3])
+            self.assertEqual([call.args[1:] for call in keys.call_args_list[-2:]],
+                             [("g", "ret"), ("r", "ret")])
+
     @patch("selector.select.select", return_value=([], [], []))
     def test_monitor_cannot_wait_forever_for_initial_response(self, _):
         with self.assertRaises(TimeoutError):
