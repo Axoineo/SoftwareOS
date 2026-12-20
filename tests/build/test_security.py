@@ -247,6 +247,10 @@ class RecoveryTests(unittest.TestCase):
     def test_capability_script_removes_them_from_any_program(self):
         if not all(shutil.which(tool) for tool in ("unshare", "getcap", "setcap")):
             self.skipTest("needs unshare and libcap tools")
+        # Some CI runners forbid unprivileged user namespaces. The hook test above still runs.
+        if subprocess.run(["unshare", "--map-root-user", "--", "true"],
+                          capture_output=True, timeout=10).returncode:
+            self.skipTest("this host does not allow unprivileged user namespaces")
         names = ("usr/bin/dumpcap", "usr/lib/other app/helper", "opt/vendor/tool", "usr/bin/plain")
         for name in names:
             (self.root / name).parent.mkdir(parents=True, exist_ok=True)
