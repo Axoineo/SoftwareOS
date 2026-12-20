@@ -5,9 +5,8 @@
 use std::path::Path;
 use std::process::{Command, Output};
 
-const PENDING: [(&str, &str); 6] = [
+const PENDING: [(&str, &str); 5] = [
     ("smoke", "I01"),
-    ("bench", "Q01"),
     ("image", "D01"),
     ("upgrade-test", "R04"),
     ("recovery-test", "R04"),
@@ -45,6 +44,7 @@ fn help_describes_available_and_pending_commands() {
     let words: Vec<_> = help.split_whitespace().collect();
     for target in [
         "setup",
+        "bench",
         "check",
         "check-plan",
         "fixtures",

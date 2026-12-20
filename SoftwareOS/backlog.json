@@ -92,7 +92,7 @@
     "title": "Instrument performance",
     "work": "Create make bench sampler and JSON report per BENCHMARKS.md. Record baseline Arch controls.",
     "acceptance": "Memory units, CPU deltas and median verified against synthetic inputs. Sampler cost reported.",
-    "status": "todo"
+    "status": "done"
   },
   {
     "id": "A01",

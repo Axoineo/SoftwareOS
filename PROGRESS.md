@@ -5,6 +5,18 @@ SPDX-License-Identifier: CC-BY-4.0
 
 # SoftwareOS progress
 
+## Q01 · Performance measurement
+
+**Local sampler validation on 20 December 2026** on `q01/performance-sampler` from `913f6fb`. The [sampler](tools/bench.py) and [control template](tests/bench/controls.toml) implement the collection step of the [benchmark protocol](BENCHMARKS.md). The [handoff](docs/handoffs/Q01.md) records ownership and the read-only interface for Q02.
+
+The first synthetic cgroup test caught a path parsing error. The initial full run in `out/q01/run-nc8zmh_l/` used the old parser and is excluded. After the fix, targeting a separate shell with `make bench BENCH_SETTLE=0 BENCH_SAMPLES=3 BENCH_PID=$$ BENCH_CONTROLS=tests/bench/controls.toml` produced three cgroup readings in `out/q01/run-ygb21i1j/`. A nonexistent PID returned nonzero and preserved a failed report in `out/q01/run-ii5z1plc/`.
+
+**Corrected run** — `make bench BENCH_CONTROLS=out/q01/host.toml` on the Arch Linux development host with kernel 7.3.9-arch1-1 settled for 60 seconds and recorded 120 intervals in 120.002 seconds. The sampler consumed 0.622 CPU seconds, or 0.518% of one core, and reached 17.36 MiB peak RSS through collection. The largest observed sampling deadline deviation was 1.40 ms. GPU VRAM and main-thread wakeups were unavailable. Cgroup memory was readable.
+
+The local `out/q01/audit.py` independently recalculated CPU deltas, iowait and 22 summaries from all 120 rows in `out/q01/run-mpwvkxn1/report.json`. Report SHA-256 `77acdb3e4731ae09119b0d2fa0aef5fad509ef40c9a605b1baa91089acd3a98c`. An existing temporary directory caused the unrelated G01 lock test to fail once with AlreadyExists. A fresh private TMPDIR isolated the rerun. `make check` passed 38 Python tests including nine synthetic sampler tests, 19 Rust tests, formatting, Clippy and licensing policy. `make build`, the optional Arch package test and REUSE lint passed. All 150 files had copyright and license information.
+
+The local control file used the development host label and normal background activity. The default target was the sampler itself. No matched minimal Arch and SoftwareOS machines were provisioned. Repeat on each controlled build before comparing system performance. Boot, application timing, crash recovery and hardware qualification remain separate tests.
+
 ## P01 · Reproducible application fixtures
 
 **Passed locally on 20 December 2026** on `p01/test-fixtures`. [G01 PR #6](https://github.com/Axoineo/SoftwareOS/pull/6) passed four checks and merged at `81d7164`. This branch includes that merge.

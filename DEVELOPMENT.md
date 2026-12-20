@@ -30,6 +30,7 @@ Run `make setup` before the first build and after a lockfile change. It fetches 
 | `make lint` | Check formatting and run Clippy with warnings denied |
 | `make test` | Run Cargo tests, including actual failing Make invocations |
 | `make check` | Verify prerequisites, then run planning checks, lint and Rust tests |
+| `make bench` | Collect a read-only Linux resource report. See [controls and timing](BENCHMARKS.md). |
 | `make build` | Compile the catalog library and all workspace test targets |
 | `make resolve` | Fetch missing snapshot files and verify the complete reviewed package lock |
 | `make iso` | Verify the cached inputs offline and make one development ISO in a new disposable root |
@@ -40,7 +41,7 @@ Run `make setup` before the first build and after a lockfile change. It fetches 
 | `make vm-graphics` | Repeat the keyboard checks and verify return from labwc in a disposable guest |
 | `make clean` | Clear the local Cargo target directory, keeping image and evidence files under `out/` |
 
-The [Makefile](Makefile) registers pending work. Each pending command fails with its ticket ID. Q01 owns `bench`, I01 owns `smoke`, D01 owns `image`, R04 owns `upgrade-test` and `recovery-test`, and L01 owns `release-check`. Replace a pending entry and its [negative test](tests/commands.rs) together. Keep image creation, disk operations and release signing out of ordinary checks.
+The [Makefile](Makefile) registers pending work. Each pending command fails with its ticket ID. I01 owns `smoke`, D01 owns `image`, R04 owns `upgrade-test` and `recovery-test`, and L01 owns `release-check`. Replace a pending entry and its [negative test](tests/commands.rs) together. Keep image creation, disk operations and release signing out of ordinary checks.
 
 ## B01 baseline boot
 
