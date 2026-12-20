@@ -130,7 +130,7 @@
     "title": "Harden live defaults",
     "work": "Review profile overlays, tty permissions, logs, services, catalog trust and emergency recovery.",
     "acceptance": "No default root shell, private keys, unexpected listeners or manifest-provided command execution. Negative tests attached.",
-    "status": "todo"
+    "status": "done"
   },
   {
     "id": "I01",

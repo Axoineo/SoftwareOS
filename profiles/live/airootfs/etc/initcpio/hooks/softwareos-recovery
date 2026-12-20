@@ -1,0 +1,23 @@
+#!/usr/bin/ash
+# SPDX-FileCopyrightText: Copyright © 2026 Axoineo
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+# init sources every hook into its own shell. All boot failures and break= requests
+# call this function, which upstream defines as a passwordless root shell.
+launch_interactive_shell() {
+    {
+        echo
+        echo "SoftwareOS could not start from this media."
+        echo "No disk was changed. Check the media and its checksum, then try again."
+        echo "Press Enter to restart."
+        read -r _ || sleep 30
+    } 0</dev/console 1>/dev/console 2>/dev/console
+    reboot -f
+    # PID 1 must never return to the failed boot or exit into a panic.
+    while :; do sleep 60; done
+}
+
+# Registers this file as an early hook, so init loads the function before any other.
+run_earlyhook() {
+    :
+}

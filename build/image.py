@@ -16,25 +16,55 @@ import tempfile
 from resolve import LOCK, OUT, PROFILE, ROOT, digest, resolve, verify_file
 
 
+# Everything here is either remote access, a hypervisor or cloud control channel, or
+# disk, deployment and key management. An ordinary live session needs none of it.
+MASKED_UNITS = (
+    "archlinux-keyring-wkd-sync.timer", "avahi-daemon.service", "avahi-daemon.socket",
+    "cloud-init.target", "debug-shell.service", "dirmngr@etc-pacman.d-gnupg.socket",
+    "gpg-agent-browser@etc-pacman.d-gnupg.socket", "gpg-agent-extra@etc-pacman.d-gnupg.socket",
+    "gpg-agent-ssh@etc-pacman.d-gnupg.socket", "gpg-agent@etc-pacman.d-gnupg.socket",
+    "hv_kvp_daemon.service", "hv_vss_daemon.service", "keyboxd@etc-pacman.d-gnupg.socket",
+    "qemu-guest-agent.service", "shadow.timer", "sshd.service", "sshd.socket",
+    "sshdgenkeys.service", "systemd-bootctl.socket", "systemd-cryptenroll.socket",
+    "systemd-factory-reset.socket", "systemd-firstboot.service", "systemd-importd.service",
+    "systemd-importd.socket", "systemd-machined.service", "systemd-machined.socket",
+    "systemd-pcrlock.socket", "systemd-portabled.service", "systemd-repart.service",
+    "systemd-repart.socket", "systemd-storage-block.socket", "systemd-storage-fs.socket",
+    "systemd-sysext.socket", "systemd-sysinstall.service", "systemd-sysinstall.socket",
+    "systemd-sysupdate.socket", "systemd-sysupdated.service", "vboxservice.service",
+    "vmtoolsd.service", "vmware-vmblock-fuse.service",
+)
+# Generators run before units load, so masking sshd.service alone leaves the vsock and
+# local SSH sockets. The others accept units, images or credentials from the host.
+MASKED_GENERATORS = (
+    "cloud-init-generator", "systemd-debug-generator", "systemd-gpt-auto-generator",
+    "systemd-imds-generator", "systemd-import-generator", "systemd-ssh-generator",
+)
+
+
 def overlay(worker):
     """Start from the locked Archiso profile, retaining upstream hooks and permissions."""
     profile = worker / "profile"
     shutil.copytree(worker / "usr/share/archiso/configs/baseline", profile, symlinks=True)
+    etc = profile / "airootfs/etc"
+    # The baseline enables networking, SSH with root passwords and guest agents. Drop its
+    # whole service policy so an Archiso update cannot add another one unnoticed.
+    shutil.rmtree(etc / "systemd")
+    shutil.rmtree(etc / "ssh")
     shutil.copytree(PROFILE, profile, dirs_exist_ok=True, ignore=shutil.ignore_patterns("*.license"))
     definition = profile / "profiledef.sh"
     with definition.open("a") as stream:
         stream.write('\niso_name="softwareos"\n')
+        stream.write('file_permissions["/usr/lib/softwareos/recovery"]="0:0:755"\n')
     for name in ("grub/grub.cfg", "grub/loopback.cfg", "syslinux/syslinux-linux.cfg"):
         menu = profile / name
         menu.write_text(menu.read_text().replace("Arch Linux (", "SoftwareOS ("))
-    etc = profile / "airootfs/etc"
-    # The baseline has an empty root password and starts remote services.
+    # The baseline has an empty root password.
     (etc / "shadow").write_text("root:!:::::::\n")
-    (etc / "ssh/sshd_config.d/10-archiso.conf").unlink()
-    system = etc / "systemd/system"
-    (system / "multi-user.target.wants/sshd.service").unlink()
-    for unit in ("sshd.service", "sshd.socket", "cloud-init.target"):
-        (system / unit).symlink_to("/dev/null")
+    for folder, names in (("system", MASKED_UNITS), ("system-generators", MASKED_GENERATORS)):
+        (etc / "systemd" / folder).mkdir(exist_ok=True)
+        for name in names:
+            (etc / "systemd" / folder / name).symlink_to("/dev/null")
     (etc / "cloud").mkdir(exist_ok=True)
     (etc / "cloud/cloud-init.disabled").touch()
 
@@ -47,7 +77,7 @@ def install_session(profile, bindir):
     etc = root / "etc"
     # Archiso populates the home directory from this preinstalled account.
     (etc / "passwd").write_text(
-        "root:x:0:0::/root:/usr/bin/bash\n"
+        "root:x:0:0::/root:/usr/bin/nologin\n"
         "live:x:1000:1000:SoftwareOS Live:/home/live:/usr/bin/softwareos-selector\n"
     )
     (etc / "group").write_text("root:x:0:root\nlive:x:1000:\n")
@@ -141,6 +171,8 @@ def main():
     args = parser.parse_args()
     if os.geteuid() == 0:
         raise ValueError("run as an ordinary user on a disposable Arch worker")
+    # mkarchiso gives overlay files umask permissions. Never ship group-writable ones.
+    os.umask(0o022)
     lock = resolve()
     listing = build(lock)
     if args.compare:
