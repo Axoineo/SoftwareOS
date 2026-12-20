@@ -27,16 +27,11 @@ class LiveRootTests(unittest.TestCase):
         self.assertFalse(removed.intersection(installed))
         self.assertTrue({"python", "libcap"} <= installed)
 
-    def test_dumpcap_hook_on_install_and_upgrade(self):
-        hook = ROOT / "profiles/live/airootfs/etc/pacman.d/hooks/95-softwareos-offline-capture.hook"
-        lines = [s.strip() for s in hook.read_text().splitlines() if s and not s.startswith("#")]
-        self.assertEqual(lines[:lines.index("[Action]")], [
-            "[Trigger]", "Operation = Install", "Operation = Upgrade",
-            "Type = Package", "Target = wireshark-cli",
-        ])
-        self.assertIn("When = PostTransaction", lines)
-        self.assertEqual([s for s in lines if s.startswith("Exec")],
-                         ["Exec = /usr/bin/setcap -r /usr/bin/dumpcap"])
+    def test_no_per_package_capability_hooks(self):
+        # One hook covers every package. A second one would fail on a stripped file.
+        hooks = sorted(p.name for p in (ROOT / "profiles/live/airootfs/etc/pacman.d/hooks").iterdir())
+        self.assertEqual([h for h in hooks if not h.endswith(".license")],
+                         ["90-softwareos-privileges.hook", "91-softwareos-capabilities.hook"])
 
     def test_residual_dumpcap_capability_fails_audit(self):
         with tempfile.TemporaryDirectory() as folder:

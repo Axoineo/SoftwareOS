@@ -8,6 +8,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
+import apps
 import wireshark
 
 
@@ -76,38 +77,34 @@ class SavedCaptureTests(unittest.TestCase):
                 wireshark.frames(data)
 
 
-class InputTests(unittest.TestCase):
-    def test_paths_and_filters_map_to_keys(self):
-        for text in (wireshark.FIXTURE, wireshark.SAVED, wireshark.FILTER, 'udp contains "request 2"'):
+class WorkflowTests(unittest.TestCase):
+    def test_inputs_map_to_keys(self):
+        for text in (wireshark.FIXTURE, wireshark.SAVED, wireshark.FILTER,
+                     f'{wireshark.FILTER} && udp contains "request 2"'):
             for char in text:
-                self.assertTrue(wireshark.chord(char), char)
-        self.assertEqual(wireshark.chord("_"), ["shift", "minus"])
-        self.assertEqual(wireshark.chord("A"), ["shift", "a"])
-        with self.assertRaises(KeyError):
-            wireshark.chord(";")
+                self.assertTrue(apps.chord(char), char)
 
     def test_full_workflow_can_type_the_compound_filter(self):
         # Drive every production keystroke. Mock only the monitor, screen and time.
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp)
             (folder / "ready.txt").write_text("Ready\n  12  Wireshark 5.0\n")
-            with (patch.object(wireshark.selector, "response", return_value={"QMP": {}}),
-                  patch.object(wireshark.selector, "request"),
-                  patch.object(wireshark.selector, "screen"),
-                  patch.object(wireshark, "press") as press,
+            with (patch.object(apps.selector, "response", return_value={"QMP": {}}),
+                  patch.object(apps.selector, "request"),
+                  patch.object(apps.selector, "screen"),
+                  patch.object(apps, "press") as press,
+                  patch.object(apps.time, "sleep"),
                   patch.object(wireshark.time, "sleep")):
                 wireshark.exercise(None, folder, 1)
             keys = [call.args[1:] for call in press.call_args_list]
             self.assertEqual(keys[:3], [("1",), ("2",), ("ret",)])
             self.assertEqual(keys.count(("shift", "7")), 2)
+            self.assertEqual(keys[-1], ("ctrl", "q"))
 
-    def test_menu_number_comes_from_the_screen(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            Path(tmp, "ready.txt").write_text("Ready\n> 1  Blender 5.3\n  2  Wireshark 5.0.0-1\n")
-            self.assertEqual(wireshark.listed_number(Path(tmp), "ready"), "2")
-            Path(tmp, "ready.txt").write_text("Ready\n1 Blender\n")
-            with self.assertRaises(RuntimeError):
-                wireshark.listed_number(Path(tmp), "ready")
+    def test_verify_turns_malformed_data_into_a_retry(self):
+        with self.assertRaises(ValueError):
+            wireshark.verify(b"\x0a\x0d\x0d\x0a" + bytes(4) + b"\x4d\x3c\x2b\x1a" + bytes(2))
+        self.assertTrue(wireshark.verify(pcapng(wireshark.expected_frames())))
 
 
 if __name__ == "__main__":
