@@ -81,9 +81,16 @@ CONSOLE = b" console=tty0 console=ttyS0,115200n8 loglevel=7"
 EDIT = b"\x0e" * 3 + b"\x05" + CONSOLE + b"\x18"
 
 
-def observe(proc, log, timeout):
-    """Drive GRUB over COM1, keeping one deadline even if the guest goes silent."""
-    deadline = time.monotonic() + timeout
+FATAL = (b"Kernel panic", b"emergency shell", b"Press any key to continue")
+
+
+def observe(proc, log, timeout, options=b"", goal=None, fatal=FATAL, menu_timeout=None):
+    """Drive GRUB over COM1, keeping one deadline even if the guest goes silent.
+
+    Append kernel options for this boot and wait for goal instead of the serial login.
+    """
+    started = time.monotonic()
+    deadline = started + min(timeout, menu_timeout or timeout)
     tail = b""
     stage = "UEFI menu"
     keys = b""
@@ -107,22 +114,26 @@ def observe(proc, log, timeout):
                 raise RuntimeError(f"QEMU exited while waiting for {stage}")
             log.write(chunk)
             tail = (tail + chunk)[-16384:]
-            if any(fatal in tail for fatal in (b"Kernel panic", b"emergency shell", b"Press any key to continue")):
+            if any(text in tail for text in fatal):
                 raise RuntimeError(f"guest failed while waiting for {stage}")
             if stage == "UEFI menu":
                 brand = next((name for name in BRANDS if name + b" (x86_64, UEFI)" in tail), None)
                 if not brand:
                     continue
                 stage, keys, tail = "GRUB editor", b"e", b""
+                deadline = started + timeout
                 next_key = time.monotonic() + SCREEN_DELAY
             elif stage == "GRUB editor" and b"initramfs-linux.img" in tail:
                 if b"linux /arch/boot/x86_64/vmlinuz-linux" not in tail:
                     raise RuntimeError("unexpected baseline kernel entry")
-                stage, keys, tail = "Linux kernel", EDIT, b""
+                stage, keys, tail = "Linux kernel", EDIT[:-1] + options + EDIT[-1:], b""
                 next_key = time.monotonic() + SCREEN_DELAY
             elif stage == "Linux kernel" and not keys and b"Linux version " in tail:
                 stage, tail = "serial login", tail.split(b"Linux version ", 1)[1]
-            if stage == "serial login" and re.search(
+            if stage == "serial login" and goal:
+                if goal in tail:
+                    return brand.decode()
+            elif stage == "serial login" and re.search(
                 brand + rb" [^\r\n]*ttyS0[^\r\n]*[\r\n]+.*?login:", tail, re.S
             ):
                 return brand.decode()

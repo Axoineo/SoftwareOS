@@ -38,6 +38,40 @@ Two final `make fixtures-verify` runs in `out/p01/run-sgavdo87/` and `out/p01/ru
 
 The optional tools used host libraries and private supplementary runtime libraries. No applications were installed in the live image. A01 and A02 still need interactive qualification. These checks provide no performance or hardware qualification. Discard a private run directory to roll back a fixture run. Keep any user-edited copies separately.
 
+## Q02 · Live hardening
+
+**Passed locally on 20 December 2026** on `q02/live-hardening`, based on `913f6fb`. [ADR 0006](docs/adr/0006.md) records the policy and its limits. The [handoff](docs/handoffs/Q02.md) lists files and requests for Q01. The package lock, Cargo.lock and the 302 installed packages are unchanged from G01.
+
+**Findings in the G01 image**
+
+| Severity | Finding | Change |
+| --- | --- | --- |
+| High | With boot media missing or damaged, the initramfs opened `[rootfs ~]#`, a root shell with no password. Confirmed in a guest. | Restart prompt that ignores input |
+| High | `systemd-ssh-generator` started an SSH socket in `/run` despite the `sshd` masks. It also binds AF_VSOCK where available. | Generator masked |
+| Medium | resolved listened on all interfaces for mDNS and LLMNR, and networkd was configured for DHCP, in an offline image. | Disabled, with a deny-by-default preset |
+| Medium | Guest agents were enabled for QEMU, VMware, VirtualBox and Hyper-V. The QEMU agent ran when its port was present. | Masked |
+| Medium | 18 set-ID programs, including `sudo`, `su` and a mode 7755 VMware wrapper | All set-ID bits removed at build time |
+| Medium | Emergency mode offered `sulogin`, which a kernel option turns into a root shell. `systemd.debug_shell` opened one on tty9. | Restart prompt, generator and unit masked |
+| Low | Crash dumps saved process memory. Local sockets offered disk and deployment services. Kernel pointers were visible. | Storage disabled, sockets masked, sysctls set |
+
+Root and live passwords were already locked. No private key, host key, pacman master key or shared machine ID was present. The only embedded private keys are published GnuTLS self-test values and cloud-init documentation samples from signed packages. The catalog accepted no command, argument, environment or service field, so its code is unchanged. Eight further negative cases cover this.
+
+**Build and inspection** — `make iso` produced a 691,351,552-byte image in `out/b02/build-hpmba6ie/artifacts`, SHA-256 `6d755d5b169d53448452983e09fd747f38e6ffa5dd8f096fbc0fc54056f8f848`. Checksums and the extended `inspect_iso.py` passed. The same policy reported 109 violations in the G01 root.
+
+**VM evidence** — QEMU with KVM, two vCPUs, 1536 MiB, private OVMF variables and no NIC. All four [hardening](DEVELOPMENT.md#q02-live-hardening) scenarios passed in `out/q02/run-ymbzp4gc/`. The running guest had no network, vsock or SSH listener, no failed unit and no set-ID program. The live user was denied password hashes, kernel and system logs, disks, other consoles, `sudo`, `su`, root units and catalog writes. Memory, cgroup and pressure readings needed by Q01 stayed available. Each recovery prompt ignored a typed command and restarted. G01 failed every scenario, in `run-ylnzfpcz/` and `run-sdwclc16/`.
+
+`make vm` passed. `make vm-graphics` passed in 54.07 seconds in `out/g01/run-bf6suv1o/`, with the same selector and labwc results as G01.
+
+**Failures during the work**
+
+- The first hardened image passed static inspection but still ran networkd and resolved. systemd applies vendor presets on every live boot. The guest check found this. The preset and an audit rule for it were added, and the image was rebuilt.
+- The first guest check reported a shell because it matched `uid=0` in kernel audit messages. It now matches the output format of `id`.
+- Guests under KVM sometimes stalled in OVMF before loading anything from the ISO, with both the G01 and Q02 images. The cause is unknown. The runner restarts only such guests, at most twice, and records it. The final run had two stalls.
+
+`make check` passed 50 Python and 19 Rust tests, formatting, Clippy and license policy. `make build` and REUSE lint passed.
+
+**Limits** — One build of the final revision was made, so `make rebuild-check` was not repeated. The hardening scenarios ran under KVM only. Physical hardware, BIOS boot and AF_VSOCK devices were not tested. Anyone able to edit the boot menu, rewrite the unsigned media or control the hypervisor still controls the system. Applications have no sandbox. To roll back, use the G01 image with its matching inputs.
+
 ## G01 · Graphics lifecycle
 
 **Passed locally on 20 December 2026** on `g01/graphics-lifecycle`, based on the merged [U01 PR #5](https://github.com/Axoineo/SoftwareOS/pull/5) at `db67d19`. All four U01 GitHub checks passed. [ADR 0005](docs/adr/0005.md) describes the scope, test window and failure handling.

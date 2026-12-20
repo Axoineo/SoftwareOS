@@ -13,8 +13,12 @@ import tarfile
 import tempfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "build"))
+import audit_live
 import image
 from resolve import LOCK, PROFILE, ROOT
+
+BOOT_MENUS = ("boot/grub/grub.cfg", "boot/grub/loopback.cfg", "boot/syslinux/syslinux.cfg",
+              "boot/syslinux/syslinux-linux.cfg")
 
 
 def check_repository(folder, packages):
@@ -83,9 +87,46 @@ def check_overlay(iso):
             raise ValueError("Rust inputs differ from checkout")
         if read("etc/cloud/cloud-init.disabled") != b"":
             raise ValueError("unexpected cloud-init marker")
-        for unit in ("sshd.service", "sshd.socket", "cloud-init.target"):
-            if read(f"etc/systemd/system/{unit}") != b"/dev/null":
-                raise ValueError(f"missing mask for {unit}")
+        check_security(iso, filesystem, Path(directory))
+
+
+def main_archive(data):
+    """Skip the uncompressed early cpio that mkinitcpio puts before the main image."""
+    offset = 0
+    while data[offset:offset + 6] == b"070701":
+        size, length = (int(data[offset + at:offset + at + 8], 16) for at in (54, 94))
+        name = data[offset + 110:offset + 109 + length]
+        offset = (offset + 110 + length + 3) & ~3
+        offset = (offset + size + 3) & ~3
+        if name == b"TRAILER!!!":
+            while data[offset:offset + 1] == b"\0":
+                offset += 1
+            return data[offset:]
+    raise ValueError("unexpected initramfs layout")
+
+
+def check_security(iso, filesystem, folder):
+    for name in BOOT_MENUS:
+        menu = subprocess.check_output(["bsdtar", "-xOf", iso, name])
+        if problems := list(audit_live.boot_menu(menu)):
+            raise ValueError("\n".join(problems))
+    early = folder / "initramfs"
+    early.mkdir()
+    packed = subprocess.check_output(
+        ["bsdtar", "-xOf", iso, "arch/boot/x86_64/initramfs-linux.img"])
+    subprocess.run(["bsdtar", "-xf", "-", "-C", early], input=main_archive(packed), check=True)
+    # Map subordinate IDs to keep the image owners without any host privilege. Extract and
+    # delete inside the namespace because ordinary users cannot remove those files.
+    script = '''
+trap 'rm -rf -- "$2"' EXIT
+fsck.erofs --extract="$2" --preserve --xattrs "$1" >/dev/null && python3 -B "$3" "$2" "$4"
+'''
+    result = subprocess.run(
+        ["unshare", "--map-auto", "--map-root-user", "--", "bash", "-c", script, "audit",
+         filesystem, folder / "root", audit_live.__file__, early],
+        stderr=subprocess.PIPE, text=True)
+    if result.returncode:
+        raise ValueError(f"live security policy\n{result.stderr.strip()}")
 
 
 def inspect(folder):
@@ -98,7 +139,7 @@ def inspect(folder):
         raise ValueError("saved inventory differs from ISO")
     check_repository(folder, packages)
     check_overlay(iso)
-    print(f"{iso.name} passed inventory, repository and live root checks")
+    print(f"{iso.name} passed inventory, repository, live root and security checks")
 
 
 if __name__ == "__main__":

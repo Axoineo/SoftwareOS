@@ -136,6 +136,21 @@ make vm-graphics ISO="$ISO" ISO_SHA256="$ISO_SHA256"
 
 The guest uses a standard QEMU VGA display. The runner presses G and Enter in the selector, looks for the first test window, checks the result on tty1 and reloads the catalog with R and Enter. Inspect `out/g01/run-*/` for screenshots, OCR text and the VM report. For manual testing in the same disposable guest, leave the window alone until the automated checks finish. The first window stays open for eight seconds. The probe cannot open arbitrary commands, Blender or Wireshark.
 
+## Q02 live hardening
+
+[ADR 0006](docs/adr/0006.md) explains the policy. `make check` runs its negative tests offline. The `inspect_iso.py` step in [B02](#b02-locked-live-image) also audits accounts, units, modes, secrets, boot entries and the initramfs of a built ISO. It needs `fsck.erofs` and `dump.erofs` from erofs-utils, `unshare` and the builder's subordinate ID ranges.
+
+Then check the running system. Provide QEMU and OVMF as in B01, plus `mke2fs` from e2fsprogs.
+
+```sh
+# Licensed under GPL-3.0-or-later
+ISO="$ISO" ISO_SHA256="$ISO_SHA256" python3 -B tests/vm/hardening.py
+```
+
+Four fresh guests boot the unmodified ISO. The first adds a root [probe](tests/vm/probe.sh) through a disposable Archiso overlay disk. It lists listeners, units, sessions and privileged files, then attempts forbidden actions as the live user. The others request missing media, an initramfs break and emergency mode, send a command and require a restart. Set `ACCEL=kvm` where available. Inspect `out/q02/run-*/`. Run this after builds and benchmarks finish.
+
+When a package change reports an unreviewed unit, find out what it does. Mask it in [the builder](build/image.py) unless the session needs it. Add it to the reviewed list in [the audit](tests/build/audit_live.py) only with a reason in the ticket.
+
 ## Development workflow
 
 - Check [progress](PROGRESS.md) and [ticket dependencies](SoftwareOS/backlog.json). Use a branch per task and keep changes to the assigned scope. Preserve the standalone planning checks in `SoftwareOS/`.

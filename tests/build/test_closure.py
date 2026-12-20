@@ -64,8 +64,11 @@ class ClosureTests(unittest.TestCase):
             worker = Path(tmp)
             stock = worker / "usr/share/archiso/configs/baseline"
             for name in ("profiledef.sh", "grub/grub.cfg", "grub/loopback.cfg",
-                         "syslinux/syslinux-linux.cfg", "airootfs/etc/ssh/sshd_config.d/10-archiso.conf",
-                         "airootfs/etc/systemd/system/multi-user.target.wants/sshd.service"):
+                         "syslinux/syslinux-linux.cfg",
+                         "airootfs/etc/ssh/sshd_config.d/10-archiso.conf",
+                         "airootfs/etc/systemd/system/multi-user.target.wants/sshd.service",
+                         "airootfs/etc/systemd/system/multi-user.target.wants/future.service",
+                         "airootfs/etc/systemd/network/20-ethernet.network"):
                 path = stock / name
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_text("Arch Linux (x86_64, UEFI)\n")
@@ -78,8 +81,17 @@ class ClosureTests(unittest.TestCase):
             self.assertTrue((etc / "shadow").read_text().startswith("root:!:"))
             self.assertTrue((etc / "cloud/cloud-init.disabled").is_file())
             self.assertFalse(list(etc.rglob("*.license")))
-            for unit in ("sshd.service", "sshd.socket", "cloud-init.target"):
-                self.assertEqual((etc / "systemd/system" / unit).readlink(), Path("/dev/null"))
+            self.assertFalse((etc / "ssh").exists())
+            self.assertFalse((etc / "systemd/network").exists())
+            self.assertFalse(list((etc / "systemd").rglob("*.wants")))
+            self.assertLessEqual({"sshd.service", "sshd.socket", "cloud-init.target"},
+                                 set(image.MASKED_UNITS))
+            for folder, names in (("system", image.MASKED_UNITS),
+                                  ("system-generators", image.MASKED_GENERATORS)):
+                for name in names:
+                    self.assertEqual((etc / "systemd" / folder / name).readlink(), Path("/dev/null"))
+            self.assertIn('file_permissions["/usr/lib/softwareos/recovery"]="0:0:755"',
+                          (live / "profiledef.sh").read_text())
             for name in image.SESSION_PROGRAMS:
                 (worker / name).write_bytes(name.encode())
             image.install_session(live, worker)

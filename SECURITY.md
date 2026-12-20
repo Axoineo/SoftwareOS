@@ -16,4 +16,10 @@ Send suspected vulnerabilities privately to the [SoftwareOS maintainers](https:/
 - Separate the ordinary user session from maintenance. Never run the Wireshark GUI as root. The first workflow uses generated offline packets. Keep capture privileges outside its default profile.
 - Reject unverified packages and deployments. Preserve security mitigations, thermal protections, user data and a known-good recovery path. Record test failures and missing evidence before any promotion.
 
+## Live image
+
+[ADR 0006](docs/adr/0006.md) defines the live policy. The image has no root login, listening network service, set-user-ID program or recovery shell. Boot failures offer only a restart. Changes to enabled units, accounts, recovery or privileges need a security review and matching negative tests. Run the [Q02 checks](DEVELOPMENT.md#q02-live-hardening) on every candidate ISO.
+
+The policy does not protect against someone who can edit the boot menu, rewrite the media or control the hypervisor. Applications are not sandboxed from the user's files.
+
 No supported public release exists yet. See [release procedures](docs/RELEASING.md) for distribution checks.
