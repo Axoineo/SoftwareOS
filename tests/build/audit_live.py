@@ -176,8 +176,17 @@ def audit(root, uid=0):
     return sorted({*accounts(root), *services(root), *files(root, uid)})
 
 
+def catalog_matches(root, expected):
+    catalog = root / "usr/share/softwareos/catalog"
+    return (bool(expected) and catalog.is_dir() and not catalog.is_symlink()
+            and sorted(p.name for p in catalog.iterdir()) == sorted(expected)
+            and all(p.is_file() and not p.is_symlink() for p in catalog.iterdir()))
+
+
 if __name__ == "__main__":
-    live, early = map(Path, sys.argv[1:])
+    live, early = map(Path, sys.argv[1:3])
     problems = audit(live) + sorted(set(initramfs(early)))
+    if not catalog_matches(live, sys.argv[3:]):
+        problems.append("installed catalog differs from selected applications")
     if problems:
         sys.exit("\n".join(problems))

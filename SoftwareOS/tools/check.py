@@ -5,8 +5,12 @@
 import graphlib
 import json
 import re
-import tomllib
 from pathlib import Path
+
+if __package__:
+    from .applications import check_fixture, reviewed
+else:
+    from applications import check_fixture, reviewed
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -32,19 +36,8 @@ def check_graph(tasks):
             ready.append(key)
     return ready
 
-def check_fixture(m):
-    require(set(m)==set("schema id name packages executable args display profile".split()), "fields")
-    require(type(m["schema"]) is int and m["schema"]==1, "version")
-    app=m["id"]
-    profiles={"blender":("graphics",["blender"]), "wireshark":("offline-analysis",["wireshark-qt","wireshark-cli"])}
-    require(app in profiles and (m["profile"],m["packages"])==profiles[app], "profile")
-    require(m["executable"]=="/usr/bin/"+app and m["args"]==[], "command")
-    require(m["display"]=="wayland" and m["name"]==app.capitalize(), "display")
-    return app
-
 if __name__=="__main__":
     tasks=json.loads((ROOT/"backlog.json").read_text())
     ready=check_graph(tasks)
-    ids=[check_fixture(tomllib.loads(f.read_text())) for f in (ROOT/"catalog").glob("*.toml")]
-    require(sorted(ids)==["blender","wireshark"], "catalog")
+    ids = reviewed()
     print(f"{len(tasks)} tickets, {len(ids)} fixtures. Ready:", ", ".join(ready))

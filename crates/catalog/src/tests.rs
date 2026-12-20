@@ -10,7 +10,15 @@ const WIRESHARK: &str = include_str!("../../../SoftwareOS/catalog/wireshark.toml
 
 #[test]
 fn supplied_toml_matches_schema_one_and_registered_profiles() {
-    for (text, expected) in [(BLENDER, &APPLICATIONS[0]), (WIRESHARK, &APPLICATIONS[1])] {
+    for (text, id) in [
+        (BLENDER, "blender"),
+        (WIRESHARK, "wireshark"),
+        (
+            include_str!("../../../SoftwareOS/catalog/inkscape.toml"),
+            "inkscape",
+        ),
+    ] {
+        let expected = APPLICATIONS.iter().find(|app| app.id == id).unwrap();
         assert_eq!(parse_manifest(text).unwrap(), expected);
         let commented = text.replace("schema = 1", "schema=1 # supported");
         assert_eq!(parse_manifest(&commented).unwrap(), expected);
@@ -98,7 +106,7 @@ impl Fixture {
         }
         fixture.manifest("a.toml", WIRESHARK);
         fixture.manifest("b.toml", BLENDER);
-        for app in &APPLICATIONS {
+        for app in APPLICATIONS {
             let executable = fixture.path(app.executable);
             fs::write(&executable, b"fixture only").unwrap();
             permissions(executable, 0o755);
@@ -147,6 +155,7 @@ impl Packages for Fixture {
         match executable {
             "/usr/bin/blender" => Ok(self.owner.into()),
             "/usr/bin/wireshark" => Ok("wireshark-qt".into()),
+            "/usr/bin/inkscape" => Ok("inkscape".into()),
             _ => panic!("unexpected owner query"),
         }
     }
@@ -279,4 +288,21 @@ fn package_inventory_failure_is_not_a_missing_package() {
 fn local_arch_package_queries() {
     assert!(Pacman.installed().unwrap().contains_key("pacman"));
     assert_eq!(Pacman.owner(PACMAN).unwrap(), "pacman");
+}
+
+#[test]
+fn alternative_catalog_checks_packages_and_owner() {
+    let mut fixture = Fixture::new();
+    fs::remove_file(fixture.path(CATALOG).join("a.toml")).unwrap();
+    fixture.manifest(
+        "b.toml",
+        include_str!("../../../SoftwareOS/catalog/inkscape.toml"),
+    );
+    let entries = fixture.load().unwrap();
+    assert_eq!(entries.len(), 1);
+    assert_eq!(entries[0].missing_packages(), ["inkscape"]);
+    fixture.installed.insert("inkscape".into(), "1.0-1".into());
+    let entries = fixture.load().unwrap();
+    assert_eq!(entries[0].application().id, "inkscape");
+    assert!(entries[0].is_available());
 }

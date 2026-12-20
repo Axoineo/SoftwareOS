@@ -96,6 +96,10 @@ Choose a single archive day and independently check both database hashes. Update
 
 ## C01 trusted catalog
 
+Choose the menu by editing [applications.toml](profiles/live/applications.toml). For a single alternative, set `applications = ["inkscape"]`. Choose any nonempty subset of [reviewed manifests](SoftwareOS/catalog/). The selector orders them by ID. This changes the menu only. The live image reports missing packages until they are added to [the package roots](profiles/live/packages.x86_64) and the snapshot lock is regenerated and reviewed. Inkscape is a selection example with no application qualification yet.
+
+To add a native Wayland application, submit a schema 1 manifest named after its ID with the owning package first. Review the executable, dependencies, permissions, services, licenses and session needs. Cargo runs the Python 3.11+ catalog validator at build time. Run `make check`, rebuild the image, inspect it and run `make vm-selector` against the same profile. Qualify launch, dialogs, file handling, shutdown, crash recovery and resource usage separately. A catalog entry alone establishes no compatibility guarantee.
+
 The [catalog contract](docs/adr/0003.md) defines the eight fields, trust checks and failure handling. Run `cargo test --locked --offline -p softwareos-catalog` after setup. The unit tests read the supplied manifests directly, exercise disposable files with the test user's UID and simulate package availability. Production always checks UID 0.
 
 On Arch, separately run `cargo test --locked --offline -p softwareos-catalog local_arch_package_queries -- --ignored` to check the installed pacman client and its owner through read-only queries. The ordinary CI worker has no Arch package database. Neither test launches an application.

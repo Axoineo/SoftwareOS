@@ -5,6 +5,8 @@ SPDX-License-Identifier: CC-BY-4.0
 
 # SoftwareOS roadmap
 
+SoftwareOS should run the user's choice of supported applications. The catalog, package checks, session lifecycle, recovery and performance measurements must work with other applications. Keep workload-specific dependencies and tests with each application. Verify the selector with a replacement catalog that omits both reference workloads.
+
 The first demonstration is a disposable x86-64 UEFI live image. A user can save a Blender project, inspect an offline trace in Wireshark and reopen the project without rebooting. The longer-term goal is a measurable improvement in application performance across low-end and high-end hardware.
 
 [Progress](PROGRESS.md) records evidence. The [backlog](SoftwareOS/backlog.json) defines dependencies and acceptance tests for assigned engineering work. Its M numbers group tickets by integration milestone. Product phases below describe what users will be able to do. Some phases still need tickets.

@@ -27,22 +27,7 @@ pub struct Application {
     pub profile: &'static str,
 }
 
-static APPLICATIONS: [Application; 2] = [
-    Application {
-        id: "blender",
-        name: "Blender",
-        packages: &["blender"],
-        executable: "/usr/bin/blender",
-        profile: "graphics",
-    },
-    Application {
-        id: "wireshark",
-        name: "Wireshark",
-        packages: &["wireshark-qt", "wireshark-cli"],
-        executable: "/usr/bin/wireshark",
-        profile: "offline-analysis",
-    },
-];
+include!(concat!(env!("OUT_DIR"), "/applications.rs"));
 
 #[derive(Debug, PartialEq, Eq)]
 pub struct Entry {

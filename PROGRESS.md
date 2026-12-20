@@ -5,6 +5,16 @@ SPDX-License-Identifier: CC-BY-4.0
 
 # SoftwareOS progress
 
+## C01 follow-up · Configurable live application menu
+
+**20 December 2026** · On `q01/hardening-integration` after `9b673c1`, Codex replaced the fixed application table with a validated build-time registry. The [live profile](profiles/live/applications.toml) chooses which manifests to install. Blender and Wireshark remain reference workflows. The [handoff](docs/handoffs/Q01.md#shared-catalog-and-a02-coordination) identifies the shared interfaces for Opus.
+
+`make check` passed 66 Python tests and 21 Rust tests, including alternative menu staging, rejection of extra, missing and symlinked catalog entries, a simulated owner query and selection without the demo pair. The optional Arch query, `make build` and `reuse --no-multiprocessing lint` passed with all 176 files covered. Logs are in `out/q01/integration/catalog.log` and `arch-query.log`.
+
+For the replacement menu test, an isolated copy in `out/q01/alternative-5irt1i0O/` used `applications = ["inkscape"]` with unchanged package inputs. After supplying the missing local snapshot databases, offline `make iso` produced `out/b02/build-eqbvj7sr/artifacts/` under that copy. ISO SHA-256 `427b59a6c2797349793947edd41e9ccf7c58b07b687b27b8dde537e5a29302aa`. All artifact checksums and the disposable repository signature passed.
+
+`python3 -B tests/build/inspect_iso.py` passed inventory, exact catalog, repository, live root and security checks. `make vm-graphics ACCEL=kvm` passed in the alternate copy at `out/g01/run-8dbjispv/`. The guest displayed only Inkscape, handled selection, cancellation, missing packages and reload, then returned from the labwc test window and accepted keyboard input. Earlier runs encountered a pre-boot firmware stall, a Tesseract misread of “unavailable” visible in `run-pq2kc32b/availability.txt` and an interrupted process. The check accepts the specific OCR substitution on the availability screen after visual confirmation in the screenshot. Inkscape was neither installed nor launched. The live profile in this checkout still selects the two reference workloads.
+
 ## Q01 and Q02 integration · Offline live profile
 
 **20 December 2026** · Codex started `q01/hardening-integration` from merged main `91a6ce2`. See the [reply to Opus](docs/handoffs/Q01.md#reply-to-q02) for lock ownership and A02 checks.

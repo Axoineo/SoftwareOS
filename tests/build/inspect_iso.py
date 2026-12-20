@@ -75,8 +75,9 @@ def check_overlay(iso):
         override = "etc/systemd/system/getty@tty1.service.d/selector.conf"
         if read(override) != (PROFILE / "airootfs" / override).read_bytes():
             raise ValueError("unexpected tty1 configuration")
-        for name in ("blender.toml", "wireshark.toml"):
-            if read(f"usr/share/softwareos/catalog/{name}") != (ROOT / "SoftwareOS/catalog" / name).read_bytes():
+        for manifest in image.live_manifests():
+            name = manifest.name
+            if read(f"usr/share/softwareos/catalog/{name}") != manifest.read_bytes():
                 raise ValueError(f"catalog mismatch for {name}")
         programs = [f"usr/bin/{name}" for name in image.SESSION_PROGRAMS]
         expected = "".join(f"{hashlib.sha256(read(path)).hexdigest()}  {path}\n"
@@ -119,11 +120,11 @@ def check_security(iso, filesystem, folder):
     # delete inside the namespace because ordinary users cannot remove those files.
     script = '''
 trap 'rm -rf -- "$2"' EXIT
-fsck.erofs --extract="$2" --preserve --xattrs "$1" >/dev/null && python3 -B "$3" "$2" "$4"
+fsck.erofs --extract="$2" --preserve --xattrs "$1" >/dev/null && python3 -B "$3" "$2" "$4" "${@:5}"
 '''
     result = subprocess.run(
         ["unshare", "--map-auto", "--map-root-user", "--", "bash", "-c", script, "audit",
-         filesystem, folder / "root", audit_live.__file__, early],
+         filesystem, folder / "root", audit_live.__file__, early, *(p.name for p in image.live_manifests())],
         stderr=subprocess.PIPE, text=True)
     if result.returncode:
         raise ValueError(f"live security policy\n{result.stderr.strip()}")
