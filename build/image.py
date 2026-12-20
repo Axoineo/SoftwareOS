@@ -69,7 +69,8 @@ def overlay(worker):
     (etc / "cloud/cloud-init.disabled").touch()
 
 
-SESSION_PROGRAMS = ("softwareos-selector", "softwareos-graphics", "softwareos-window")
+SESSION_PROGRAMS = ("softwareos-selector", "softwareos-graphics", "softwareos-session",
+                    "softwareos-window")
 
 
 def install_session(profile, bindir):

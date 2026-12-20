@@ -39,6 +39,7 @@ Run `make setup` before the first build and after a lockfile change. It fetches 
 | `make vm-selector` | Boot the live ISO and exercise tty1 with a virtual keyboard and screen checks |
 | `make graphics-test` | Exercise a private headless labwc session with a GTK test window |
 | `make vm-graphics` | Repeat the keyboard checks and verify return from labwc in a disposable guest |
+| `make vm-hardening` | Run the live security probe and three recovery scenarios in disposable UEFI guests. See [Q02](#q02-live-hardening). |
 | `make clean` | Clear the local Cargo target directory, keeping image and evidence files under `out/` |
 
 The [Makefile](Makefile) registers pending work. Each pending command fails with its ticket ID. I01 owns `smoke`, D01 owns `image`, R04 owns `upgrade-test` and `recovery-test`, and L01 owns `release-check`. Replace a pending entry and its [negative test](tests/commands.rs) together. Keep image creation, disk operations and release signing out of ordinary checks.
@@ -140,16 +141,31 @@ The guest uses a standard QEMU VGA display. The runner presses G and Enter in th
 
 [ADR 0006](docs/adr/0006.md) explains the policy. `make check` runs its negative tests offline. The `inspect_iso.py` step in [B02](#b02-locked-live-image) also audits accounts, units, modes, secrets, boot entries and the initramfs of a built ISO. It needs `fsck.erofs` and `dump.erofs` from erofs-utils, `unshare` and the builder's subordinate ID ranges.
 
+The offline profile omits cloud provisioning, SSH and guest integration agents. Keep Python explicit for the [Q01 sampler](BENCHMARKS.md). When adding Wireshark, check that the [pacman hook](profiles/live/airootfs/etc/pacman.d/hooks/95-softwareos-offline-capture.hook) removes file capabilities from `dumpcap` on install and upgrade. Verify the final filesystem with the same ISO audit. Offline analysis needs no capture privileges.
+
 Then check the running system. Provide QEMU and OVMF as in B01, plus `mke2fs` from e2fsprogs.
 
 ```sh
 # Licensed under GPL-3.0-or-later
-ISO="$ISO" ISO_SHA256="$ISO_SHA256" python3 -B tests/vm/hardening.py
+make vm-hardening ISO="$ISO" ISO_SHA256="$ISO_SHA256"
 ```
 
 Four fresh guests boot the unmodified ISO. The first adds a root [probe](tests/vm/probe.sh) through a disposable Archiso overlay disk. It lists listeners, units, sessions and privileged files, then attempts forbidden actions as the live user. The others request missing media, an initramfs break and emergency mode, send a command and require a restart. Set `ACCEL=kvm` where available. Inspect `out/q02/run-*/`. Run this after builds and benchmarks finish.
 
 When a package change reports an unreviewed unit, find out what it does. Mask it in [the builder](build/image.py) unless the session needs it. Add it to the reviewed list in [the audit](tests/build/audit_live.py) only with a reason in the ticket.
+
+## A02 offline Wireshark
+
+Selecting an installed catalog entry and pressing Enter starts `softwareos-session` in `softwareos-app.scope`. It runs the application under a private labwc until a person closes it, then returns to the selector. See [ADR 0007](docs/adr/0007.md).
+
+Once the image includes Wireshark, run the offline workflow in a disposable guest with the same variables as `make vm`. It needs `debugfs`, `mke2fs` and the Tesseract English model.
+
+```sh
+# Licensed under GPL-3.0-or-later
+ACCEL=kvm python3 -B tests/vm/wireshark.py
+```
+
+The runner adds the P01 capture to a private overlay disk and drives Wireshark with the virtual keyboard. Evidence goes to `out/a02/run-*/`. It includes screenshots, OCR text, the saved capture and `report.json`. The ISO stays read-only. Delete the run directory to discard the guest.
 
 ## Development workflow
 

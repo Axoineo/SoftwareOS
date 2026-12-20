@@ -1,7 +1,8 @@
 // SPDX-FileCopyrightText: Copyright © 2026 Axoineo
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Ordinary-user console for the live image. Only the fixed graphics check can run.
+//! Ordinary-user console for the live image. It starts only the fixed graphics check and
+//! the session program for a confirmed, installed catalog entry.
 #![forbid(unsafe_code)]
 
 use std::io::{self, BufRead, IsTerminal, Write};
@@ -85,7 +86,7 @@ fn draw(out: &mut impl Write, supervisor: &Supervisor, notice: &str) -> io::Resu
                 if !entry.missing.is_empty() {
                     writeln!(out, "      Missing packages - {}", entry.missing.join(", "))?;
                 } else {
-                    writeln!(out, "      Installed - graphics session pending")?;
+                    writeln!(out, "      Installed - Enter starts a session")?;
                 }
             }
             writeln!(
@@ -93,7 +94,7 @@ fn draw(out: &mut impl Write, supervisor: &Supervisor, notice: &str) -> io::Resu
                 "\nNumber + Enter   Select application\nC + Enter        Cancel selection\nR + Enter        Reload catalog\nG + Enter        Run graphics check"
             )?;
             if let Some(id) = selected {
-                writeln!(out, "\nSelected {id}   /   Enter to check availability")?;
+                writeln!(out, "\nSelected {id}   /   Enter to start")?;
             }
         }
     }
@@ -101,7 +102,8 @@ fn draw(out: &mut impl Write, supervisor: &Supervisor, notice: &str) -> io::Resu
     out.flush()
 }
 
-fn graphics_check() -> io::Result<String> {
+/// Run a fixed program in a transient user scope, restoring tty1 afterwards.
+fn in_scope(args: &[&str]) -> io::Result<std::process::Output> {
     live_session()?;
     let saved = Command::new("/usr/bin/stty")
         .arg("-g")
@@ -111,14 +113,8 @@ fn graphics_check() -> io::Result<String> {
         return Err(io::Error::other("cannot save terminal state"));
     }
     let result = Command::new("/usr/bin/systemd-run")
-        .args([
-            "--user",
-            "--scope",
-            "--quiet",
-            "--collect",
-            "--unit=softwareos-g01.scope",
-            "/usr/bin/softwareos-graphics",
-        ])
+        .args(["--user", "--scope", "--quiet", "--collect"])
+        .args(args)
         .output();
     if !Command::new("/usr/bin/stty")
         .arg(String::from_utf8_lossy(&saved.stdout).trim())
@@ -128,18 +124,52 @@ fn graphics_check() -> io::Result<String> {
         return Err(io::Error::other("cannot restore tty1"));
     }
     live_session()?;
-    let result = result?;
-    if result.status.success() {
-        return Ok("Graphics passed - 10 closes, 2 crashes, duplicates denied, scope clean".into());
-    }
-    let message = String::from_utf8_lossy(&result.stderr);
-    let detail = message.lines().rev().take(4).collect::<Vec<_>>().join(" ");
-    let safe: String = detail
+    result
+}
+
+fn last_lines(bytes: &[u8], count: usize) -> String {
+    let message = String::from_utf8_lossy(bytes);
+    let detail = message.lines().rev().take(count).collect::<Vec<_>>();
+    detail
+        .into_iter()
+        .rev()
+        .collect::<Vec<_>>()
+        .join(" ")
         .chars()
         .filter(|c| c.is_ascii_graphic() || *c == ' ')
         .take(250)
-        .collect();
-    Ok(format!("Graphics failed - {safe}"))
+        .collect()
+}
+
+fn graphics_check() -> io::Result<String> {
+    let result = in_scope(&[
+        "--unit=softwareos-g01.scope",
+        "/usr/bin/softwareos-graphics",
+    ])?;
+    if result.status.success() {
+        return Ok("Graphics passed - 10 closes, 2 crashes, duplicates denied, scope clean".into());
+    }
+    Ok(format!(
+        "Graphics failed - {}",
+        last_lines(&result.stderr, 4)
+    ))
+}
+
+/// Start a confirmed catalog entry. The session program checks the ID again.
+fn app_session(app: &softwareos_catalog::Application) -> io::Result<String> {
+    let result = in_scope(&[
+        "--unit=softwareos-app.scope",
+        "/usr/bin/softwareos-session",
+        app.id,
+    ])?;
+    if result.status.success() {
+        return Ok(last_lines(&result.stdout, 1));
+    }
+    Ok(format!(
+        "{} session failed - {}",
+        app.name,
+        last_lines(&result.stderr, 2)
+    ))
 }
 
 fn main() -> io::Result<()> {
@@ -164,6 +194,12 @@ fn main() -> io::Result<()> {
             supervisor = Supervisor::new(load);
         } else {
             notice = supervisor.command(command.trim(), load);
+            if let Some(app) = supervisor.take_launch() {
+                draw(&mut out, &supervisor, &notice)?;
+                notice = app_session(app)
+                    .unwrap_or_else(|e| format!("{} session failed - {e}", app.name));
+                supervisor = Supervisor::new(load);
+            }
         }
     }
 }
