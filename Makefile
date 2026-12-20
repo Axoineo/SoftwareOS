@@ -7,15 +7,15 @@ export PYTHONDONTWRITEBYTECODE := 1
 CARGO_FLAGS := --workspace --locked --offline
 
 # Replace each entry with a real, tested recipe in its owning ticket.
-pending := smoke:I01 bench:Q01 image:D01 \
+pending := smoke:I01 image:D01 \
            upgrade-test:R04 recovery-test:R04 release-check:L01
 unavailable := $(foreach pair,$(pending),$(firstword $(subst :, ,$(pair))))
 
 .PHONY: help setup prerequisites check check-plan format lint test build clean vm vm-selector vm-graphics graphics-test resolve iso rebuild-check $(unavailable)
-.PHONY: fixtures fixtures-verify
+.PHONY: bench fixtures fixtures-verify
 
 help:
-	@echo "Development: setup check check-plan format lint test build clean vm vm-selector vm-graphics graphics-test resolve iso rebuild-check"
+	@echo "Development: bench setup check check-plan format lint test build clean vm vm-selector vm-graphics graphics-test resolve iso rebuild-check"
 	@echo "Application fixtures: fixtures fixtures-verify"
 	@echo "Unavailable (target:ticket): $(pending)"
 
@@ -34,10 +34,14 @@ check: prerequisites check-plan lint test
 check-plan:
 	$(PYTHON) tools/check_licenses.py
 	$(PYTHON) SoftwareOS/tools/check.py
+	$(PYTHON) -m unittest discover -s tests/bench
 	$(PYTHON) -m unittest discover -s tests/fixtures
 	$(PYTHON) -m unittest discover -s tests/build
 	$(PYTHON) -m unittest discover -s tests/vm
 	cd SoftwareOS && $(PYTHON) -m unittest discover -s tests
+
+bench:
+	$(PYTHON) tools/bench.py
 
 fixtures:
 	$(PYTHON) tests/fixtures/generate.py
