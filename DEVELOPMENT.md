@@ -174,7 +174,9 @@ The runner adds the P01 capture to a private overlay disk and drives Wireshark w
 
 ### Qualifying another application
 
-Wireshark is one example. The [shared toolkit](tests/vm/apps.py) boots the ISO, adds read-only input files through the overlay disk, starts a catalog entry from the selector, types with the virtual keyboard, checks screen text and reads saved files back. A runner for another application supplies only its catalog ID and name, inputs, keyboard steps, expected screen text and a check of the saved file. Copy the structure of [the Wireshark runner](tests/vm/wireshark.py), and keep application shortcuts and assertions in the new runner, not in the toolkit.
+Wireshark is one example. The [shared toolkit](tests/vm/apps.py) boots the ISO, adds read-only input files through the overlay disk, starts a catalog entry from the selector, types with the virtual keyboard, checks screen text and reads saved files back. A runner for another application supplies only its catalog ID and name, inputs, keyboard steps, expected screen text and a check of the saved file. Copy the structure of [the Wireshark runner](tests/vm/wireshark.py), and keep application shortcuts and assertions in the new runner, not in the toolkit. The toolkit retries up to three times if OVMF stalls before loading the ISO. Its screen matching treats letters that OCR confuses on the console font as equal. Pass an application's own error texts as `reject`, so an error dialog cannot satisfy a check.
+
+If the Tesseract English model is not installed system-wide, point `TESSDATA_PREFIX` at a directory containing `eng.traineddata`.
 
 ## Development workflow
 

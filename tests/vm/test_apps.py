@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 
 """Check the shared application VM toolkit offline, with no application named."""
+import json
 from pathlib import Path
 import shutil
 import subprocess
@@ -48,7 +49,7 @@ class SelectorTests(unittest.TestCase):
             (folder / "ready.txt").write_text("Ready\n  3  Sample Editor\n")
             with (patch.object(apps.selector, "response", return_value={"QMP": {}}),
                   patch.object(apps.selector, "request"),
-                  patch.object(apps.selector, "screen") as screen,
+                  patch.object(apps, "screen") as screen,
                   patch.object(apps, "press") as press):
                 apps.start(None, folder, "sample-editor", "Sample Editor")
             self.assertEqual([c.args[1:] for c in press.call_args_list],
@@ -59,6 +60,32 @@ class SelectorTests(unittest.TestCase):
         with patch.object(apps.selector, "response", return_value={}):
             with self.assertRaisesRegex(RuntimeError, "QMP"):
                 apps.start(None, Path("."), "x", "X")
+
+
+class ScreenTests(unittest.TestCase):
+    def check(self, ocr, expected):
+        with tempfile.TemporaryDirectory() as tmp:
+            with (patch.object(apps.selector, "request"),
+                  patch.object(apps.subprocess, "check_output", return_value=ocr),
+                  patch.object(apps.time, "sleep")):
+                apps.screen(None, Path(tmp), "label", expected, 0)
+
+    def test_known_ocr_confusions_still_match(self):
+        self.check("2 Uireshark 5.0\nInstalled - Enter starts a session", ["wireshark", "enter starts"])
+        self.check("Jireshark closed", ["wireshark closed"])
+        self.assertEqual(apps.normalize("  Wide\n  WINDOW "), "uide uindou")
+
+    def test_other_differences_and_failures_do_not_match(self):
+        with self.assertRaises(TimeoutError):
+            self.check("2 Wireshork", ["wireshark"])
+        for text in ("Not ready - selection disabled", "Sample session failed - x"):
+            with self.assertRaisesRegex(RuntimeError, "see"):
+                self.check(f"Ready wireshark {text}", ["wireshark"])
+
+    def test_menu_number_survives_the_same_confusion(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            Path(tmp, "ready.txt").write_text("1 Blender\n2 Uireshark 5.0.0-1\n")
+            self.assertEqual(apps.listed_number(Path(tmp), "ready", "Wireshark"), "2")
 
 
 class DiskTests(unittest.TestCase):
@@ -93,6 +120,48 @@ class DiskTests(unittest.TestCase):
             with patch.object(apps.time, "sleep"):
                 with self.assertRaisesRegex(RuntimeError, "not verified: not yet"):
                     apps.read_back(disk, folder, "/srv/test/input.bin", never, 0)
+
+
+class StallTests(unittest.TestCase):
+    def run_with(self, outcomes):
+        """Run the toolkit with a fake guest that raises or calls each outcome in turn."""
+        calls = iter(outcomes)
+
+        def fake_guest(command, folder, label, timeout, qmp, drive):
+            (folder / "serial.log").write_bytes(b"log")
+            outcome = next(calls)
+            if outcome:
+                raise outcome
+            drive(None)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "vars.fd").write_bytes(b"vars")
+            with (patch.dict(apps.os.environ, {"ISO": str(root / "a.iso"), "ISO_SHA256": "0" * 64}),
+                  patch.object(apps.boot, "verify_iso", return_value="0" * 64),
+                  patch.object(apps.boot, "firmware", return_value=(root / "code.fd", root / "vars.fd")),
+                  patch.object(apps.boot, "digest", return_value="d"),
+                  patch.object(apps.subprocess, "check_output", return_value="eng\n"),
+                  patch.object(apps, "overlay_disk", return_value=root / "disk.img"),
+                  patch.object(apps, "guest", side_effect=fake_guest),
+                  patch.object(apps, "Path", side_effect=lambda *a: Path(tmp, *a) if a[:1] == ("out",) else Path(*a))):
+                try:
+                    folder = apps.run("test", "SOSTEST", {}, lambda *a: {"checked": True})
+                except RuntimeError as error:
+                    return error, sorted(p.name for p in (root / "out/test").glob("run-*/*"))
+                return json.loads((folder / "report.json").read_text()), sorted(p.name for p in folder.iterdir())
+
+    def test_two_firmware_stalls_then_a_pass(self):
+        report, files = self.run_with([apps.FirmwareStall(), apps.FirmwareStall(), None])
+        self.assertEqual((report["status"], report["firmware_stalls"], report["checked"]), ("passed", 2, True))
+        self.assertIn("serial-stall2.log", files)
+
+    def test_three_stalls_fail_and_other_timeouts_are_not_retried(self):
+        error, files = self.run_with([apps.FirmwareStall()] * 3)
+        self.assertIn("three attempts", str(error))
+        self.assertIn("serial-stall3.log", files)
+        with self.assertRaises(TimeoutError):
+            self.run_with([TimeoutError("no login")])
 
 
 if __name__ == "__main__":

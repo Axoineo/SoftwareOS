@@ -61,9 +61,40 @@ def type_text(monitor, text):
         press(monitor, *chord(char))
 
 
-def screen(monitor, folder, label, expected, timeout):
-    """Wait until OCR of the guest display contains every expected lowercase term."""
-    selector.screen(monitor, folder, label, expected, timeout)
+# Letters Tesseract confuses on the console font. Applied to both sides, so a term still
+# has to match everywhere else. Digits stay exact because menu numbers depend on them.
+OCR_CONFUSIONS = str.maketrans({"w": "u", "j": "u"})
+# Any of these on screen means the selector or session reported a failure.
+FAILURES = ("not ready", "selection disabled", "graphics failed", "session failed")
+
+
+def normalize(text):
+    return " ".join(text.lower().translate(OCR_CONFUSIONS).split())
+
+
+def screen(monitor, folder, label, expected, timeout, reject=()):
+    """Wait until OCR of the guest display contains every expected term.
+
+    Any FAILURES text, or an application's own error text in reject, fails at once.
+    """
+    deadline = time.monotonic() + timeout
+    frame = folder / f"{label}.png"
+    wanted = [normalize(term) for term in expected]
+    while True:
+        selector.request(monitor, "screendump", filename=frame.name, format="png")
+        text = subprocess.check_output(
+            ["tesseract", str(frame), "stdout", "-l", "eng", "--psm", "6"],
+            text=True, stderr=subprocess.DEVNULL, timeout=15)
+        frame.with_suffix(".txt").write_text(text)
+        seen = normalize(text)
+        if failed := [term for term in (*FAILURES, *reject) if normalize(term) in seen]:
+            raise RuntimeError(f"{failed[0]}, see {frame}")
+        if all(term in seen for term in wanted):
+            print(f"Passed {label}", flush=True)
+            return
+        if time.monotonic() >= deadline:
+            raise TimeoutError(f"did not see {expected} in {frame}")
+        time.sleep(1)
 
 
 class Monitor:
@@ -139,8 +170,8 @@ def read_back(disk, folder, guest, verify, timeout):
 
 def listed_number(folder, label, name):
     """Find the selector's menu number for an application name in a saved OCR text."""
-    text = (folder / f"{label}.txt").read_text().lower()
-    pattern = rf"^[ \t]*>?[ \t]*([1-9][0-9]*)[ \t]+{re.escape(name.lower())}\b"
+    text = (folder / f"{label}.txt").read_text().lower().translate(OCR_CONFUSIONS)
+    pattern = rf"^[ \t]*>?[ \t]*([1-9][0-9]*)[ \t]+{re.escape(normalize(name))}\b"
     numbers = re.findall(pattern, text, re.M)
     if len(numbers) != 1:
         raise RuntimeError(f"expected one numbered {name} entry")
@@ -164,6 +195,36 @@ def returned(monitor, folder, name):
     screen(monitor, folder, "returned", ["ready", f"{name.lower()} closed"], 120)
 
 
+class FirmwareStall(Exception):
+    """The guest firmware stopped before it loaded anything from the ISO."""
+
+
+def guest(command, folder, label, timeout, qmp, drive):
+    with (folder / "serial.log").open("wb", buffering=0) as log, \
+            (folder / "qemu.log").open("wb") as errors, \
+            subprocess.Popen(command, cwd=folder, stdin=subprocess.PIPE,
+                             stdout=subprocess.PIPE, stderr=errors) as proc:
+        try:
+            try:
+                boot.observe(proc, log, timeout, f" cow_label={label}".encode(),
+                             menu_timeout=timeout // 4)
+            except TimeoutError:
+                if b"BdsDxe: loading" not in (folder / "serial.log").read_bytes():
+                    raise FirmwareStall() from None
+                raise
+            monitor = Monitor(qmp, time.monotonic() + 15)
+            try:
+                drive(monitor)
+            finally:
+                monitor.close()
+        finally:
+            proc.terminate()
+            try:
+                proc.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+
+
 def run(ticket, label, inputs, workflow, report=None):
     """Boot the ISO from ISO and ISO_SHA256 with the inputs and run workflow.
 
@@ -181,7 +242,6 @@ def run(ticket, label, inputs, workflow, report=None):
     folder = Path(tempfile.mkdtemp(prefix="run-", dir=base))
     print(f"Evidence: {folder}", flush=True)
     nvram = folder / "OVMF_VARS.fd"
-    shutil.copyfile(template, nvram)
     disk = overlay_disk(folder, label, inputs)
     qmp = folder / "qmp.sock"
     command = boot.qemu_command(iso, rom, nvram, accel) + [
@@ -194,25 +254,21 @@ def run(ticket, label, inputs, workflow, report=None):
     timeout = 120 if accel == "kvm" else 540
     started = time.monotonic()
     try:
-        with (folder / "serial.log").open("wb", buffering=0) as log, \
-                (folder / "qemu.log").open("wb") as errors, \
-                subprocess.Popen(command, cwd=folder, stdin=subprocess.PIPE,
-                                 stdout=subprocess.PIPE, stderr=errors) as proc:
+        for attempt in range(3):
+            shutil.copyfile(template, nvram)
             try:
-                boot.observe(proc, log, timeout, f" cow_label={label}".encode(),
-                             menu_timeout=timeout // 4)
-                monitor = Monitor(qmp, time.monotonic() + 15)
-                try:
-                    result.update(workflow(monitor, folder, disk, 600 if accel == "tcg" else 180))
-                finally:
-                    monitor.close()
-                result["status"] = "passed"
-            finally:
-                proc.terminate()
-                try:
-                    proc.wait(timeout=5)
-                except subprocess.TimeoutExpired:
-                    proc.kill()
+                guest(command, folder, label, timeout, qmp,
+                      lambda monitor: result.update(
+                          workflow(monitor, folder, disk, 600 if accel == "tcg" else 180)))
+                break
+            except FirmwareStall:
+                # OVMF sometimes stops under KVM before reading the ISO. Keep the log.
+                (folder / "serial.log").rename(folder / f"serial-stall{attempt + 1}.log")
+                result["firmware_stalls"] = attempt + 1
+                print(f"Firmware stalled before loading the ISO, attempt {attempt + 1}", flush=True)
+        else:
+            raise RuntimeError("firmware never loaded the ISO in three attempts")
+        result["status"] = "passed"
     except Exception as error:
         result["error"] = str(error)
         raise
