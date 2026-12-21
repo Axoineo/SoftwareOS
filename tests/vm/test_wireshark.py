@@ -292,7 +292,10 @@ class OverlayTests(unittest.TestCase):
     def test_present_reads_the_overlay_disk(self):
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp)
-            disk = apps.overlay_disk(folder, "SOSTEST", wireshark.inputs())
+            try:
+                disk = apps.overlay_disk(folder, "SOSTEST", wireshark.inputs())
+            except subprocess.CalledProcessError:
+                self.skipTest("cannot create a user namespace here")
             saved = wireshark.SAVED.format(1)
             self.assertTrue(wireshark.present(disk, wireshark.FIXTURE))
             self.assertFalse(wireshark.present(disk, saved))
