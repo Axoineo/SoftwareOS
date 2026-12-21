@@ -69,6 +69,22 @@ class SavedCaptureTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             wireshark.frames(bad)
 
+    def test_classic_pcap_saves_match(self):
+        expected = wireshark.expected_frames()
+        self.assertEqual(wireshark.saved_frames(wireshark.capture()), expected)
+        # Wireshark writes a larger snapshot length on save. Frames and times still match.
+        resaved = bytearray(wireshark.capture())
+        resaved[16:20] = (262144).to_bytes(4, "little")
+        self.assertEqual(wireshark.saved_frames(bytes(resaved)), expected)
+        self.assertEqual(wireshark.saved_frames(pcapng(expected)), expected)
+
+    def test_changed_classic_pcap_fails(self):
+        data = wireshark.capture()
+        for bad in (data[:-1], data.replace(b"request 2", b"request 3"),
+                    data[:20] + (101).to_bytes(4, "little") + data[24:]):
+            with self.assertRaises(ValueError):
+                wireshark.verify(bad)
+
     def test_malformed_files_are_rejected(self):
         good = pcapng(wireshark.expected_frames())
         for data in (wireshark.capture(), good[:-1], good[:-4] + b"\0\0\0\0",
@@ -91,7 +107,7 @@ class WorkflowTests(unittest.TestCase):
             (folder / "ready.txt").write_text("Ready\n  12  Wireshark 5.0\n")
             with (patch.object(apps.selector, "response", return_value={"QMP": {}}),
                   patch.object(apps.selector, "request"),
-                  patch.object(apps.selector, "screen"),
+                  patch.object(apps, "screen"),
                   patch.object(apps, "press") as press,
                   patch.object(apps.time, "sleep"),
                   patch.object(wireshark.time, "sleep")):

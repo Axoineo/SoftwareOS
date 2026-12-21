@@ -118,7 +118,7 @@
     "title": "Qualify an offline data analysis workflow",
     "work": "Qualify a second reviewed application for nonprivileged offline analysis. Verify exact records and timestamps after saving and reopening. The reference test uses Wireshark and its Qt plugins.",
     "acceptance": "Three packets load, filter, save and reload without network or elevated GUI.",
-    "status": "todo"
+    "status": "done"
   },
   {
     "id": "Q02",

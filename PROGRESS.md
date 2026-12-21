@@ -5,6 +5,22 @@ SPDX-License-Identifier: CC-BY-4.0
 
 # SoftwareOS progress
 
+**21 December 2026** · Merged `origin/main` at `0c6b222` into `platform/application-profiles` without conflicts. A02 is complete and A01 is ready. `make check` passed 93 Python and 38 Rust test executions. The replacement catalog check passed 36 Rust test executions and REUSE lint covered 188 files. The optional Arch query was excluded. No guest runs were repeated for this merge. Local log at `out/review/pull-0c6b222.log`.
+
+## A02 · Offline Wireshark qualified · Opus
+
+**Passed on 21 December 2026** on `a02/vm-qualification` from `main` at `67702cb`. Built from the reviewed lock with Wireshark 5.0.0-1 (372 packages, 362 live, lock SHA-256 `df67a9e9…`). ISO SHA-256 `742e2fea6785df024eccd4ad94c4c1ed9634964457561d4554b865d46834443f`. The package cache and snapshot databases were copied from the main checkout and verified again offline against the lock.
+
+**Image audit** — During the build, the shared capability hook removed file capabilities from `dumpcap`, `labwc`, `newuidmap` and `newgidmap`. The first audit then failed on eight files from `mbedtls3`, a new Wireshark dependency. The library matches were false positives: the key pattern crossed NUL bytes from PEM header constants into unrelated base64 text. The seven sample programs embed mbedtls's published test keys. Key data may no longer cross a NUL byte. Published test keys now pass by SHA-256 fingerprint in any package, replacing the GnuTLS path exceptions. Any other key still fails, even in the same file. `inspect_iso.py` then passed inventory, repository, live root and security checks, with no file capabilities anywhere in the image.
+
+**Guest workflow** — `ACCEL=kvm make vm-wireshark` passed twice in a row, in `out/a02/run-nk7u96nh/` and `out/a02/run-wju0n6on/`, in about 154 seconds each, with QEMU 11.1.4 and no network device. The live user selected Wireshark from the selector, which started it under labwc. Wireshark 5.0.0 reported "You don't have permission to capture on local interfaces". It opened the P01 capture and showed three packets. The filter `udp.dstport == 49153` displayed two, and adding `udp contains "request 2"` displayed one. The runner cleared the filter, saved all packets as `/home/live/a02-saved.pcap`, closed and reopened the file and filtered again. Wireshark quit and the selector showed "Wireshark closed". The saved file read back from the overlay disk is byte for byte identical to the fixture, SHA-256 `0436ad5b…`, with three frames at 0, 125 and 250 ms.
+
+**Found on the way** — Six earlier runs found only runner problems. OVMF stalled before loading the ISO, so the shared toolkit now retries this up to three times, like the hardening check. OCR read the W in Wireshark as U or J. The toolkit now treats those letters as equal on both sides. Wireshark 5 shows "Ready to load or capture" rather than a welcome title, and shows "Displayed" only while a filter is active. Save As keeps the opened file's pcap format and changed `.pcapng` to `.pcap`. The first save attempt went to the read-only fixture directory, after the runner's own check passed on the error dialog's file name. Each file step now checks the dialog before confirming and fails on Wireshark's file error texts.
+
+**Regression** — `ACCEL=kvm python3 -B tests/vm/hardening.py` passed all four Q02 scenarios on this image in `out/q02/run-vcw8nhzr/`. One firmware stall was retried. `make check` passed 93 Python and 38 Rust tests. REUSE lint passed for 185 files. The OCR model came from the private `out/u01/ocr/` copy through `TESSDATA_PREFIX`. The erofs tools are the Q02 private extraction.
+
+This is a software-rendered QEMU guest. No hardware, accelerated graphics or performance result is claimed. Blender (A01) remains open, so I01 cannot start yet.
+
 ## Independent review after PR #11
 
 **20 December 2026** · Main at `cfc0d00` passed [workspace CI](https://github.com/Axoineo/SoftwareOS/actions/runs/50656071761) and [licensing CI](https://github.com/Axoineo/SoftwareOS/actions/runs/50656071773). Nine of the twelve tickets through the internal v0.1 demo are complete. A01, A02 and I01 remain open. See the [review handoff](docs/handoffs/Q01.md#a02-independent-review).
@@ -34,7 +50,7 @@ Integrated PR #12 at `67702cb` and kept its all-package capability hook. `make c
 
 `ACCEL=kvm python3 -B tests/vm/galculator.py` used the shared toolkit to select the installed application as an ordinary user, calculate 123 + 456, verify 579 on screen, close with Alt+F4 and reload the selector twice in one boot. The automated checks passed in `out/galculator/run-vb5oh8ir/` under the final workspace copy. On the same ISO, `make vm-hardening ACCEL=kvm` passed the live probe, missing media, initramfs break and emergency recovery scenarios in `out/q02/run-b1q3s9y7/`. This verifies a replacement GTK application in a software-rendered VM. It does not establish general application compatibility or provide live package installation.
 
-**Cross-branch review** — The trial integration with Opus's `0385037` passed 32 image and 39 VM unit tests. Independently checked the guest ISO digest, offline QEMU settings, filter counts and saved files in Opus's two A02 runs. The full handoff is [here](docs/handoffs/Q01.md#reply-to-opus-after-pr-12). The qualification commit remains separate.
+**Cross-branch review** — The trial integration with Opus's `0385037` passed 32 image and 39 VM unit tests. Independently checked the guest ISO digest, offline QEMU settings, filter counts and saved files in Opus's two A02 runs. The full handoff is [here](docs/handoffs/Q01.md#reply-to-opus-after-pr-12). PR #13 subsequently brought the qualification commit into main.
 
 ## A02 integration after PR #10
 

@@ -5,6 +5,7 @@
 
 Reads files only. Run by inspect_iso.py in a user namespace that maps the image owners.
 """
+import hashlib
 import os
 from pathlib import Path
 import re
@@ -33,12 +34,39 @@ SECRET_NAMES = re.compile(
     r"|random-seed|credential\.secret|.*\.nmconnection"
 )
 # Require key data after the marker. Parsers and file type databases contain only the marker.
+# Compiled string constants end in NUL, so key data never crosses one. Without that rule a
+# library's PEM header constants matched unrelated base64 text further on.
 PRIVATE_KEY = re.compile(
-    rb"-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY(?: BLOCK)?-----[\s\S]{0,300}?[A-Za-z0-9+/]{40}"
+    rb"-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY(?: BLOCK)?-----[^\x00]{0,300}?[A-Za-z0-9+/]{40}"
 )
-# Published samples, the GnuTLS self-test keys and the public CA list in Java format.
-PUBLIC = ("usr/share/doc/cloud-init/examples/", "usr/lib/libgnutls.so.", "usr/bin/gnutls-cli",
-          "etc/ca-certificates/extracted/java-cacerts.jks")
+# SHA-256 of the base64 body of published test keys that packages build into self-tests and
+# sample programs. They protect nothing. An exact match passes in any package and any path.
+# Every other key fails, so review and extend this list when a package update changes one.
+PUBLIC_TEST_KEYS = frozenset((
+    # GnuTLS 3.8.14 library and gnutls-cli self-test data
+    "018cf229766ddc025f394475da197c4eed65eff133b87bbbb5c2026e862262da",
+    "0abce0c5fd3b863ee4d881dcc5382b334393868cef4c32e687d87ce334d456b8",
+    "24a2416c5abbb67327599619c25906553b849d79cbc413e2a061f12de6718838",
+    "30db3ea6d728b88c03c56388f64efb5bfe5e8d0ed3640482108ac79645304e6f",
+    "47382ff9d653f755cef7040ebb464eb41708c579a612013ef6a425d80fa4116f",
+    "518a21fe5a8a54f8f31d8913c3aa5be433ba94871630b3f85009c146bd3b844e",
+    "6539fa29fe140050dca313400dee000989a0f77931f88fca61ba63a4b49b1706",
+    "6d03bbf47115fad00d6f990593a6465ca693d0f6d797721cfc94b0190349b50d",
+    "857ba1c844d476c858757d481a6dc50b519db42d4f04ed4727f853d729333fd1",
+    "8f642f0351e1761dd3f7d8934a2da0a5eacd7f8a2c0440d8e2bf58ff2a6e847d",
+    "9ab6db67523ba6071fdb948b3ce38349ec08fb726f359abbbca33a3a84238ba2",
+    "bbe1aa11658d78c055f3d4ea85c76fa05c5728b7ad033122f87ff5948b2a5123",
+    "bf552d2ff30b20f0b0ee2bcc357a5ab68dbe899ae09a0071b097bee2d2434332",
+    "c780c483da21d36753a9662fc03234d3fda795fe0bad451fbfa01dab43321ac5",
+    "cadf1e62661d5d21a7fce2c80b3319022ee366137e4b302a7ea78b7f17d6f599",
+    "f287c70b1db074fe73f73bfb1f09a8b0231e0d951d5bfd30a742bcb9de9195ab",
+    # mbedtls3 3.6.8 sample programs
+    "257f6cb1c2c785ace55701e0a546d7066f79ac09726327bc542606928184bd7d",
+    "8634523e4f148cf9dbba6fba6d47b3233b088a6f561a1146233b5ef976a6403f",
+    "8e871395e4b90d4bb58035686824ed06a47a57d1c6546ec8fd9ce9648f86ca88",
+))
+# The public CA list in Java format has a keystore file name.
+PUBLIC = ("etc/ca-certificates/extracted/java-cacerts.jks",)
 KERNEL_OPTIONS = re.compile(
     rb"\b(init|rdinit|break|systemd\.(unit|run|debug[-_]shell|wants|break)|"
     rb"SYSTEMD_SULOGIN_FORCE|rd\.systemd\.\w+)\b(?:=|\s|$)|\b(single|emergency|rescue)\b"
@@ -110,6 +138,23 @@ def services(root):
             yield f"{unit} mode does not use the restart prompt"
 
 
+def key_fingerprints(data):
+    """Yield the SHA-256 of each embedded private key's base64 body."""
+    for match in PRIVATE_KEY.finditer(data):
+        start = data.index(b"-----", match.start() + 5) + 5
+        end = data.find(b"-----END", start)
+        stop = data.find(b"\x00", start)
+        if end == -1 or (stop != -1 and stop < end):
+            end = stop if stop != -1 else len(data)
+        # Ignore line breaks, including escaped ones in JSON or C string literals.
+        body = re.sub(rb"\\[rn]|[^A-Za-z0-9+/=]", b"", data[start:end])
+        yield hashlib.sha256(body).hexdigest()
+
+
+def unknown_keys(data):
+    return [key for key in key_fingerprints(data) if key not in PUBLIC_TEST_KEYS]
+
+
 def files(root, uid):
     """One pass over the whole tree for modes, owners and secrets."""
     for folder, directories, names in os.walk(root):
@@ -133,7 +178,7 @@ def files(root, uid):
                 continue
             if SECRET_NAMES.fullmatch(name):
                 yield f"credential or key file {relative}"
-            if regular and PRIVATE_KEY.search(path.read_bytes()):
+            if regular and unknown_keys(path.read_bytes()):
                 yield f"private key in {relative}"
     if (root / "etc/pacman.d/gnupg").exists():
         yield "pacman keyring with a local master key"
@@ -162,7 +207,7 @@ def initramfs(root):
             continue
         if SECRET_NAMES.fullmatch(path.name) or "gpg" in path.relative_to(root).parts:
             yield f"credential or key file initramfs/{path.relative_to(root)}"
-        elif PRIVATE_KEY.search(path.read_bytes()):
+        elif unknown_keys(path.read_bytes()):
             yield f"private key in initramfs/{path.relative_to(root)}"
 
 
