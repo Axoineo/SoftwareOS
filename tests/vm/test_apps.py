@@ -56,6 +56,22 @@ class SelectorTests(unittest.TestCase):
                              [("3",), ("ret",), ("ret",)])
             self.assertIn("selected sample-editor", screen.call_args_list[1].args[3])
 
+    def test_reuse_connection_for_another_selection(self):
+        with (patch.object(apps.selector, "response", return_value={"QMP": {}}) as greeting,
+              patch.object(apps.selector, "request") as request,
+              patch.object(apps, "listed_number", side_effect=["1", "12"]),
+              patch.object(apps, "type_text") as keys,
+              patch.object(apps, "screen") as screen,
+              patch.object(apps, "press")):
+            apps.handshake(None)
+            apps.select(None, Path("one"), "editor", "Editor")
+            apps.select(None, Path("two"), "viewer", "Viewer", ready_timeout=30)
+        greeting.assert_called_once()
+        request.assert_called_once_with(None, "qmp_capabilities")
+        self.assertEqual([c.args[1] for c in keys.call_args_list], ["1\n", "12\n"])
+        self.assertEqual(screen.call_args_list[2].args[-1], 30)
+        self.assertIn("selected viewer", screen.call_args_list[3].args[3])
+
     def test_start_rejects_a_wrong_greeting(self):
         with patch.object(apps.selector, "response", return_value={}):
             with self.assertRaisesRegex(RuntimeError, "QMP"):
@@ -89,6 +105,17 @@ class ScreenTests(unittest.TestCase):
 
 
 class DiskTests(unittest.TestCase):
+    def test_overlay_queries_require_literal_paths(self):
+        for name in ("relative", "/a/../b", "/a/.", "/a b", "/a\nb", "//a"):
+            with self.subTest(name=name), self.assertRaises(ValueError):
+                apps.present(None, name)
+
+    def test_unreadable_overlay_is_not_a_missing_output(self):
+        with patch.object(subprocess, "run", return_value=subprocess.CompletedProcess(
+                [], 0, stdout="", stderr="bad superblock")):
+            with self.assertRaisesRegex(RuntimeError, "cannot check"):
+                apps.present(Path("broken"), "/home/live/new")
+
     def test_inputs_must_be_absolute_and_outside_the_live_home(self):
         for guest in ("relative/file", "/srv/../etc/shadow", "/home/live/input"):
             with tempfile.TemporaryDirectory() as tmp:
@@ -107,6 +134,8 @@ class DiskTests(unittest.TestCase):
                 disk = apps.overlay_disk(folder, "SOSTEST", {"/srv/test/input.bin": b"fixture"})
             except subprocess.CalledProcessError:
                 self.skipTest("cannot create a user namespace here")
+            self.assertTrue(apps.present(disk, "/srv/test/input.bin"))
+            self.assertFalse(apps.present(disk, "/home/live/missing.bin"))
             listing = subprocess.run(
                 ["debugfs", "-R", f"stat /{apps.UPPER}/srv/test/input.bin", str(disk)],
                 capture_output=True, text=True, check=True).stdout
