@@ -3,26 +3,47 @@
 
 use super::*;
 
-const BLENDER: &str = include_str!("../../../SoftwareOS/catalog/blender.toml");
-const WIRESHARK: &str = include_str!("../../../SoftwareOS/catalog/wireshark.toml");
+use softwareos_catalog::Application;
+
+const EDITOR: Application = Application {
+    id: "editor",
+    name: "Editor",
+    packages: &["editor"],
+    executable: "/usr/bin/editor",
+    profile: "graphics",
+};
+const VIEWER: Application = Application {
+    id: "viewer",
+    name: "Viewer",
+    packages: &["viewer-ui", "viewer-data"],
+    executable: "/usr/bin/viewer",
+    profile: "documents",
+};
+const PLAYER: Application = Application {
+    id: "player",
+    name: "Player",
+    packages: &["player"],
+    executable: "/usr/bin/player",
+    profile: "media",
+};
 
 fn catalog() -> io::Result<Vec<Choice>> {
     Ok(vec![
         Choice {
-            app: softwareos_catalog::parse_manifest(BLENDER)?,
+            app: &EDITOR,
             version: Some("4.5-1".into()),
             missing: vec![],
         },
         Choice {
-            app: softwareos_catalog::parse_manifest(WIRESHARK)?,
+            app: &VIEWER,
             version: None,
-            missing: vec!["wireshark-qt", "wireshark-cli"],
+            missing: vec!["viewer-ui", "viewer-data"],
         },
     ])
 }
 
 fn bad_catalog() -> io::Result<Vec<Choice>> {
-    softwareos_catalog::parse_manifest(&format!("{BLENDER}\nroot = true"))?;
+    softwareos_catalog::parse_manifest("root = true")?;
     panic!("bad manifest unexpectedly passed")
 }
 
@@ -36,23 +57,21 @@ fn screen(supervisor: &Supervisor, notice: &str) -> String {
 fn single_alternative_application_can_be_selected_and_rechecked() {
     fn alternative() -> io::Result<Vec<Choice>> {
         Ok(vec![Choice {
-            app: softwareos_catalog::parse_manifest(include_str!(
-                "../../../SoftwareOS/catalog/inkscape.toml"
-            ))?,
+            app: &PLAYER,
             version: None,
-            missing: vec!["inkscape"],
+            missing: vec!["player"],
         }])
     }
     let mut supervisor = Supervisor::new(alternative);
     let menu = screen(&supervisor, "");
-    assert!(menu.contains("Inkscape"));
-    assert!(!menu.contains("Blender") && !menu.contains("Wireshark"));
+    assert!(menu.contains("Player"));
+    assert!(!menu.contains("Editor") && !menu.contains("Viewer"));
     supervisor.command("1", alternative);
-    assert!(screen(&supervisor, "").contains("Selected inkscape"));
+    assert!(screen(&supervisor, "").contains("Selected player"));
     assert!(
         supervisor
             .command("", alternative)
-            .contains("Inkscape unavailable")
+            .contains("Player unavailable")
     );
 }
 
@@ -61,10 +80,10 @@ fn console_shows_versions_missing_dependencies_and_keys() {
     let text = screen(&Supervisor::new(catalog), "");
     for label in [
         "Ready",
-        "Blender",
+        "Editor",
         "4.5-1",
-        "Wireshark",
-        "wireshark-cli",
+        "Viewer",
+        "viewer-data",
         "Number + Enter",
         "C + Enter",
         "R + Enter",
@@ -79,7 +98,7 @@ fn keyboard_selects_cancels_and_checks_availability() {
     let mut supervisor = Supervisor::new(catalog);
     for cancel in ["C", "c", "\x1b"] {
         supervisor.command("1", catalog);
-        assert!(screen(&supervisor, "").contains("Selected blender"));
+        assert!(screen(&supervisor, "").contains("Selected editor"));
         assert!(supervisor.command(cancel, catalog).contains("cancelled"));
         assert!(!screen(&supervisor, "").contains("Selected"));
     }
@@ -87,12 +106,12 @@ fn keyboard_selects_cancels_and_checks_availability() {
     assert!(
         supervisor
             .command("", catalog)
-            .contains("Wireshark unavailable")
+            .contains("Viewer unavailable")
     );
     assert!(supervisor.take_launch().is_none());
     supervisor.command("1", catalog);
-    assert_eq!(supervisor.command("", catalog), "Starting Blender");
-    assert_eq!(supervisor.take_launch().map(|app| app.id), Some("blender"));
+    assert_eq!(supervisor.command("", catalog), "Starting Editor");
+    assert_eq!(supervisor.take_launch().map(|app| app.id), Some("editor"));
     assert!(supervisor.take_launch().is_none(), "a launch is taken once");
 }
 
@@ -107,7 +126,7 @@ fn only_a_confirmed_installed_entry_requests_a_launch() {
     supervisor.command("1", catalog);
     supervisor.command("", || {
         let mut items = catalog()?;
-        items[0].missing = vec!["blender"];
+        items[0].missing = vec!["editor"];
         Ok(items)
     });
     assert!(supervisor.take_launch().is_none());
@@ -123,7 +142,7 @@ fn installed_entries_say_enter_starts_them() {
     supervisor.command("1", catalog);
     let text = screen(&supervisor, "");
     assert!(text.contains("Installed - Enter starts a session"));
-    assert!(text.contains("Selected blender   /   Enter to start"));
+    assert!(text.contains("Selected editor   /   Enter to start"));
 }
 
 #[test]
@@ -132,12 +151,12 @@ fn error_blocks_selection_and_retry_restores_only_a_valid_catalog() {
     assert!(screen(&supervisor, "").contains("selection disabled"));
     supervisor.command("1", catalog);
     supervisor.command("r", bad_catalog);
-    assert!(!screen(&supervisor, "").contains("Blender"));
+    assert!(!screen(&supervisor, "").contains("Editor"));
     supervisor.command("R", catalog);
-    assert!(screen(&supervisor, "").contains("Blender"));
+    assert!(screen(&supervisor, "").contains("Editor"));
     supervisor.command("1", catalog);
     supervisor.command("", bad_catalog);
-    assert!(!screen(&supervisor, "").contains("Blender"));
+    assert!(!screen(&supervisor, "").contains("Editor"));
     supervisor.command("r", catalog);
     assert!(!screen(&supervisor, "").contains("Selected"));
 }

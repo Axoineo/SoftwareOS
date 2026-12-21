@@ -1,6 +1,7 @@
 # SPDX-FileCopyrightText: Copyright © 2026 Axoineo
 # SPDX-License-Identifier: GPL-3.0-or-later
 
+# Base system only. The application profile supplies application packages.
 base
 gtk3
 labwc
@@ -11,5 +12,3 @@ pv
 python
 syslinux
 ttf-dejavu
-wireshark-cli
-wireshark-qt

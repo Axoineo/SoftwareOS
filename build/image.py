@@ -13,10 +13,7 @@ import sys
 import tarfile
 import tempfile
 
-from resolve import LOCK, OUT, PROFILE, ROOT, digest, resolve, verify_file
-
-
-sys.path.insert(0, str(ROOT / "SoftwareOS/tools"))
+from resolve import LOCK, OUT, PROFILE, ROOT, digest, package_roots, resolve, verify_file
 from applications import selected
 
 
@@ -60,6 +57,7 @@ def overlay(worker):
     shutil.rmtree(etc / "systemd")
     shutil.rmtree(etc / "ssh")
     shutil.copytree(PROFILE, profile, dirs_exist_ok=True, ignore=shutil.ignore_patterns("*.license"))
+    (profile / "packages.x86_64").write_text("\n".join(package_roots(PROFILE)) + "\n")
     definition = profile / "profiledef.sh"
     with definition.open("a") as stream:
         stream.write('\niso_name="softwareos"\n')

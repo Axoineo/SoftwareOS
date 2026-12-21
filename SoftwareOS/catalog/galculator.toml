@@ -1,0 +1,11 @@
+# SPDX-FileCopyrightText: Copyright © 2026 Axoineo
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+schema = 1
+id = "galculator"
+name = "Galculator"
+packages = ["galculator"]
+executable = "/usr/bin/galculator"
+args = []
+display = "wayland"
+profile = "utility"

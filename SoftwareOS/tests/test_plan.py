@@ -1,15 +1,15 @@
 # SPDX-FileCopyrightText: Copyright © 2026 Axoineo
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-import unittest, json, tomllib
-from tools.check import ROOT, check_graph, check_fixture
+import unittest, json
+from tools.check import ROOT, check_graph, check_fixture, reviewed
 
 class Plan(unittest.TestCase):
     def setUp(self):
         self.t=json.loads((ROOT/'backlog.json').read_text())
         for item in self.t:
             item["status"]="todo"
-        self.m=tomllib.loads((ROOT/'catalog/blender.toml').read_text())
+        self.m=next(iter(reviewed().values()))
     def test_ready(self):
         self.assertEqual(check_graph(self.t),["S01"])
         self.t[0]["status"]="done"

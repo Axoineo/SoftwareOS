@@ -61,6 +61,10 @@ fn invalid(reason: &str) -> Error {
 
 /// Check the schema only. A parsed manifest alone conveys no installation trust.
 pub fn parse_manifest(text: &str) -> io::Result<&'static Application> {
+    parse_against(text, APPLICATIONS)
+}
+
+fn parse_against(text: &str, registry: &'static [Application]) -> io::Result<&'static Application> {
     if text.len() as u64 > MAX_BYTES {
         return Err(invalid("manifest exceeds 16 KiB"));
     }
@@ -83,7 +87,7 @@ pub fn parse_manifest(text: &str) -> io::Result<&'static Application> {
     if table["schema"].as_integer() != Some(1) {
         return Err(invalid("expected integer schema 1"));
     }
-    let app = APPLICATIONS
+    let app = registry
         .iter()
         .find(|app| table["id"].as_str() == Some(app.id))
         .ok_or_else(|| invalid("unreviewed application ID"))?;
@@ -232,10 +236,14 @@ pub fn load() -> io::Result<Vec<Entry>> {
     };
     system.checked(Path::new(PACMAN), Kind::Executable)?;
     system.checked(&Path::new(DB).join("local"), Kind::Directory)?;
-    load_from(&system, &Pacman)
+    load_from(&system, &Pacman, APPLICATIONS)
 }
 
-fn load_from(system: &System<'_>, packages: &impl Packages) -> io::Result<Vec<Entry>> {
+fn load_from(
+    system: &System<'_>,
+    packages: &impl Packages,
+    registry: &'static [Application],
+) -> io::Result<Vec<Entry>> {
     let directory = system.checked(Path::new(CATALOG), Kind::Directory)?;
     let mut apps = Vec::new();
     for child in fs::read_dir(directory)? {
@@ -245,7 +253,7 @@ fn load_from(system: &System<'_>, packages: &impl Packages) -> io::Result<Vec<En
             continue;
         }
         let file = system.checked(&path, Kind::Manifest)?;
-        let app = parse_manifest(&fs::read_to_string(file)?)
+        let app = parse_against(&fs::read_to_string(file)?, registry)
             .map_err(|e| invalid(&format!("{}: {e}", path.display())))?;
         if apps.contains(&app) {
             return Err(invalid(&format!("duplicate ID {}", app.id)));

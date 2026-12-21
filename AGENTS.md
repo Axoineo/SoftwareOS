@@ -10,3 +10,5 @@ Use [ROADMAP.md](ROADMAP.md) for product direction, [ADR 0001](docs/adr/0001.md)
 Run `make check` from the repository root. Record actual results, limitations and evidence in [PROGRESS.md](PROGRESS.md). Follow the [development](DEVELOPMENT.md), [security](SECURITY.md) and [licensing](CONTRIBUTING.md) guides.
 
 Keep unreviewed code away from privileged builders. Use disposable virtual media for image and recovery tests. Keep host disks, boot configuration, production credentials and publication outside development checks.
+
+Keep shared features application-independent. Treat Blender and Wireshark as replaceable examples. Put package requirements in reviewed manifests, safeguards in package-specific hooks and workflow details in application tests. Use catalog IDs and capabilities in the shared platform. For shared application changes, run `python3 -B tests/build/independent.py` and follow the [alternate application guidance](ROADMAP.md#application-independence-across-milestones).

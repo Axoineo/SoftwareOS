@@ -48,21 +48,33 @@ def reviewed(directory=CATALOG):
     return apps
 
 
-def selected(profile, directory=CATALOG):
+def configuration(profile, directory=CATALOG):
     apps = reviewed(directory)
     config = tomllib.loads(profile.read_text(encoding="utf-8"))
     ids = config.get("applications")
-    if (set(config) != {"applications"} or not isinstance(ids, list) or not ids
-            or not all(isinstance(key, str) and key in apps for key in ids)
-            or len(set(ids)) != len(ids)):
-        raise ValueError("expected a nonempty list of unique reviewed application IDs")
-    return [directory / (key + ".toml") for key in sorted(ids)]
+    menu_only = config.get("menu_only", [])
+    if (set(config) - {"applications", "menu_only"} or not isinstance(ids, list)
+            or not isinstance(menu_only, list)):
+        raise ValueError("expected applications and optional menu_only lists")
+    menu = ids + menu_only
+    if (not menu or not all(isinstance(key, str) and key in apps for key in menu)
+            or len(set(menu)) != len(menu)):
+        raise ValueError("expected unique reviewed application IDs")
+    packages = {package for key in ids for package in apps[key]["packages"]}
+    return {key: apps[key] for key in sorted(menu)}, packages
+
+
+def selected(profile, directory=CATALOG):
+    menu, _ = configuration(profile, directory)
+    return [directory / (key + ".toml") for key in menu]
 
 
 if __name__ == "__main__":
     # The accepted fields use printable ASCII. Quote every literal, including packages.
     print("static APPLICATIONS: &[Application] = &[")
-    for app in reviewed().values():
+    profile = CATALOG.parents[1] / "profiles/live/applications.toml"
+    menu, _ = configuration(profile)
+    for app in menu.values():
         print("Application {")
         for key in ("id", "name", "executable", "profile", "packages"):
             prefix = "&" if key == "packages" else ""

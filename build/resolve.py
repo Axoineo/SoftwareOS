@@ -25,6 +25,18 @@ LOCK = ROOT / "locks/arch-x86_64.json"
 KEYS = Path("/usr/share/pacman/keyrings")
 BUILD_TOOLS = ["archiso", "grub"]
 
+sys.path.insert(0, str(ROOT / "SoftwareOS/tools"))
+from applications import configuration
+
+
+def package_roots(profile=PROFILE):
+    base = shlex.split((profile / "packages.x86_64").read_text(), comments=True)
+    _, packages = configuration(profile / "applications.toml")
+    roots = base + sorted(packages.difference(base))
+    if not base or any(not re.fullmatch("[a-z0-9][a-z0-9@+_.-]*", name) for name in roots):
+        raise ValueError("expected explicit Arch package names")
+    return roots
+
 
 def digest(path):
     with path.open("rb") as stream:
@@ -130,9 +142,7 @@ def verify_signature(ring, revoked, package, signature):
 def resolve(online=False, update=False):
     pins = tomllib.loads((ROOT / "locks/snapshot.toml").read_text())
     url = snapshot_url(pins)
-    roots = shlex.split((PROFILE / "packages.x86_64").read_text(), comments=True)
-    if not roots or any(not re.fullmatch("[a-z0-9][a-z0-9+_.-]*", name) for name in roots):
-        raise ValueError("expected explicit Arch package names")
+    roots = package_roots()
     OUT.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=OUT) as directory:
         work = Path(directory)

@@ -102,9 +102,9 @@
       "G01",
       "P01"
     ],
-    "title": "Qualify Blender",
-    "work": "Package native Blender and required fonts, graphics and input. Execute the complete Blender workflow.",
-    "acceptance": "Scene saves, reopens and renders. Dialog and renderer evidence recorded. No silent acceleration claim.",
+    "title": "Qualify a graphical creation workflow",
+    "work": "Qualify a reviewed native creation application with fonts, graphics and input. Blender is the reference example.",
+    "acceptance": "Project saves, reopens and renders with verified output. Dialog and renderer evidence recorded. No silent acceleration claim.",
     "status": "todo"
   },
   {
@@ -115,9 +115,9 @@
       "G01",
       "P01"
     ],
-    "title": "Qualify Wireshark offline",
-    "work": "Package Qt plugin and Wireshark with nonprivileged offline operation. Exercise fixture workflow.",
-    "acceptance": "Three packets load, filter, save and reload without network or elevated GUI.",
+    "title": "Qualify an offline data analysis workflow",
+    "work": "Qualify a second reviewed application for nonprivileged offline analysis. Wireshark and its Qt plugins are the current example.",
+    "acceptance": "Load, filter, save and reopen a known dataset without network or elevated GUI. Verify exact records and timestamps, including all three packets for the reference capture.",
     "status": "todo"
   },
   {
@@ -143,7 +143,7 @@
       "Q02"
     ],
     "title": "Publish internal live candidate",
-    "work": "Integrate both apps. Run make smoke, 20 alternating switches, simulated crashes and performance collection.",
+    "work": "Select two qualified applications by catalog ID. Run make smoke, 20 alternating switches, simulated crashes and performance collection. Record the selected profile and fixtures.",
     "acceptance": "Archive bootable v0.1 test ISO and measurements. Save survives switches within one live boot. Reboot persistence not claimed.",
     "status": "todo"
   },
@@ -156,7 +156,7 @@
     ],
     "title": "Qualify GPU stacks",
     "work": "Record reference PCI IDs, driver matrices, firmware, KMS behavior and hotplug. Check at least one supported real PC.",
-    "acceptance": "A physical machine passes Blender and Wireshark. Record unsupported devices and GPU limitations.",
+    "acceptance": "A physical machine passes qualified graphics and file workflows on the selected profile. Record unsupported devices and GPU limitations.",
     "status": "todo"
   },
   {
@@ -327,7 +327,7 @@
       "L03"
     ],
     "title": "Pilot independent app refresh",
-    "work": "Compare versioned Blender runtime with native build for disk, PSS, GPU, update bandwidth and dialogs.",
+    "work": "Compare a selected application’s versioned runtime with its native build for disk, PSS, GPU, update bandwidth and dialogs.",
     "acceptance": "New version activates on next launch without host change. Host mismatch triggers R05 path. Rollback and preferences tested.",
     "status": "todo"
   },
