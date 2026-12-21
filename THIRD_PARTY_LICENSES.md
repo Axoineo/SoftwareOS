@@ -25,6 +25,12 @@ The [package lock](locks/arch-x86_64.json) contains the complete graphics packag
 | gtk3, glib2 | Test window | LGPL-2.1-or-later |
 | ttf-dejavu | Test font | Custom terms in `/usr/share/licenses/ttf-dejavu/LICENSE` |
 
+## Application packages
+
+The default development profile installs both example applications. The Blender manifest adds libdecor (MIT) for Wayland. The Arch Blender package records Apache-2.0, BSD-2-Clause, BSD-3-Clause, GPL-2.0-or-later, GPL-3.0-or-later, LGPL-2.1-or-later, MIT, MPL-2.0 and Zlib for its components.
+
+Before sharing any image, review the actual files and notices for the selected dependency tree. In particular, this lock includes Intel oneAPI packages marked `LicenseRef-Intel-EULA-Developer-Tools` or `LicenseRef-Intel-Simplified`, Qt binding packages with multiple declared terms, and libraries with custom license metadata. Record the redistribution basis and required notices for each component or remove it from the release build. These checks remain open.
+
 ## Rust catalog dependencies
 
 [Cargo.lock](Cargo.lock) records exact versions, registries and archive checksums. The following declarations come from the locked crates' package manifests. The catalog enables TOML parsing with the standard library and Serde. Run `cargo tree --locked --offline -p softwareos-catalog` after setup to confirm the active tree.
@@ -48,8 +54,8 @@ No crate source is vendored. Before shipping a linked runtime, collect the selec
 | [CPython](https://docs.python.org/3/license.html) | Planning checks and tests, Python 3.11+ | PSF-2.0 with additional notices for included components |
 | [REUSE CLI](https://github.com/fsfe/reuse-tool) | CI and local checks | GPL-3.0-or-later for the CLI. The 6.3.0 package also declares Apache-2.0, CC0-1.0 and CC-BY-SA-4.0 |
 | [actions/checkout](https://github.com/actions/checkout/blob/main/LICENSE) | CI checkout | MIT |
-| [Blender](https://www.blender.org/about/license/) | Catalog example and optional P01 background render | GPL-3.0-or-later for Blender as a whole, component terms vary |
-| [Wireshark](https://www.wireshark.org/docs/wsug_html_chunked/ChIntroLicense.html) | Catalog example | GPL-2.0-or-later, review bundled libraries separately |
+| [Blender](https://www.blender.org/about/license/) | A01 live workflow and optional P01 background render | GPL-3.0-or-later for Blender as a whole, component terms vary |
+| [Wireshark](https://www.wireshark.org/docs/wsug_html_chunked/ChIntroLicense.html) | A02 offline analysis | GPL-2.0-or-later, review bundled libraries separately |
 | TShark from Arch wireshark-cli | Optional offline P01 verification | TShark 5.0.0 reports GPL-2.0-or-later. The Arch 5.0.0-1 package declares GPL-2.0-only. Reconcile the package and component notices before redistribution. |
 | [Archiso](https://gitlab.archlinux.org/archlinux/archiso) | Stock baseline builder and profile | GPL-3.0-or-later |
 | [Tesseract](https://github.com/tesseract-ocr/tesseract) and [English model](https://github.com/tesseract-ocr/tessdata) | Host-only recognition of VM screenshots | Arch packages report Apache. Preserve model and tool notices if redistributed. |

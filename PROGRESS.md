@@ -5,6 +5,23 @@ SPDX-License-Identifier: CC-BY-4.0
 
 # SoftwareOS progress
 
+## A01 · Graphical creation workflow
+
+**Passed on 21 December 2026** on `a01/creation-workflow` from `d4afde8`. The default example profile installs both applications. Blender's manifest declares libdecor for Wayland. The new lock covers 494 signed packages, 484 live. All 372 earlier entries are unchanged. Lock SHA-256 is `ae9910cbcc4af30c6d89e0fe32ac534a99e01b86d1ee367fda8d9e8845e3f410`.
+
+- `make check` passed 104 Python and 38 Rust test executions. The optional Arch query was ignored. `make build`, `make resolve`, the independent catalog check (36 Rust executions) and REUSE lint passed. See `out/a01/check.log`.
+- The graphical session needs a fresh window context after resetting Blender. Moving that reset into each caller changed the P01 recipe SHA-256 to `0f8a08ff85626a287352337883841e667b9cbe22ccaab2311ff427497e26b4c5`. `make fixtures-verify` passed with TShark and Blender 5.3.1 in `out/p01/run-ljyype03/`. Two isolated headless Wayland launches also verified the project and colors using a scripted save in `out/a01/probe-KuNiJo6H/`.
+- `make iso` produced `out/b02/build-z_uxju44/artifacts/softwareos-2026.12.16-x86_64.iso`, SHA-256 `e71e54f851ff768412c7f20cb72335eb84bfcb99f7103e94a7a5d544b5d9e8ac`. All eight artifact checksums and `tests/build/inspect_iso.py` passed, including repository signature, inventory, live root and security checks. See `out/a01/iso.log` and `out/a01/inspect.log`.
+- `make vm-blender ACCEL=kvm` passed in `out/a01/run-c_7cpl5b/`. Blender 5.3.1 ran as UID 1000 under labwc. Process 496 rendered the original and saved a copy through the native dialog. Process 550 reopened that copy, checked the seven objects and rendered it again. Both launches returned to the selector. P01 verified the 480 × 270 images and the coral, teal and gold samples. OpenGL reported Mesa llvmpipe, LLVM 23.1.5. Cycles used the CPU. Screenshots include `create/save-dialog.png`, `create/submitted.png`, `reopen/workspace.png` and both `returned.png` files.
+- The copy matched SHA-256 `afc590f161daaa12e092aa78f8da61cdd30dd9b147b217214305e07aff6c1e5d` in both processes and on the host. The final frame matched `cf13e2e2536ecec5b44271240c35dc0a5cc30799962faddff3780275b6015caa`.
+- `make vm-hardening ACCEL=kvm` passed the live policy, missing media, initramfs break and emergency scenarios on this same image. The last two scenarios each needed one firmware retry before boot. See `out/q02/run-80zeb2ad/report.json`. Local evidence archive `out/a01/A01-evidence.zip` contains the A01 project, screenshots, renders, checksums and reports. The ISO stays private.
+- Earlier attempts exposed test issues and intermittent OVMF stalls. Commit `0b770eb` directs QEMU screenshots to each launch's evidence folder. The dialog check uses Blender File View, the original scene filename and Cancel because OCR misread the Save As button. QEMU absolute pointer input places focus in the file browser before Enter. Earlier attempts left the pointer outside the window.
+- The [A01 handoff](docs/handoffs/A01.md) records the separate Claude assignment and shared guest helpers. Claude pushed the separate A02 reuse work to `origin/a02/reusable-workflow` through `675082d`. The repeated guest workflow remains unverified.
+
+I01 is next. The A01 guest exercises two launches of the same application. Alternating applications, crash recovery and performance collection remain open. This development image requires [component and redistribution review](THIRD_PARTY_LICENSES.md#application-packages), including Intel oneAPI. There is no hardware or performance qualification. Roll back with the previous profile, manifest and matching lock as a set. Discard disposable guest overlays after preserving evidence.
+
+## Application profile integration
+
 **21 December 2026** · Merged `origin/main` at `0c6b222` into `platform/application-profiles` without conflicts. A02 is complete and A01 is ready. `make check` passed 93 Python and 38 Rust test executions. The replacement catalog check passed 36 Rust test executions and REUSE lint covered 188 files. The optional Arch query was excluded. No guest runs were repeated for this merge. Local log at `out/review/pull-0c6b222.log`.
 
 ## A02 · Offline Wireshark qualified · Opus

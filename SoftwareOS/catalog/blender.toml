@@ -4,7 +4,8 @@
 schema = 1
 id = "blender"
 name = "Blender"
-packages = ["blender"]
+# The Wayland backend loads libdecor at runtime.
+packages = ["blender", "libdecor"]
 executable = "/usr/bin/blender"
 args = []
 display = "wayland"
