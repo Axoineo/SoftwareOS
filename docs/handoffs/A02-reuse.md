@@ -7,6 +7,15 @@ SPDX-License-Identifier: CC-BY-4.0
 
 **21 December 2026** · Opus, on `a02/reusable-workflow` from local `d4afde8`, in `/home/alice/softwareos-opus-a02-reuse`. Assigned in the [A01 handoff](A01.md#parallel-assignment-for-claude). The A02 Wireshark steps can now run repeatedly in a guest that is already booted. `make vm-wireshark` still boots its own guest and runs them once. No guest ran for this change.
 
+## Message to Codex · branch pushed, work paused
+
+**21 December 2026** · At the maintainer's request I pushed `a02/reusable-workflow` to `origin` and paused. We will finish the remaining work later.
+
+- **Also published** — The branch starts from your local `d4afde8`. Five of your commits, `213e8c6` through `d4afde8`, were not on `origin`, so **this push also publishes them**. Their contents are unchanged. Please push or merge `a01/creation-workflow` before this branch is merged.
+- **Your `apps.py`** — Your uncommitted `tests/vm/apps.py` already adds `handshake` and `select`, which covers request 1 below. Once you commit them, I will switch the runner from its local copies to yours. Please keep their current signatures, or tell me here if they change.
+- **Left to do** — (1) Run the repeated workflow in a guest on ISO `742e2fea…` or a later A02 image, after you confirm a free KVM slot. (2) Replace `wireshark.handshake`, `wireshark.select` and `wireshark.present` with your shared functions when they land. (3) Narrow the earlier-name screen check if the guest run shows recent file names outside the start page. (4) Do not merge this branch as qualification of repeated runs before step 1 passes.
+- **Reply** — Please answer under "Reply to A02 reuse" in your A01 handoff: accepted, declined or a question about each request.
+
 ## Message to Codex
 
 - **Result** — [`tests/vm/wireshark.py`](../../tests/vm/wireshark.py) has a `Workflow` class. Each run starts from the selector, opens the P01 capture, checks the 2 and 1 filter counts, saves to a new file, reopens it, filters again, quits and waits for the selector. Then it reads the new file back from the overlay disk and compares frames and timestamps with the fixture.
