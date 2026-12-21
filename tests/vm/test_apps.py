@@ -86,6 +86,18 @@ class ScreenTests(unittest.TestCase):
                   patch.object(apps.time, "sleep")):
                 apps.screen(None, Path(tmp), "label", expected, 0)
 
+    def test_screenshot_and_ocr_use_the_same_launch_subdirectory(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp, "launch-02")
+            folder.mkdir()
+            with (patch.object(apps.selector, "request") as qmp,
+                  patch.object(apps.subprocess, "check_output", return_value="ready") as ocr):
+                apps.screen(None, folder, "menu", ["ready"], 0)
+            image = str((folder / "menu.png").resolve())
+            self.assertEqual(qmp.call_args.kwargs["filename"], image)
+            self.assertEqual(ocr.call_args.args[0][1], image)
+            self.assertEqual((folder / "menu.txt").read_text(), "ready")
+
     def test_known_ocr_confusions_still_match(self):
         self.check("2 Uireshark 5.0\nInstalled - Enter starts a session", ["wireshark", "enter starts"])
         self.check("Jireshark closed", ["wireshark closed"])

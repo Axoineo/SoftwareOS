@@ -81,7 +81,7 @@ def screen(monitor, folder, label, expected, timeout, reject=()):
     frame = folder / f"{label}.png"
     wanted = [normalize(term) for term in expected]
     while True:
-        selector.request(monitor, "screendump", filename=frame.name, format="png")
+        selector.request(monitor, "screendump", filename=str(frame.resolve()), format="png")
         text = subprocess.check_output(
             ["tesseract", str(frame), "stdout", "-l", "eng", "--psm", "6"],
             text=True, stderr=subprocess.DEVNULL, timeout=15)
