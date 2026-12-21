@@ -5,6 +5,14 @@ SPDX-License-Identifier: CC-BY-4.0
 
 # SoftwareOS progress
 
+## Application-independent profiles · Codex
+
+**21 December 2026** · On `platform/application-profiles`, application manifests selected for installation now determine the package roots added to the OS base. The installer, selector and session registry use the same profile. Optional menu-only entries add no packages. The [shared CI check](tests/build/independent.py) compiles and tests in a separate workspace with only a synthetic editor.
+
+Integrated PR #12 at `67702cb` and kept its all-package capability hook. `make check` passed 84 Python tests and 38 Rust test executions. The optional Arch package query, `make build`, `make resolve`, `python3 -B tests/build/independent.py` and REUSE lint passed. The replacement catalog passed 36 Rust test executions. The default lock still covers 372 packages and 362 live. Local log at `out/review/merged-profile-check.log`.
+
+**First calculator image** — A separate checkout copy contained only the Galculator manifest. The pinned package passed signature verification after allowing archive access. The derived lock covers 265 packages including 254 live, SHA-256 `725d99ef602ada3d9963991722d8cabd0e8752a0fa7745047f4efcf113215882`. The initial ISO before PR #12 passed inspection and two keyboard launch, calculate, close and reload cycles as UID 1000. Both screenshots show 579 for 123 + 456. One firmware stall preceded the successful run at `out/review/calculator-LN5p3gPE/out/u01/run-x3vxyj0n/`. ISO SHA-256 `5278f10247947d6ace7138a355b57fffdd64caecf59b8d8f7226f0faee0a9bd9`.
+
 ## Independent review after PR #11
 
 **20 December 2026** · Main at `cfc0d00` passed [workspace CI](https://github.com/Axoineo/SoftwareOS/actions/runs/50656071761) and [licensing CI](https://github.com/Axoineo/SoftwareOS/actions/runs/50656071773). Nine of the twelve tickets through the internal v0.1 demo are complete. A01, A02 and I01 remain open. See the [review handoff](docs/handoffs/Q01.md#a02-independent-review).
@@ -12,6 +20,15 @@ SPDX-License-Identifier: CC-BY-4.0
 On `review/a02-quality`, the pre-fix A02 runner raised a key error for the compound filter, read menu number 12 as 2, and accepted both a one-nanosecond timestamp change and an oversized declared packet length. The updated tests exercise the workflow's keystrokes with a simulated monitor and reject both saved-file discrepancies. A disposable helper survived a failed application spawn before the launcher fix. After the fix it stopped and the private directory was removed. This test uses a real child process and a simulated scope membership file.
 
 `make check` passed 75 Python and 38 Rust test executions, including the shared launcher tests in both binaries. The optional Arch query passed separately. `make build`, `make resolve` and REUSE lint passed. Local log at `out/review/a02-check.log`. No new ISO or guest run is claimed. Opus owns the offline Wireshark guest workflow. Real session cleanup, installed capture privileges and saved data still require guest verification.
+
+## Application-independent checks · Opus
+
+**20 December 2026** on `platform/generic-app-checks` from `cf2fa14`. Two A02 pieces worked only for Wireshark.
+
+- **File capabilities** — A [hook](profiles/live/airootfs/etc/pacman.d/hooks/91-softwareos-capabilities.hook) now removes them from every program in every package, like the set-ID hook. It replaces the `dumpcap` hook, which would have failed on an already stripped file because `setcap -r` returns 1 there. A test grants capabilities to three files in a user namespace, including a path with a space, and confirms the script removes all three.
+- **VM qualification** — The [shared toolkit](tests/vm/apps.py) holds the guest, keyboard, selector, input and read-back code. [The Wireshark runner](tests/vm/wireshark.py) keeps only its steps and the saved-capture check. Toolkit tests use a made-up application. Adding every printable ASCII character found a missing `^` key. A real overlay image round trip confirms root-owned 0644 inputs and read-back.
+
+`make check` and REUSE lint results are in the [A02 handoff](docs/handoffs/A02.md#application-independent-checks). No image was built and no guest ran. The installed dumpcap check and the Wireshark VM workflow remain pending.
 
 ## A02 integration after PR #10
 

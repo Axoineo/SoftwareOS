@@ -235,6 +235,41 @@ class RecoveryTests(unittest.TestCase):
         self.assertEqual([(self.root / n).stat().st_mode & 0o7777
                           for n in ("usr/a", "usr/b", "opt/c", "usr/d")], [0o755, 0o755, 0o711, 0o755])
 
+    def test_capability_hook_covers_every_package(self):
+        hook = (OVERLAY / "etc/pacman.d/hooks/91-softwareos-capabilities.hook").read_text()
+        lines = [s.strip() for s in hook.splitlines() if s.strip() and not s.startswith("#")]
+        self.assertEqual(lines[:lines.index("[Action]")], [
+            "[Trigger]", "Operation = Install", "Operation = Upgrade",
+            "Type = Package", "Target = *"])
+        self.assertIn("When = PostTransaction", lines)
+        self.assertIn("Exec = /usr/lib/softwareos/drop-capabilities", lines)
+
+    def test_capability_script_removes_them_from_any_program(self):
+        if not all(shutil.which(tool) for tool in ("unshare", "getcap", "setcap")):
+            self.skipTest("needs unshare and libcap tools")
+        # Some CI runners forbid unprivileged user namespaces. The hook test above still runs.
+        if subprocess.run(["unshare", "--map-root-user", "--", "true"],
+                          capture_output=True, timeout=10).returncode:
+            self.skipTest("this host does not allow unprivileged user namespaces")
+        names = ("usr/bin/dumpcap", "usr/lib/other app/helper", "opt/vendor/tool", "usr/bin/plain")
+        for name in names:
+            (self.root / name).parent.mkdir(parents=True, exist_ok=True)
+            (self.root / name).touch(mode=0o755)
+        script = OVERLAY / "usr/lib/softwareos/drop-capabilities"
+        # File capabilities need namespace root. The script removes them from every path.
+        result = subprocess.run(
+            ["unshare", "--map-root-user", "--", "sh", "-c",
+             'for f in "$1/usr/bin/dumpcap" "$1/usr/lib/other app/helper" "$1/opt/vendor/tool"; do'
+             ' setcap cap_net_raw,cap_dac_override+ep "$f" || exit 2; done;'
+             ' sh "$2" "$1" && getcap -r "$1"', "sh", str(self.root), str(script)],
+            capture_output=True, text=True, timeout=30)
+        if result.returncode == 2:
+            self.skipTest("this host cannot set file capabilities in a user namespace")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        removed = sorted(line for line in result.stdout.splitlines() if line.startswith("removed"))
+        self.assertEqual(removed, [f"removed file capabilities from /{n}" for n in sorted(names[:3])])
+        self.assertNotIn("cap_", result.stdout.replace("removed file capabilities", ""))
+
     def test_boot_entries_cannot_request_a_shell(self):
         ok = b"linux /arch/boot/x86_64/vmlinuz-linux archisobasedir=arch archisosearchuuid=2026\n"
         self.assertEqual(list(audit_live.boot_menu(ok + b"initrd /initramfs-linux.img\n")), [])

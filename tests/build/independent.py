@@ -33,12 +33,13 @@ profile = "documents"
     (work / "profiles/live/applications.toml").write_text('applications = ["sample-editor"]\n')
     # Run imports in a fresh process so module paths cannot point at the default profile.
     subprocess.run([sys.executable, "-I", "-B", "-c", """
-import sys
+import shlex, sys
 sys.path.insert(0, "build")
 import image, resolve
 if [path.stem for path in image.live_manifests()] != ["sample-editor"]:
     raise ValueError("unexpected manifest in replacement menu")
-if resolve.package_roots()[-2:] != ["editor-fonts", "editor-suite"]:
+base = shlex.split((resolve.PROFILE / "packages.x86_64").read_text(), comments=True)
+if resolve.package_roots() != base + ["editor-fonts", "editor-suite"]:
     raise ValueError("replacement packages missing")
 """], cwd=work, check=True)
     subprocess.run(["cargo", "test", "--locked", "--offline", "--workspace", "--lib", "--bins"],

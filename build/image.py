@@ -62,6 +62,7 @@ def overlay(worker):
     with definition.open("a") as stream:
         stream.write('\niso_name="softwareos"\n')
         stream.write('file_permissions["/usr/lib/softwareos/recovery"]="0:0:755"\n')
+        stream.write('file_permissions["/usr/lib/softwareos/drop-capabilities"]="0:0:755"\n')
     for name in ("grub/grub.cfg", "grub/loopback.cfg", "syslinux/syslinux-linux.cfg"):
         menu = profile / name
         menu.write_text(menu.read_text().replace("Arch Linux (", "SoftwareOS ("))

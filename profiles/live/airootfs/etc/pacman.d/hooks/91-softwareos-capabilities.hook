@@ -1,0 +1,15 @@
+# SPDX-FileCopyrightText: Copyright © 2026 Axoineo
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+# Runs inside the image root while Archiso installs packages. Applies to every current
+# and future package, like the set-ID hook. No per-application rule is needed.
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Type = Package
+Target = *
+
+[Action]
+Description = Removing file capabilities...
+When = PostTransaction
+Exec = /usr/lib/softwareos/drop-capabilities

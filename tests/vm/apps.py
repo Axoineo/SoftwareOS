@@ -1,0 +1,222 @@
+# SPDX-FileCopyrightText: Copyright © 2026 Axoineo
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+"""Shared toolkit for qualifying any catalog application in a disposable UEFI guest.
+
+An application runner supplies only its catalog entry, input files, keyboard steps,
+expected screen text and a check of the files it saved. This module boots the verified,
+read-only ISO with no network device, adds the inputs through Archiso's overlay disk,
+starts the entry from the selector with the virtual keyboard and reads saved files back
+from the overlay disk afterwards. See tests/vm/wireshark.py for an example.
+"""
+import json
+import os
+from pathlib import Path
+import re
+import shlex
+import shutil
+import socket
+import subprocess
+import tempfile
+import time
+
+import boot
+import selector
+
+UPPER = "persistent_/x86_64/upperdir"
+LIVE_HOME = "/home/live"
+
+# US layout. Each character is one key, optionally with shift.
+QCODES = {" ": "spc", "/": "slash", ".": "dot", ",": "comma", "-": "minus", "=": "equal",
+          "'": "apostrophe", ";": "semicolon", "\\": "backslash", "[": "bracket_left",
+          "]": "bracket_right", "`": "grave_accent", "\n": "ret", "\t": "tab",
+          "_": ("shift", "minus"), "+": ("shift", "equal"), '"': ("shift", "apostrophe"),
+          ":": ("shift", "semicolon"), "&": ("shift", "7"), "!": ("shift", "1"),
+          "@": ("shift", "2"), "#": ("shift", "3"), "$": ("shift", "4"), "%": ("shift", "5"),
+          "^": ("shift", "6"), "*": ("shift", "8"), "(": ("shift", "9"), ")": ("shift", "0"),
+          "<": ("shift", "comma"), ">": ("shift", "dot"), "?": ("shift", "slash"),
+          "|": ("shift", "backslash"), "{": ("shift", "bracket_left"),
+          "}": ("shift", "bracket_right"), "~": ("shift", "grave_accent")}
+
+
+def chord(char):
+    """Return the QEMU key names that type one character."""
+    if char.isascii() and (char.islower() or char.isdigit()):
+        return [char]
+    if char.isascii() and char.isupper():
+        return ["shift", char.lower()]
+    code = QCODES[char]
+    return list(code) if isinstance(code, tuple) else [code]
+
+
+def press(monitor, *names):
+    """Hold every key in names together, for shortcuts like ctrl-o."""
+    selector.request(monitor, "send-key", keys=[{"type": "qcode", "data": n} for n in names],
+                     **{"hold-time": 80})
+    time.sleep(0.25)
+
+
+def type_text(monitor, text):
+    for char in text:
+        press(monitor, *chord(char))
+
+
+def screen(monitor, folder, label, expected, timeout):
+    """Wait until OCR of the guest display contains every expected lowercase term."""
+    selector.screen(monitor, folder, label, expected, timeout)
+
+
+class Monitor:
+    """QMP on a private Unix socket, shaped like the selector runner's process pipes."""
+
+    def __init__(self, path, deadline):
+        while True:
+            try:
+                self.sock = socket.socket(socket.AF_UNIX)
+                self.sock.connect(str(path))
+                break
+            except (FileNotFoundError, ConnectionRefusedError):
+                self.sock.close()
+                if time.monotonic() >= deadline:
+                    raise TimeoutError("QEMU monitor socket never opened")
+                time.sleep(0.1)
+        self.stdout = self.sock.makefile("rb")
+        self.stdin = self.sock.makefile("wb", buffering=0)
+
+    def close(self):
+        self.stdout.close()
+        self.stdin.close()
+        self.sock.close()
+
+
+def overlay_disk(folder, label, inputs):
+    """Build an ext4 overlay adding root-owned, world-readable input files, without mounting.
+
+    inputs maps absolute guest paths outside the live home to file contents.
+    """
+    if not re.fullmatch(r"[A-Z0-9]{1,16}", label):
+        raise ValueError("overlay label must be 1-16 uppercase letters or digits")
+    tree = folder / "disk"
+    upper = tree / UPPER
+    (upper.parent / "workdir").mkdir(parents=True)
+    for guest, data in inputs.items():
+        path = Path(guest)
+        if not path.is_absolute() or ".." in path.parts or path.is_relative_to(LIVE_HOME):
+            raise ValueError(f"inputs must be absolute and read-only, not {guest}")
+        target = upper / path.relative_to("/")
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(data)
+        target.chmod(0o644)
+        for parent in target.relative_to(upper).parents:
+            if parent != Path("."):
+                (upper / parent).chmod(0o755)
+    disk = folder / "overlay.img"
+    subprocess.run(["unshare", "--map-root-user", "--", "mke2fs", "-q", "-t", "ext4", "-L",
+                    label, "-d", tree, disk, "64M"], check=True)
+    shutil.rmtree(tree)
+    return disk
+
+
+def read_back(disk, folder, guest, verify, timeout):
+    """Copy a file the guest saved out of the overlay disk and return verify(data).
+
+    Writeback can lag behind the application, so retry until verify stops raising.
+    """
+    target = folder / Path(guest).name
+    deadline = time.monotonic() + timeout
+    while True:
+        target.unlink(missing_ok=True)
+        subprocess.run(["debugfs", "-R", f"dump /{UPPER}{guest} {target}", str(disk)],
+                       check=True, capture_output=True)
+        try:
+            return verify(target.read_bytes())
+        except (OSError, ValueError, IndexError) as error:
+            problem = str(error) or type(error).__name__
+        if time.monotonic() >= deadline:
+            raise RuntimeError(f"{guest} not verified: {problem}")
+        time.sleep(3)
+
+
+def listed_number(folder, label, name):
+    """Find the selector's menu number for an application name in a saved OCR text."""
+    text = (folder / f"{label}.txt").read_text().lower()
+    pattern = rf"^[ \t]*>?[ \t]*([1-9][0-9]*)[ \t]+{re.escape(name.lower())}\b"
+    numbers = re.findall(pattern, text, re.M)
+    if len(numbers) != 1:
+        raise RuntimeError(f"expected one numbered {name} entry")
+    return numbers[0]
+
+
+def start(monitor, folder, app_id, name):
+    """Select and start one catalog entry from the selector on tty1."""
+    if "QMP" not in selector.response(monitor):
+        raise RuntimeError("invalid QMP greeting")
+    selector.request(monitor, "qmp_capabilities")
+    screen(monitor, folder, "ready", ["ready", "uid 1000", name.lower(), "enter starts a session"], 360)
+    type_text(monitor, listed_number(folder, "ready", name) + "\n")
+    screen(monitor, folder, "selected", [f"selected {app_id}", "enter to start"], 15)
+    press(monitor, "ret")
+    # labwc replaces tty1 at once, so the runner waits for its application's first screen.
+
+
+def returned(monitor, folder, name):
+    """Wait for the selector after the person closed the application."""
+    screen(monitor, folder, "returned", ["ready", f"{name.lower()} closed"], 120)
+
+
+def run(ticket, label, inputs, workflow, report=None):
+    """Boot the ISO from ISO and ISO_SHA256 with the inputs and run workflow.
+
+    workflow(monitor, folder, disk, timeout) drives the guest and returns a dictionary
+    of evidence for report.json. Evidence goes to out/<ticket>/run-*/.
+    """
+    iso = Path(os.environ["ISO"]).resolve()
+    checksum = boot.verify_iso(iso, os.environ["ISO_SHA256"])
+    rom, template = boot.firmware(os.getenv("OVMF_CODE"), os.getenv("OVMF_VARS"))
+    accel = os.getenv("ACCEL", "tcg")
+    if "eng" not in subprocess.check_output(["tesseract", "--list-langs"], text=True).splitlines():
+        raise RuntimeError("install the Tesseract English model for console checks")
+    base = Path("out", ticket).resolve()
+    base.mkdir(parents=True, exist_ok=True)
+    folder = Path(tempfile.mkdtemp(prefix="run-", dir=base))
+    print(f"Evidence: {folder}", flush=True)
+    nvram = folder / "OVMF_VARS.fd"
+    shutil.copyfile(template, nvram)
+    disk = overlay_disk(folder, label, inputs)
+    qmp = folder / "qmp.sock"
+    command = boot.qemu_command(iso, rom, nvram, accel) + [
+        "-drive", f"if=virtio,format=raw,file={disk}",
+        "-qmp", f"unix:{qmp},server=on,wait=off",
+    ]
+    (folder / "command.txt").write_text(shlex.join(command) + "\n")
+    result = {"iso_sha256": checksum, "accel": accel, "command": command, "status": "failed",
+              "firmware": {str(p): boot.digest(p) for p in (rom, template)}, **(report or {})}
+    timeout = 120 if accel == "kvm" else 540
+    started = time.monotonic()
+    try:
+        with (folder / "serial.log").open("wb", buffering=0) as log, \
+                (folder / "qemu.log").open("wb") as errors, \
+                subprocess.Popen(command, cwd=folder, stdin=subprocess.PIPE,
+                                 stdout=subprocess.PIPE, stderr=errors) as proc:
+            try:
+                boot.observe(proc, log, timeout, f" cow_label={label}".encode(),
+                             menu_timeout=timeout // 4)
+                monitor = Monitor(qmp, time.monotonic() + 15)
+                try:
+                    result.update(workflow(monitor, folder, disk, 600 if accel == "tcg" else 180))
+                finally:
+                    monitor.close()
+                result["status"] = "passed"
+            finally:
+                proc.terminate()
+                try:
+                    proc.wait(timeout=5)
+                except subprocess.TimeoutExpired:
+                    proc.kill()
+    except Exception as error:
+        result["error"] = str(error)
+        raise
+    finally:
+        result["elapsed_seconds"] = round(time.monotonic() - started, 2)
+        (folder / "report.json").write_text(json.dumps(result, indent=2) + "\n")
+    return folder
