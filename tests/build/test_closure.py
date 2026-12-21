@@ -5,7 +5,6 @@
 import configparser
 import json
 from pathlib import Path
-import shlex
 import subprocess
 import sys
 import tempfile
@@ -27,7 +26,7 @@ class ClosureTests(unittest.TestCase):
         self.assertEqual(lock["schema"], 1)
         self.assertEqual(lock["snapshot"], self.pins)
         self.assertEqual(lock["archive"], resolve.snapshot_url(self.pins))
-        roots = shlex.split((resolve.PROFILE / "packages.x86_64").read_text(), comments=True)
+        roots = resolve.package_roots()
         self.assertEqual(lock["roots"], roots)
         self.assertEqual(lock["builder"], resolve.BUILD_TOOLS)
         packages = lock["packages"]
@@ -73,6 +72,8 @@ class ClosureTests(unittest.TestCase):
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_text("Arch Linux (x86_64, UEFI)\n")
             image.overlay(worker)
+            staged = (worker / "profile/packages.x86_64").read_text().splitlines()
+            self.assertEqual(staged, resolve.package_roots())
             live = worker / "profile"
             etc = live / "airootfs/etc"
             self.assertIn("Arch Linux (", (stock / "grub/grub.cfg").read_text())
@@ -115,15 +116,18 @@ class ClosureTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             profile = Path(tmp)
             (profile / "airootfs/etc").mkdir(parents=True)
-            (profile / "applications.toml").write_text('applications = ["inkscape"]')
+            manifest = next((image.ROOT / "SoftwareOS/catalog").glob("*.toml"))
+            (profile / "applications.toml").write_text(f'applications = ["{manifest.stem}"]')
+            (profile / "packages.x86_64").write_text("base\n")
+            packages = tomllib.loads(manifest.read_text())["packages"]
+            self.assertEqual(resolve.package_roots(profile), ["base"] + sorted(set(packages) - {"base"}))
             for name in image.SESSION_PROGRAMS:
                 (profile / name).touch()
             with patch.object(image, "PROFILE", profile):
                 image.install_session(profile, profile)
             catalog = profile / "airootfs/usr/share/softwareos/catalog"
-            self.assertEqual([p.name for p in catalog.iterdir()], ["inkscape.toml"])
-            self.assertEqual((catalog / "inkscape.toml").read_bytes(),
-                             (image.ROOT / "SoftwareOS/catalog/inkscape.toml").read_bytes())
+            self.assertEqual([p.name for p in catalog.iterdir()], [manifest.name])
+            self.assertEqual((catalog / manifest.name).read_bytes(), manifest.read_bytes())
 
     @patch("resolve.subprocess.run")
     def test_modified_package_fails_even_when_downloads_are_enabled(self, run):

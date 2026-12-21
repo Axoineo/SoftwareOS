@@ -5,23 +5,72 @@ use super::*;
 use std::os::unix::fs::{PermissionsExt, symlink};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-const BLENDER: &str = include_str!("../../../SoftwareOS/catalog/blender.toml");
-const WIRESHARK: &str = include_str!("../../../SoftwareOS/catalog/wireshark.toml");
+// Synthetic profiles keep validation tests independent of the live image selection.
+const EDITOR: &str = r#"schema = 1
+id = "editor"
+name = "Editor"
+packages = ["editor"]
+executable = "/usr/bin/editor"
+args = []
+display = "wayland"
+profile = "graphics"
+"#;
+const VIEWER: &str = r#"schema = 1
+id = "viewer"
+name = "Viewer"
+packages = ["viewer-ui", "viewer-data"]
+executable = "/usr/bin/viewer"
+args = []
+display = "wayland"
+profile = "documents"
+"#;
+const REGISTRY: &[Application] = &[
+    Application {
+        id: "editor",
+        name: "Editor",
+        packages: &["editor"],
+        executable: "/usr/bin/editor",
+        profile: "graphics",
+    },
+    Application {
+        id: "viewer",
+        name: "Viewer",
+        packages: &["viewer-ui", "viewer-data"],
+        executable: "/usr/bin/viewer",
+        profile: "documents",
+    },
+];
 
 #[test]
 fn supplied_toml_matches_schema_one_and_registered_profiles() {
-    for (text, id) in [
-        (BLENDER, "blender"),
-        (WIRESHARK, "wireshark"),
-        (
-            include_str!("../../../SoftwareOS/catalog/inkscape.toml"),
-            "inkscape",
-        ),
-    ] {
-        let expected = APPLICATIONS.iter().find(|app| app.id == id).unwrap();
-        assert_eq!(parse_manifest(text).unwrap(), expected);
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let config = fs::read_to_string(root.join("profiles/live/applications.toml"))
+        .unwrap()
+        .parse::<Table>()
+        .unwrap();
+    let mut ids: Vec<_> = ["applications", "menu_only"]
+        .iter()
+        .filter_map(|key| config.get(*key))
+        .flat_map(|list| list.as_array().unwrap())
+        .map(|v| v.as_str().unwrap())
+        .collect();
+    ids.sort();
+    assert_eq!(
+        ids,
+        APPLICATIONS.iter().map(|app| app.id).collect::<Vec<_>>()
+    );
+    for item in fs::read_dir(root.join("SoftwareOS/catalog")).unwrap() {
+        let path = item.unwrap().path();
+        if path.extension().is_some_and(|ext| ext == "toml") {
+            let text = fs::read_to_string(&path).unwrap();
+            let id = path.file_stem().unwrap().to_str().unwrap();
+            let expected = APPLICATIONS.iter().find(|app| app.id == id);
+            assert_eq!(parse_manifest(&text).ok(), expected, "{id}");
+        }
+    }
+    for (text, expected) in [(EDITOR, &REGISTRY[0]), (VIEWER, &REGISTRY[1])] {
         let commented = text.replace("schema = 1", "schema=1 # supported");
-        assert_eq!(parse_manifest(&commented).unwrap(), expected);
+        assert_eq!(parse_against(&commented, REGISTRY).unwrap(), expected);
     }
 }
 
@@ -42,28 +91,28 @@ fn reject_invalid_fields_types_and_commands() {
         ("schema = 1", "schema = 1\npre_exec = ['/usr/bin/id']"),
         ("schema = 1", "schema = 1\nuser = 'root'"),
         ("schema = 1", "schema = 1\nservices = ['sshd.service']"),
-        ("id = \"blender\"", "id = 'other'"),
-        ("name = \"Blender\"", ""),
-        ("Blender", "Alias"),
-        ("/usr/bin/blender", "../usr/bin/blender"),
-        ("/usr/bin/blender", "/usr/bin/../bin/blender"),
-        ("/usr/bin/blender", "/usr/bin/sh"),
-        ("/usr/bin/blender", "/usr/bin/blender;id"),
-        ("/usr/bin/blender", "/usr/bin/blender --python /tmp/x.py"),
-        ("/usr/bin/blender", "$(id)"),
-        ("/usr/bin/blender", "/usr/bin/wireshark"),
-        ("\"/usr/bin/blender\"", "['/bin/sh', '-c', 'id']"),
+        ("id = \"editor\"", "id = 'other'"),
+        ("name = \"Editor\"", ""),
+        ("Editor", "Alias"),
+        ("/usr/bin/editor", "../usr/bin/editor"),
+        ("/usr/bin/editor", "/usr/bin/../bin/editor"),
+        ("/usr/bin/editor", "/usr/bin/sh"),
+        ("/usr/bin/editor", "/usr/bin/editor;id"),
+        ("/usr/bin/editor", "/usr/bin/editor --python /tmp/x.py"),
+        ("/usr/bin/editor", "$(id)"),
+        ("/usr/bin/editor", "/usr/bin/viewer"),
+        ("\"/usr/bin/editor\"", "['/bin/sh', '-c', 'id']"),
         ("args = []", "args = ['--python-expr']"),
         ("args = []", "args = false"),
-        ("packages = [\"blender\"]", "packages = ['other']"),
+        ("packages = [\"editor\"]", "packages = ['other']"),
         ("wayland", "x11"),
-        ("graphics", "offline-analysis"),
+        ("graphics", "documents"),
     ] {
-        let altered = BLENDER.replace(original, replacement);
-        assert_ne!(altered, BLENDER);
-        assert!(parse_manifest(&altered).is_err(), "{replacement}");
+        let altered = EDITOR.replace(original, replacement);
+        assert_ne!(altered, EDITOR);
+        assert!(parse_against(&altered, REGISTRY).is_err(), "{replacement}");
     }
-    assert!(parse_manifest(&WIRESHARK.replace(", \"wireshark-cli\"", "")).is_err());
+    assert!(parse_against(&VIEWER.replace(", \"viewer-data\"", ""), REGISTRY).is_err());
     assert!(parse_manifest(&" ".repeat(MAX_BYTES as usize + 1)).is_err());
 }
 
@@ -84,11 +133,11 @@ impl Fixture {
         fs::create_dir(&root).unwrap();
         let fixture = Self {
             root,
-            installed: ["blender", "wireshark-qt", "wireshark-cli"]
+            installed: ["editor", "viewer-ui", "viewer-data"]
                 .into_iter()
                 .map(|name| (name.to_owned(), "1.2-3".to_owned()))
                 .collect(),
-            owner: "blender",
+            owner: "editor",
         };
         for dir in [
             "",
@@ -104,9 +153,9 @@ impl Fixture {
             }
             permissions(path, 0o700);
         }
-        fixture.manifest("a.toml", WIRESHARK);
-        fixture.manifest("b.toml", BLENDER);
-        for app in APPLICATIONS {
+        fixture.manifest("a.toml", VIEWER);
+        fixture.manifest("b.toml", EDITOR);
+        for app in REGISTRY {
             let executable = fixture.path(app.executable);
             fs::write(&executable, b"fixture only").unwrap();
             permissions(executable, 0o755);
@@ -132,7 +181,7 @@ impl Fixture {
     }
 
     fn load(&self) -> io::Result<Vec<Entry>> {
-        load_from(&self.system(), self)
+        load_from(&self.system(), self, REGISTRY)
     }
 }
 
@@ -153,9 +202,8 @@ impl Packages for Fixture {
 
     fn owner(&self, executable: &str) -> io::Result<String> {
         match executable {
-            "/usr/bin/blender" => Ok(self.owner.into()),
-            "/usr/bin/wireshark" => Ok("wireshark-qt".into()),
-            "/usr/bin/inkscape" => Ok("inkscape".into()),
+            "/usr/bin/editor" => Ok(self.owner.into()),
+            "/usr/bin/viewer" => Ok("viewer-ui".into()),
             _ => panic!("unexpected owner query"),
         }
     }
@@ -168,17 +216,17 @@ fn order_by_id_and_disable_only_the_incomplete_entry() {
     assert_eq!(ready.len(), 2);
     assert_eq!(ready[0].version(), Some("1.2-3"));
     assert!(ready.iter().all(Entry::is_available));
-    assert_eq!(ready[0].application().id, "blender");
-    fixture.installed.remove("wireshark-cli");
+    assert_eq!(ready[0].application().id, "editor");
+    fixture.installed.remove("viewer-data");
     let partial = fixture.load().unwrap();
     assert_eq!(partial[0], ready[0]);
-    assert_eq!(partial[1].missing_packages(), ["wireshark-cli"]);
+    assert_eq!(partial[1].missing_packages(), ["viewer-data"]);
     assert!(!partial[1].is_available());
-    fixture.installed.remove("wireshark-qt");
-    fs::remove_file(fixture.path("/usr/bin/wireshark")).unwrap();
+    fixture.installed.remove("viewer-ui");
+    fs::remove_file(fixture.path("/usr/bin/viewer")).unwrap();
     assert_eq!(
         fixture.load().unwrap()[1].missing_packages(),
-        ["wireshark-qt", "wireshark-cli"]
+        ["viewer-ui", "viewer-data"]
     );
 }
 
@@ -186,7 +234,7 @@ fn order_by_id_and_disable_only_the_incomplete_entry() {
 fn duplicate_ids_are_invalid_even_if_uninstalled() {
     let mut fixture = Fixture::new();
     fixture.installed.clear();
-    fixture.manifest("second.toml", BLENDER);
+    fixture.manifest("second.toml", EDITOR);
     assert!(
         fixture
             .load()
@@ -201,26 +249,26 @@ fn reject_missing_wrongly_owned_and_unsafe_files() {
     let mut fixture = Fixture::new();
     fixture.owner = "unexpected";
     assert!(fixture.load().is_err());
-    fixture.owner = "blender";
+    fixture.owner = "editor";
     for mode in [0o775, 0o757, 0o644, 0o4755, 0o2755] {
-        permissions(fixture.path("/usr/bin/blender"), mode);
+        permissions(fixture.path("/usr/bin/editor"), mode);
         assert_eq!(
             fixture.load().unwrap_err().kind(),
             ErrorKind::PermissionDenied
         );
     }
-    permissions(fixture.path("/usr/bin/blender"), 0o755);
+    permissions(fixture.path("/usr/bin/editor"), 0o755);
     let wrong_uid = fixture.system().uid.wrapping_add(1);
     assert!(
         check_node(
-            &fixture.path("/usr/bin/blender"),
+            &fixture.path("/usr/bin/editor"),
             wrong_uid,
             Kind::Executable
         )
         .is_err()
     );
     assert!(fixture.load().is_ok());
-    fs::remove_file(fixture.path("/usr/bin/blender")).unwrap();
+    fs::remove_file(fixture.path("/usr/bin/editor")).unwrap();
     assert!(fixture.load().is_err());
 }
 
@@ -228,7 +276,7 @@ fn reject_missing_wrongly_owned_and_unsafe_files() {
 fn reject_links_and_writable_ancestors_and_manifests() {
     for name in [
         "/usr/bin",
-        "/usr/bin/blender",
+        "/usr/bin/editor",
         CATALOG,
         "/usr/share/softwareos/catalog/a.toml",
     ] {
@@ -276,7 +324,7 @@ fn package_inventory_failure_is_not_a_missing_package() {
 
     let fixture = Fixture::new();
     assert_eq!(
-        load_from(&fixture.system(), &Broken)
+        load_from(&fixture.system(), &Broken, REGISTRY)
             .unwrap_err()
             .to_string(),
         "inventory unavailable"
@@ -294,15 +342,12 @@ fn local_arch_package_queries() {
 fn alternative_catalog_checks_packages_and_owner() {
     let mut fixture = Fixture::new();
     fs::remove_file(fixture.path(CATALOG).join("a.toml")).unwrap();
-    fixture.manifest(
-        "b.toml",
-        include_str!("../../../SoftwareOS/catalog/inkscape.toml"),
-    );
+    fixture.installed.remove("editor");
     let entries = fixture.load().unwrap();
     assert_eq!(entries.len(), 1);
-    assert_eq!(entries[0].missing_packages(), ["inkscape"]);
-    fixture.installed.insert("inkscape".into(), "1.0-1".into());
+    assert_eq!(entries[0].missing_packages(), ["editor"]);
+    fixture.installed.insert("editor".into(), "1.0-1".into());
     let entries = fixture.load().unwrap();
-    assert_eq!(entries[0].application().id, "inkscape");
+    assert_eq!(entries[0].application().id, "editor");
     assert!(entries[0].is_available());
 }

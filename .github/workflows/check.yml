@@ -18,6 +18,8 @@ jobs:
         run: make setup
       - name: Run offline workspace checks
         run: make check
+      - name: Compile and test with a replacement application catalog
+        run: python3 -B tests/build/independent.py
       - name: Check for unintended source changes
         run: |
           git diff --exit-code

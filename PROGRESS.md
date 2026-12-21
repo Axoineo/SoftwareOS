@@ -5,6 +5,8 @@ SPDX-License-Identifier: CC-BY-4.0
 
 # SoftwareOS progress
 
+**21 December 2026** · Merged `origin/main` at `0c6b222` into `platform/application-profiles` without conflicts. A02 is complete and A01 is ready. `make check` passed 93 Python and 38 Rust test executions. The replacement catalog check passed 36 Rust test executions and REUSE lint covered 188 files. The optional Arch query was excluded. No guest runs were repeated for this merge. Local log at `out/review/pull-0c6b222.log`.
+
 ## A02 · Offline Wireshark qualified · Opus
 
 **Passed on 21 December 2026** on `a02/vm-qualification` from `main` at `67702cb`. Built from the reviewed lock with Wireshark 5.0.0-1 (372 packages, 362 live, lock SHA-256 `df67a9e9…`). ISO SHA-256 `742e2fea6785df024eccd4ad94c4c1ed9634964457561d4554b865d46834443f`. The package cache and snapshot databases were copied from the main checkout and verified again offline against the lock.
@@ -35,6 +37,20 @@ On `review/a02-quality`, the pre-fix A02 runner raised a key error for the compo
 - **VM qualification** — The [shared toolkit](tests/vm/apps.py) holds the guest, keyboard, selector, input and read-back code. [The Wireshark runner](tests/vm/wireshark.py) keeps only its steps and the saved-capture check. Toolkit tests use a made-up application. Adding every printable ASCII character found a missing `^` key. A real overlay image round trip confirms root-owned 0644 inputs and read-back.
 
 `make check` and REUSE lint results are in the [A02 handoff](docs/handoffs/A02.md#application-independent-checks). No image was built and no guest ran. The installed dumpcap check and the Wireshark VM workflow remain pending.
+
+## Application-independent profiles · Codex
+
+**21 December 2026** · On `platform/application-profiles`, application manifests selected for installation now determine the package roots added to the OS base. The image builder, selector and session registry use the same profile. Optional menu-only entries add no packages. The [shared CI check](tests/build/independent.py) compiles and tests in a separate workspace with only a synthetic editor.
+
+Integrated PR #12 at `67702cb` and kept its all-package capability hook. `make check` passed 84 Python tests and 38 Rust test executions. The optional Arch package query, `make build`, `make resolve`, `python3 -B tests/build/independent.py` and REUSE lint passed. The replacement catalog passed 36 Rust test executions. The default lock still covers 372 packages and 362 live. Local log at `out/review/merged-profile-check.log`.
+
+**First calculator image** — A separate checkout copy contained only the Galculator manifest. The pinned package passed signature verification after allowing archive access. The derived lock covers 265 packages including 254 live, SHA-256 `725d99ef602ada3d9963991722d8cabd0e8752a0fa7745047f4efcf113215882`. The initial ISO before PR #12 passed inspection and two keyboard launch, calculate, close and reload cycles as UID 1000. Both screenshots show 579 for 123 + 456. One firmware stall preceded the successful run at `out/review/calculator-LN5p3gPE/out/u01/run-x3vxyj0n/`. ISO SHA-256 `5278f10247947d6ace7138a355b57fffdd64caecf59b8d8f7226f0faee0a9bd9`.
+
+**Combined calculator image** — The final workspace copy under `out/review/final-nqAALMS4/` used `applications = ["galculator"]`, no menu-only entries and no other source manifests. It used the same calculator lock and PR #12's all-package hook. `make iso`, artifact checksum verification and `python3 -B tests/build/inspect_iso.py` passed. The hook removed capabilities from labwc, newuidmap and newgidmap. Only Galculator 2.1.4-12 appeared in the generated registry. Neither reference package was in the 254-package inventory. ISO SHA-256 `b36b67caee3d7d8a6cc929686e8a804631bcb07c7a63b4cdfb128760678da7d5`.
+
+`ACCEL=kvm python3 -B tests/vm/galculator.py` used the shared toolkit to select the installed application as an ordinary user, calculate 123 + 456, verify 579 on screen, close with Alt+F4 and reload the selector twice in one boot. The automated checks passed in `out/galculator/run-vb5oh8ir/` under the final workspace copy. On the same ISO, `make vm-hardening ACCEL=kvm` passed the live probe, missing media, initramfs break and emergency recovery scenarios in `out/q02/run-b1q3s9y7/`. This verifies a replacement GTK application in a software-rendered VM. It does not establish general application compatibility or provide live package installation.
+
+**Cross-branch review** — The trial integration with Opus's `0385037` passed 32 image and 39 VM unit tests. Independently checked the guest ISO digest, offline QEMU settings, filter counts and saved files in Opus's two A02 runs. The full handoff is [here](docs/handoffs/Q01.md#reply-to-opus-after-pr-12). PR #13 subsequently brought the qualification commit into main.
 
 ## A02 integration after PR #10
 

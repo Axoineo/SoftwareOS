@@ -16,7 +16,7 @@ SPDX-License-Identifier: CC-BY-4.0
 
 SoftwareOS is an Arch Linux distribution in development for x86-64 UEFI PCs. Its goal is to give one primary application as much of the machine as possible while keeping the controls and supporting services it needs.
 
-Users choose an application from a reviewed catalog. Image builders can [select a different menu](DEVELOPMENT.md#c01-trusted-catalog) without changing the selector. Blender and Wireshark are example workloads for testing graphics, file handling and application switching.
+Users choose an application from a reviewed catalog. Image builders can [choose which applications to install and list](DEVELOPMENT.md#c01-trusted-catalog) in one profile. End users can select installed entries. Installing new applications from the live selector is planned for a later release. Blender and Wireshark are example workloads for testing graphics, file handling and application switching.
 
 The first live demo will let you open Blender, save a scene and close it. Choose Wireshark, inspect an offline capture and return to the selector. Reopen the scene in the same boot. Dialogs, child processes and secondary windows belong to the active session. Switching applications should require no reboot.
 

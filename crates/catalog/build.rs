@@ -7,6 +7,7 @@ fn main() {
     let generator = "../../SoftwareOS/tools/applications.py";
     println!("cargo:rerun-if-changed={generator}");
     println!("cargo:rerun-if-changed=../../SoftwareOS/catalog");
+    println!("cargo:rerun-if-changed=../../profiles/live/applications.toml");
     let output = Command::new("python3")
         .args(["-I", "-B", generator])
         .output()

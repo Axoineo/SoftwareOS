@@ -1,5 +1,7 @@
 # SPDX-FileCopyrightText: Copyright © 2026 Axoineo
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-# Select reviewed menu entries. Package installation is controlled by the lock.
-applications = ["blender", "wireshark"]
+# Install the packages declared by these reviewed applications.
+applications = ["wireshark"]
+# Optional menu entries that add no packages to this development build.
+menu_only = ["blender"]
