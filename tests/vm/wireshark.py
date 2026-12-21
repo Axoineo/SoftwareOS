@@ -159,22 +159,6 @@ def inputs():
     return {FIXTURE: data}
 
 
-def handshake(monitor):
-    """Accept QEMU's greeting once per connection. Workflow.run expects this done."""
-    if "QMP" not in apps.selector.response(monitor):
-        raise RuntimeError("invalid QMP greeting")
-    apps.selector.request(monitor, "qmp_capabilities")
-
-
-def select(monitor, folder, ready_timeout):
-    """Start Wireshark from the selector on tty1 without repeating the QMP handshake."""
-    apps.screen(monitor, folder, "ready",
-                ["ready", "uid 1000", NAME.lower(), "enter starts a session"], ready_timeout)
-    apps.type_text(monitor, apps.listed_number(folder, "ready", NAME) + "\n")
-    apps.screen(monitor, folder, "selected", [f"selected {APP_ID}", "enter to start"], 15)
-    apps.press(monitor, "ret")
-
-
 class StaleOutput(RuntimeError):
     """The output path was used before, so its bytes could not prove a new save."""
 
@@ -192,7 +176,7 @@ def exercise(monitor, folder, timeout, saved, stale=(), ready_timeout=360):
     press, screen, type_text = apps.press, apps.screen, apps.type_text
     name = Path(saved).name
     old = (*REJECT, *stale)
-    select(monitor, folder, ready_timeout)
+    apps.select(monitor, folder, APP_ID, NAME, ready_timeout)
     # The start page. With no file capabilities, Wireshark reports that it cannot capture.
     screen(monitor, folder, "welcome", [*START, "permission to capture"], timeout)
 
@@ -235,13 +219,6 @@ def exercise(monitor, folder, timeout, saved, stale=(), ready_timeout=360):
         raise ReturnFailed(f"Wireshark did not return to the selector: {error}") from error
 
 
-def present(disk, guest):
-    """Whether the overlay disk already holds guest, including an overlay whiteout."""
-    result = subprocess.run(["debugfs", "-R", f"stat /{apps.UPPER}{guest}", str(disk)],
-                            check=True, capture_output=True, text=True)
-    return "Inode:" in result.stdout
-
-
 def similar(a, b):
     a, b = apps.normalize(a), apps.normalize(b)
     return a in b or b in a
@@ -263,20 +240,19 @@ class Workflow:
         if saved is None:
             saved = SAVED.format(len(self.results) + 1)
         path = Path(saved)
-        if (not path.is_absolute() or ".." in path.parts
-                or not path.is_relative_to(apps.LIVE_HOME)
+        if (str(saved) != f"{apps.LIVE_HOME}/{path.name}"
                 or not re.fullmatch(r"[a-z0-9][a-z0-9._-]*\.pcap(ng)?", path.name)):
-            raise ValueError(f"output must be a lowercase capture file in {apps.LIVE_HOME}")
+            raise ValueError(f"output must be a lowercase capture file directly in {apps.LIVE_HOME}")
         if any(similar(path.name, Path(old).name) for old in self.saved):
             raise StaleOutput(f"{saved} reuses an earlier output name")
-        if present(self.disk, saved):
+        if apps.present(self.disk, saved):
             raise StaleOutput(f"{saved} already exists in the guest")
         return saved
 
     def run(self, monitor, timeout, saved=None, ready_timeout=360):
         """Run A02 once from the selector and return evidence for this run.
 
-        The QMP handshake must be done (see handshake) and the selector on tty1. Raises
+        The QMP handshake must be done (apps.handshake) and the selector on tty1. Raises
         StaleOutput before any keystroke if saved was used or exists, and ReturnFailed
         if Wireshark does not return to the selector.
         """
@@ -301,20 +277,34 @@ class Workflow:
         return result
 
 
-def workflow(monitor, folder, disk, timeout):
-    handshake(monitor)
-    result = Workflow(disk, folder).run(monitor, timeout)
-    return {key: result[key] for key in ("saved", "saved_sha256", "saved_frames")}
+def workflow(monitor, folder, disk, timeout, runs=1):
+    """Handshake once, then run A02 runs times in the same guest."""
+    apps.handshake(monitor)
+    flow = Workflow(disk, folder)
+    results = [flow.run(monitor, timeout) for _ in range(runs)]
+    first = results[0]
+    report = {key: first[key] for key in ("saved", "saved_sha256", "saved_frames")}
+    if runs > 1:
+        report["runs"] = results
+    return report
 
 
-def run():
-    apps.run("a02", LABEL, inputs(), workflow, {"fixture_sha256": DIGESTS["traffic.pcap"]})
-    print("Wireshark offline workflow passed: 3 frames load, filter, save and reload")
+def run(runs=1):
+    if runs < 1 or runs > 99:
+        raise ValueError("runs must be between 1 and 99")
+    apps.run("a02", LABEL, inputs(),
+             lambda monitor, folder, disk, timeout: workflow(monitor, folder, disk, timeout, runs),
+             {"fixture_sha256": DIGESTS["traffic.pcap"], "launches": runs})
+    print(f"Wireshark offline workflow passed {runs} time(s) in one guest: "
+          "3 frames load, filter, save and reload")
 
 
 if __name__ == "__main__":
-    argparse.ArgumentParser(description=__doc__).parse_args()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--runs", type=int, default=1,
+                        help="consecutive launches in one guest, each saving a new file")
+    arguments = parser.parse_args()
     try:
-        run()
+        run(arguments.runs)
     except (KeyError, OSError, ValueError, RuntimeError, subprocess.SubprocessError) as error:
         sys.exit(f"Wireshark VM failed: {error}")

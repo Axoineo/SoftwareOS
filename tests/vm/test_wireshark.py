@@ -127,7 +127,7 @@ class Guest:
             patch.object(apps, "read_back", side_effect=self.read_back),
             patch.object(apps.time, "sleep"),
             patch.object(wireshark.time, "sleep"),
-            patch.object(wireshark, "present", side_effect=lambda _d, g: g in self.existing),
+            patch.object(apps, "present", side_effect=lambda _d, g: g in self.existing),
             patch.object(apps.selector, "response", return_value={"QMP": {}}),
             patch.object(apps.selector, "request"),
         ]
@@ -179,6 +179,28 @@ class WorkflowTests(unittest.TestCase):
         self.assertEqual(report["saved_sha256"], hashlib.sha256(saved_capture()).hexdigest())
         self.assertEqual(guest.read, [(self.disk, "wireshark-01", report["saved"])])
 
+    def test_standalone_runs_share_one_handshake_and_report_each_launch(self):
+        with Guest(self.folder) as guest:
+            report = wireshark.workflow("qmp", self.folder, self.disk, 1, runs=2)
+            calls = [c.args[1] for c in apps.selector.request.call_args_list]
+        self.assertEqual(calls, ["qmp_capabilities"])
+        self.assertEqual([r["saved"] for r in report["runs"]],
+                         ["/home/live/a02-saved-01.pcap", "/home/live/a02-saved-02.pcap"])
+        self.assertEqual(len(guest.read), 2)
+
+    def test_standalone_passes_the_launch_count_to_one_guest(self):
+        with patch.object(apps, "run") as run, \
+                patch.object(wireshark, "workflow", return_value={}) as flow:
+            wireshark.run(2)
+            callback = run.call_args.args[3]
+            callback("qmp", self.folder, self.disk, 5)
+        self.assertEqual(run.call_count, 1)
+        self.assertEqual(run.call_args.args[4]["launches"], 2)
+        flow.assert_called_once_with("qmp", self.folder, self.disk, 5, 2)
+        for runs in (0, 100):
+            with self.assertRaises(ValueError):
+                wireshark.run(runs)
+
     def test_repeated_runs_save_distinct_files_and_check_each(self):
         flow = wireshark.Workflow(self.disk, self.folder)
         with Guest(self.folder) as guest:
@@ -227,7 +249,7 @@ class WorkflowTests(unittest.TestCase):
         flow = wireshark.Workflow(self.disk, self.folder)
         with Guest(self.folder) as guest:
             flow.run("qmp", 1, saved="/home/live/a02-run.pcap")
-            for saved in ("/home/live/a02-run.pcap", "/home/live/old/a02-run.pcap",
+            for saved in ("/home/live/a02-run.pcap",
                           "/home/live/x-a02-run.pcap", "/home/live/A02-run.pcap".lower()):
                 keys = len(guest.keys)
                 with self.assertRaises(wireshark.StaleOutput, msg=saved):
@@ -239,7 +261,8 @@ class WorkflowTests(unittest.TestCase):
         with Guest(self.folder) as guest:
             for saved in ("a02.pcap", "/srv/softwareos-a02/traffic.pcap", "/tmp/a02.pcap",
                           "/home/live/../root/a02.pcap", "/home/live/A02.pcap",
-                          "/home/live/a02.txt", "/home/live/a 02.pcap"):
+                          "/home/live/a02.txt", "/home/live/a 02.pcap",
+                          "/home/live/old/a02.pcap", "/home/live/./a02.pcap", "/home/live"):
                 with self.assertRaises(ValueError, msg=saved):
                     flow.run("qmp", 1, saved=saved)
             self.assertEqual(guest.keys, [])
@@ -289,7 +312,7 @@ class WorkflowTests(unittest.TestCase):
 class OverlayTests(unittest.TestCase):
     @unittest.skipUnless(shutil.which("mke2fs") and shutil.which("debugfs")
                          and shutil.which("unshare"), "needs e2fsprogs and unshare")
-    def test_present_reads_the_overlay_disk(self):
+    def test_shared_present_refuses_stale_output_on_a_real_overlay(self):
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp)
             try:
@@ -297,8 +320,8 @@ class OverlayTests(unittest.TestCase):
             except subprocess.CalledProcessError:
                 self.skipTest("cannot create a user namespace here")
             saved = wireshark.SAVED.format(1)
-            self.assertTrue(wireshark.present(disk, wireshark.FIXTURE))
-            self.assertFalse(wireshark.present(disk, saved))
+            self.assertTrue(apps.present(disk, wireshark.FIXTURE))
+            self.assertFalse(apps.present(disk, saved))
             self.assertEqual(wireshark.Workflow(disk, folder).output(None), saved)
             # A file left by an earlier guest run, written as the guest's overlay would.
             (folder / "old.pcap").write_bytes(saved_capture())
@@ -308,7 +331,7 @@ class OverlayTests(unittest.TestCase):
                                 f"write {folder / 'old.pcap'} {upper}{saved}\n")
             subprocess.run(["debugfs", "-w", "-f", commands, disk], check=True,
                            capture_output=True)
-            self.assertTrue(wireshark.present(disk, saved))
+            self.assertTrue(apps.present(disk, saved))
             with self.assertRaises(wireshark.StaleOutput):
                 wireshark.Workflow(disk, folder).output(None)
 
