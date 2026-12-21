@@ -9,6 +9,7 @@ import shutil
 import subprocess
 import tempfile
 import unittest
+from unittest.mock import patch
 
 import audit_live
 import image
@@ -155,6 +156,28 @@ class LiveRootTests(unittest.TestCase):
                 self.rejects(f"{expected} usr/bin/tool" if mode != 0o775 else expected)
         self.assertTrue(any("exclusively writable" in p
                             for p in audit_live.audit(self.root, os.getuid() + 1)))
+
+    def test_only_listed_public_test_keys_pass_anywhere(self):
+        body = "MHcCAQEEIA" + "Q" * 60
+        key = f"-----BEGIN EC PRIVATE KEY-----\r\n{body[:64]}\r\n{body[64:]}\r\n-----END EC PRIVATE KEY-----"
+        fingerprint, = audit_live.key_fingerprints(key.encode())
+        # The same key written with escaped line breaks has the same fingerprint.
+        escaped = '{"key": "' + key.replace("\r\n", "\\n") + '"}'
+        self.assertEqual(list(audit_live.key_fingerprints(escaped.encode())), [fingerprint])
+        self.write("usr/bin/sample_server", f"\0{key}\0")
+        self.rejects("private key in usr/bin/sample_server")
+        with patch.object(audit_live, "PUBLIC_TEST_KEYS", frozenset({fingerprint})):
+            self.assertEqual(self.audit(), [])
+            # A listed key passes in any file. A changed key or a second key still fails.
+            self.write("opt/other/lib.so", f"{key}\0{key.replace('Q' * 8, 'R' * 8)}\0")
+            self.rejects("private key in opt/other/lib.so")
+
+    def test_pem_headers_beside_unrelated_base64_pass(self):
+        # A TLS library keeps header constants near tables such as the base64 alphabet.
+        alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+        self.write("usr/lib/libtls.so", "-----BEGIN EC PRIVATE KEY-----\0\0-----END RSA PRIVATE KEY-----"
+                   f"\n\0\0-----BEGIN RSA PRIVATE KEY-----\n\0\0{alphabet}\0")
+        self.assertEqual(self.audit(), [])
 
     def test_keys_and_credentials_fail_but_parser_constants_pass(self):
         self.write("usr/lib/parser.so", "-----BEGIN PRIVATE KEY-----\0 expected")

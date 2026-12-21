@@ -25,8 +25,15 @@ from generate import DIGESTS  # noqa: E402
 APP_ID, NAME = "wireshark", "Wireshark"
 LABEL = "SOSA02"
 FIXTURE = "/srv/softwareos-a02/traffic.pcap"
-SAVED = "/home/live/a02-saved.pcapng"
+SAVED = "/home/live/a02-saved.pcap"
 FILTER = "udp.dstport == 49153"
+# Status bar text with no file open, in Wireshark 5.0.
+START = ["ready to load or capture", "no packets"]
+# Unfiltered, the status bar shows only the count. Frame 2's time and delta columns are
+# visible only when no filter hides it.
+ALL = ["packets: 3", "0.125000 0.125000"]
+# Wireshark error dialogs for files.
+REJECT = ("permission to create", "could not be opened", "capture file format")
 
 
 def blocks(data):
@@ -82,6 +89,32 @@ def frames(data):
     return packets
 
 
+def classic_frames(data):
+    """Return (microseconds since EPOCH, bytes) for every packet in a little-endian pcap."""
+    magic, major, _, _, _, _, link = struct.unpack_from("<IHHIIII", data)
+    rates = {0xA1B2C3D4: 10 ** 6, 0xA1B23C4D: 10 ** 9}
+    if magic not in rates or major != 2:
+        raise ValueError("expected a little-endian pcap file")
+    if link != 1:
+        raise ValueError("expected an Ethernet capture")
+    offset, packets = 24, []
+    while offset < len(data):
+        seconds, fraction, captured, original = struct.unpack_from("<IIII", data, offset)
+        if captured != original or offset + 16 + captured > len(data):
+            raise ValueError("saved packet was truncated")
+        micros, remainder = divmod(fraction * 10 ** 6, rates[magic])
+        if remainder:
+            raise ValueError("saved timestamp differs from the microsecond fixture")
+        packets.append(((seconds - EPOCH) * 10 ** 6 + micros, data[offset + 16:offset + 16 + captured]))
+        offset += 16 + captured
+    return packets
+
+
+def saved_frames(data):
+    """Read either format. Save As keeps the opened file's format by default."""
+    return frames(data) if data[:4] == b"\x0a\x0d\x0d\x0a" else classic_frames(data)
+
+
 def expected_frames():
     data, offset, packets = capture(), 24, []
     while offset < len(data):
@@ -93,7 +126,7 @@ def expected_frames():
 
 def verify(data):
     try:
-        saved = frames(data)
+        saved = saved_frames(data)
     except struct.error as error:
         raise ValueError(f"malformed pcapng: {error}") from error
     if saved != expected_frames():
@@ -101,14 +134,25 @@ def verify(data):
     return data
 
 
+def in_dialog(monitor, folder, label, path):
+    """Type a path into a file dialog and check it is all there before confirming."""
+    time.sleep(2)
+    apps.type_text(monitor, path)
+    # OCR reads "/" as "j" in this font. The screenshot keeps the whole path as evidence.
+    apps.screen(monitor, folder, label, [Path(path).name], 30, reject=REJECT)
+    apps.press(monitor, "ret")
+
+
 def exercise(monitor, folder, timeout):
     press, screen, type_text = apps.press, apps.screen, apps.type_text
     apps.start(monitor, folder, APP_ID, NAME)
-    # Wireshark shows its welcome page once the Qt main window is ready.
-    screen(monitor, folder, "welcome", ["welcome to wireshark"], timeout)
+    # The start page. With no file capabilities, Wireshark reports that it cannot capture.
+    screen(monitor, folder, "welcome", [*START, "permission to capture"], timeout)
 
+    press(monitor, "ctrl", "o")
+    in_dialog(monitor, folder, "open-dialog", FIXTURE)
+    screen(monitor, folder, "open", ["traffic.pcap", *ALL], 60, reject=REJECT)
     steps = [
-        ("open", ["ctrl", "o"], FIXTURE, ["packets: 3", "displayed: 3"]),
         ("filtered", ["ctrl", "slash"], FILTER, ["packets: 3", "displayed: 2"]),
         ("payload", ["ctrl", "slash"], f'{FILTER} && udp contains "request 2"', ["displayed: 1"]),
     ]
@@ -123,19 +167,17 @@ def exercise(monitor, folder, timeout):
     press(monitor, "ctrl", "a")
     press(monitor, "backspace")
     press(monitor, "ret")
-    screen(monitor, folder, "cleared", ["packets: 3", "displayed: 3"], 60)
+    screen(monitor, folder, "cleared", ALL, 60)
 
     press(monitor, "ctrl", "shift", "s")
-    time.sleep(3)
-    type_text(monitor, SAVED + "\n")
-    screen(monitor, folder, "saved", ["a02-saved"], 60)
+    in_dialog(monitor, folder, "save-dialog", SAVED)
+    screen(monitor, folder, "saved", ["a02-saved.pcap", *ALL], 60, reject=REJECT)
     press(monitor, "ctrl", "w")
-    screen(monitor, folder, "closed", ["welcome to wireshark"], 60)
+    screen(monitor, folder, "closed", START, 60)
 
     press(monitor, "ctrl", "o")
-    time.sleep(3)
-    type_text(monitor, SAVED + "\n")
-    screen(monitor, folder, "reopened", ["a02-saved", "packets: 3", "displayed: 3"], 60)
+    in_dialog(monitor, folder, "reopen-dialog", SAVED)
+    screen(monitor, folder, "reopened", ["a02-saved.pcap", *ALL], 60, reject=REJECT)
     press(monitor, "ctrl", "slash")
     time.sleep(1)
     type_text(monitor, FILTER + "\n")
@@ -147,7 +189,7 @@ def exercise(monitor, folder, timeout):
 def workflow(monitor, folder, disk, timeout):
     exercise(monitor, folder, timeout)
     data = apps.read_back(disk, folder, SAVED, verify, 90)
-    return {"saved_sha256": hashlib.sha256(data).hexdigest(), "saved_frames": len(frames(data))}
+    return {"saved_sha256": hashlib.sha256(data).hexdigest(), "saved_frames": len(saved_frames(data))}
 
 
 def run():
