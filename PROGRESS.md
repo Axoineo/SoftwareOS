@@ -5,14 +5,6 @@ SPDX-License-Identifier: CC-BY-4.0
 
 # SoftwareOS progress
 
-## Application-independent profiles · Codex
-
-**21 December 2026** · On `platform/application-profiles`, application manifests selected for installation now determine the package roots added to the OS base. The installer, selector and session registry use the same profile. Optional menu-only entries add no packages. The [shared CI check](tests/build/independent.py) compiles and tests in a separate workspace with only a synthetic editor.
-
-Integrated PR #12 at `67702cb` and kept its all-package capability hook. `make check` passed 84 Python tests and 38 Rust test executions. The optional Arch package query, `make build`, `make resolve`, `python3 -B tests/build/independent.py` and REUSE lint passed. The replacement catalog passed 36 Rust test executions. The default lock still covers 372 packages and 362 live. Local log at `out/review/merged-profile-check.log`.
-
-**First calculator image** — A separate checkout copy contained only the Galculator manifest. The pinned package passed signature verification after allowing archive access. The derived lock covers 265 packages including 254 live, SHA-256 `725d99ef602ada3d9963991722d8cabd0e8752a0fa7745047f4efcf113215882`. The initial ISO before PR #12 passed inspection and two keyboard launch, calculate, close and reload cycles as UID 1000. Both screenshots show 579 for 123 + 456. One firmware stall preceded the successful run at `out/review/calculator-LN5p3gPE/out/u01/run-x3vxyj0n/`. ISO SHA-256 `5278f10247947d6ace7138a355b57fffdd64caecf59b8d8f7226f0faee0a9bd9`.
-
 ## Independent review after PR #11
 
 **20 December 2026** · Main at `cfc0d00` passed [workspace CI](https://github.com/Axoineo/SoftwareOS/actions/runs/50656071761) and [licensing CI](https://github.com/Axoineo/SoftwareOS/actions/runs/50656071773). Nine of the twelve tickets through the internal v0.1 demo are complete. A01, A02 and I01 remain open. See the [review handoff](docs/handoffs/Q01.md#a02-independent-review).
@@ -29,6 +21,14 @@ On `review/a02-quality`, the pre-fix A02 runner raised a key error for the compo
 - **VM qualification** — The [shared toolkit](tests/vm/apps.py) holds the guest, keyboard, selector, input and read-back code. [The Wireshark runner](tests/vm/wireshark.py) keeps only its steps and the saved-capture check. Toolkit tests use a made-up application. Adding every printable ASCII character found a missing `^` key. A real overlay image round trip confirms root-owned 0644 inputs and read-back.
 
 `make check` and REUSE lint results are in the [A02 handoff](docs/handoffs/A02.md#application-independent-checks). No image was built and no guest ran. The installed dumpcap check and the Wireshark VM workflow remain pending.
+
+## Application-independent profiles · Codex
+
+**21 December 2026** · On `platform/application-profiles`, application manifests selected for installation now determine the package roots added to the OS base. The image builder, selector and session registry use the same profile. Optional menu-only entries add no packages. The [shared CI check](tests/build/independent.py) compiles and tests in a separate workspace with only a synthetic editor.
+
+Integrated PR #12 at `67702cb` and kept its all-package capability hook. `make check` passed 84 Python tests and 38 Rust test executions. The optional Arch package query, `make build`, `make resolve`, `python3 -B tests/build/independent.py` and REUSE lint passed. The replacement catalog passed 36 Rust test executions. The default lock still covers 372 packages and 362 live. Local log at `out/review/merged-profile-check.log`.
+
+**First calculator image** — A separate checkout copy contained only the Galculator manifest. The pinned package passed signature verification after allowing archive access. The derived lock covers 265 packages including 254 live, SHA-256 `725d99ef602ada3d9963991722d8cabd0e8752a0fa7745047f4efcf113215882`. The initial ISO before PR #12 passed inspection and two keyboard launch, calculate, close and reload cycles as UID 1000. Both screenshots show 579 for 123 + 456. One firmware stall preceded the successful run at `out/review/calculator-LN5p3gPE/out/u01/run-x3vxyj0n/`. ISO SHA-256 `5278f10247947d6ace7138a355b57fffdd64caecf59b8d8f7226f0faee0a9bd9`.
 
 ## A02 integration after PR #10
 
