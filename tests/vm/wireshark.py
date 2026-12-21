@@ -6,9 +6,15 @@
 Only Wireshark's keyboard steps, screen text and saved-file check are here. The shared
 toolkit in apps.py boots the read-only ISO with no network device, adds the root-owned
 fixture and reads the saved file back from the overlay disk.
+
+Run standalone, this boots its own guest. Another runner that already booted a guest with
+inputs() on its overlay disk, and holds a QMP connection at the selector, calls
+Workflow(disk, folder).run(monitor, timeout) once per repetition. See
+docs/handoffs/A02-reuse.md.
 """
 import argparse
 import hashlib
+import re
 from pathlib import Path
 import struct
 import subprocess
@@ -25,7 +31,9 @@ from generate import DIGESTS  # noqa: E402
 APP_ID, NAME = "wireshark", "Wireshark"
 LABEL = "SOSA02"
 FIXTURE = "/srv/softwareos-a02/traffic.pcap"
-SAVED = "/home/live/a02-saved.pcap"
+# Each invocation saves to a new file. Names never contain one another, so OCR of one
+# run's file name cannot match another run's.
+SAVED = apps.LIVE_HOME + "/a02-saved-{:02d}.pcap"
 FILTER = "udp.dstport == 49153"
 # Status bar text with no file open, in Wireshark 5.0.
 START = ["ready to load or capture", "no packets"]
@@ -143,24 +151,62 @@ def in_dialog(monitor, folder, label, path):
     apps.press(monitor, "ret")
 
 
-def exercise(monitor, folder, timeout):
+def inputs():
+    """Files a caller must put on the guest's overlay disk before it boots."""
+    data = capture()
+    if hashlib.sha256(data).hexdigest() != DIGESTS["traffic.pcap"]:
+        raise RuntimeError("generated capture differs from the reviewed P01 digest")
+    return {FIXTURE: data}
+
+
+def handshake(monitor):
+    """Accept QEMU's greeting once per connection. Workflow.run expects this done."""
+    if "QMP" not in apps.selector.response(monitor):
+        raise RuntimeError("invalid QMP greeting")
+    apps.selector.request(monitor, "qmp_capabilities")
+
+
+def select(monitor, folder, ready_timeout):
+    """Start Wireshark from the selector on tty1 without repeating the QMP handshake."""
+    apps.screen(monitor, folder, "ready",
+                ["ready", "uid 1000", NAME.lower(), "enter starts a session"], ready_timeout)
+    apps.type_text(monitor, apps.listed_number(folder, "ready", NAME) + "\n")
+    apps.screen(monitor, folder, "selected", [f"selected {APP_ID}", "enter to start"], 15)
+    apps.press(monitor, "ret")
+
+
+class StaleOutput(RuntimeError):
+    """The output path was used before, so its bytes could not prove a new save."""
+
+
+class ReturnFailed(RuntimeError):
+    """Wireshark did not return to the selector, so the guest cannot be reused."""
+
+
+def exercise(monitor, folder, timeout, saved, stale=(), ready_timeout=360):
+    """Run Wireshark's steps once, from the selector back to the selector.
+
+    saved is the new file to write. stale lists earlier output names: seeing one where
+    only the new file should appear fails the run.
+    """
     press, screen, type_text = apps.press, apps.screen, apps.type_text
-    apps.start(monitor, folder, APP_ID, NAME)
+    name = Path(saved).name
+    old = (*REJECT, *stale)
+    select(monitor, folder, ready_timeout)
     # The start page. With no file capabilities, Wireshark reports that it cannot capture.
     screen(monitor, folder, "welcome", [*START, "permission to capture"], timeout)
 
     press(monitor, "ctrl", "o")
     in_dialog(monitor, folder, "open-dialog", FIXTURE)
-    screen(monitor, folder, "open", ["traffic.pcap", *ALL], 60, reject=REJECT)
+    screen(monitor, folder, "open", ["traffic.pcap", *ALL], 60, reject=old)
     steps = [
-        ("filtered", ["ctrl", "slash"], FILTER, ["packets: 3", "displayed: 2"]),
-        ("payload", ["ctrl", "slash"], f'{FILTER} && udp contains "request 2"', ["displayed: 1"]),
+        ("filtered", FILTER, ["packets: 3", "displayed: 2"]),
+        ("payload", f'{FILTER} && udp contains "request 2"', ["displayed: 1"]),
     ]
-    for label, shortcut, text, expected in steps:
-        press(monitor, *shortcut)
+    for label, text, expected in steps:
+        press(monitor, "ctrl", "slash")
         time.sleep(2)
-        if shortcut == ["ctrl", "slash"]:
-            press(monitor, "ctrl", "a")
+        press(monitor, "ctrl", "a")
         type_text(monitor, text + "\n")
         screen(monitor, folder, label, expected, 60)
     press(monitor, "ctrl", "slash")
@@ -170,33 +216,99 @@ def exercise(monitor, folder, timeout):
     screen(monitor, folder, "cleared", ALL, 60)
 
     press(monitor, "ctrl", "shift", "s")
-    in_dialog(monitor, folder, "save-dialog", SAVED)
-    screen(monitor, folder, "saved", ["a02-saved.pcap", *ALL], 60, reject=REJECT)
+    in_dialog(monitor, folder, "save-dialog", saved)
+    screen(monitor, folder, "saved", [name, *ALL], 60, reject=old)
     press(monitor, "ctrl", "w")
     screen(monitor, folder, "closed", START, 60)
 
     press(monitor, "ctrl", "o")
-    in_dialog(monitor, folder, "reopen-dialog", SAVED)
-    screen(monitor, folder, "reopened", ["a02-saved.pcap", *ALL], 60, reject=REJECT)
+    in_dialog(monitor, folder, "reopen-dialog", saved)
+    screen(monitor, folder, "reopened", [name, *ALL], 60, reject=old)
     press(monitor, "ctrl", "slash")
     time.sleep(1)
     type_text(monitor, FILTER + "\n")
     screen(monitor, folder, "refiltered", ["packets: 3", "displayed: 2"], 60)
     press(monitor, "ctrl", "q")
-    apps.returned(monitor, folder, NAME)
+    try:
+        apps.returned(monitor, folder, NAME)
+    except (TimeoutError, RuntimeError) as error:
+        raise ReturnFailed(f"Wireshark did not return to the selector: {error}") from error
+
+
+def present(disk, guest):
+    """Whether the overlay disk already holds guest, including an overlay whiteout."""
+    result = subprocess.run(["debugfs", "-R", f"stat /{apps.UPPER}{guest}", str(disk)],
+                            check=True, capture_output=True, text=True)
+    return "Inode:" in result.stdout
+
+
+def similar(a, b):
+    a, b = apps.normalize(a), apps.normalize(b)
+    return a in b or b in a
+
+
+class Workflow:
+    """Repeat A02 in one booted guest. Each run saves and checks a new file.
+
+    disk is the guest's overlay image, built with inputs(). folder holds the evidence,
+    one subfolder per run. A failed run leaves the guest in an unknown state, so the
+    workflow then refuses further runs.
+    """
+
+    def __init__(self, disk, folder):
+        self.disk, self.folder = Path(disk), Path(folder)
+        self.saved, self.results, self.failure = [], [], None
+
+    def output(self, saved):
+        if saved is None:
+            saved = SAVED.format(len(self.results) + 1)
+        path = Path(saved)
+        if (not path.is_absolute() or ".." in path.parts
+                or not path.is_relative_to(apps.LIVE_HOME)
+                or not re.fullmatch(r"[a-z0-9][a-z0-9._-]*\.pcap(ng)?", path.name)):
+            raise ValueError(f"output must be a lowercase capture file in {apps.LIVE_HOME}")
+        if any(similar(path.name, Path(old).name) for old in self.saved):
+            raise StaleOutput(f"{saved} reuses an earlier output name")
+        if present(self.disk, saved):
+            raise StaleOutput(f"{saved} already exists in the guest")
+        return saved
+
+    def run(self, monitor, timeout, saved=None, ready_timeout=360):
+        """Run A02 once from the selector and return evidence for this run.
+
+        The QMP handshake must be done (see handshake) and the selector on tty1. Raises
+        StaleOutput before any keystroke if saved was used or exists, and ReturnFailed
+        if Wireshark does not return to the selector.
+        """
+        if self.failure:
+            raise RuntimeError(f"guest unusable after an earlier failure: {self.failure}")
+        saved = self.output(saved)
+        number = len(self.results) + 1
+        folder = self.folder / f"{APP_ID}-{number:02d}"
+        folder.mkdir(parents=True)
+        stale = [Path(old).name for old in self.saved]
+        self.saved.append(saved)
+        try:
+            exercise(monitor, folder, timeout, saved, stale, ready_timeout)
+            data = apps.read_back(self.disk, folder, saved, verify, 90)
+        except Exception as error:
+            self.failure = str(error) or type(error).__name__
+            raise
+        result = {"run": number, "saved": saved, "evidence": str(folder),
+                  "saved_sha256": hashlib.sha256(data).hexdigest(),
+                  "saved_frames": len(saved_frames(data))}
+        self.results.append(result)
+        return result
 
 
 def workflow(monitor, folder, disk, timeout):
-    exercise(monitor, folder, timeout)
-    data = apps.read_back(disk, folder, SAVED, verify, 90)
-    return {"saved_sha256": hashlib.sha256(data).hexdigest(), "saved_frames": len(saved_frames(data))}
+    handshake(monitor)
+    result = Workflow(disk, folder).run(monitor, timeout)
+    return {key: result[key] for key in ("saved", "saved_sha256", "saved_frames")}
 
 
 def run():
-    if hashlib.sha256(capture()).hexdigest() != DIGESTS["traffic.pcap"]:
-        raise RuntimeError("generated capture differs from the reviewed P01 digest")
-    apps.run("a02", LABEL, {FIXTURE: capture()}, workflow,
-             {"fixture_sha256": DIGESTS["traffic.pcap"]})
+    apps.run("a02", LABEL, inputs(), workflow, {"fixture_sha256": DIGESTS["traffic.pcap"]})
     print("Wireshark offline workflow passed: 3 frames load, filter, save and reload")
 
 

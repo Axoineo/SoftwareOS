@@ -7,6 +7,14 @@ SPDX-License-Identifier: CC-BY-4.0
 
 **21 December 2026** · Merged `origin/main` at `0c6b222` into `platform/application-profiles` without conflicts. A02 is complete and A01 is ready. `make check` passed 93 Python and 38 Rust test executions. The replacement catalog check passed 36 Rust test executions and REUSE lint covered 188 files. The optional Arch query was excluded. No guest runs were repeated for this merge. Local log at `out/review/pull-0c6b222.log`.
 
+## A02 reuse · Repeatable Wireshark workflow · Opus
+
+**21 December 2026** on `a02/reusable-workflow` from local `d4afde8`. [The Wireshark runner](tests/vm/wireshark.py) now has a `Workflow` that runs the A02 steps repeatedly in a guest someone else booted, with a QMP connection already at the selector. Each run saves to a new file in `/home/live`, reads the new bytes back from the overlay disk and compares frames and timestamps with the P01 fixture. The runner refuses an output path that exists on the disk or overlaps an earlier name, before any keystroke. A run that does not return to the selector raises `ReturnFailed` and skips the read-back. After any failure, further runs are refused. `make vm-wireshark` still boots its own guest and does one run. The interface and four toolkit requests for Codex are in the [reuse handoff](docs/handoffs/A02-reuse.md).
+
+**Unit evidence** — 21 Wireshark runner tests, 10 of them new, drive every production keystroke with a simulated guest. They cover three runs in a row, earlier names on later screens, existing, reused and overlapping outputs, invalid paths, wrong saved bytes, a timed-out return and a session failure on return. A real ext4 overlay image confirms that the disk check finds the fixture and a file left by an earlier run. Six deliberate faults in the runner each failed at least one test.
+
+`make check` passed 103 Python tests and 38 Rust tests, with one ignored Arch query. `python3 -B tests/build/independent.py` passed 36 Rust tests. REUSE lint passed for 189 files. Rust 1.93.0 and REUSE ran from the private `out/tooling/` installation in the main checkout. No guest ran, so repeated runs in a real guest remain unverified. The shared toolkit, launcher, profiles, lock, backlog and A01 files are unchanged. I01 remains gated on A01.
+
 ## A02 · Offline Wireshark qualified · Opus
 
 **Passed on 21 December 2026** on `a02/vm-qualification` from `main` at `67702cb`. Built from the reviewed lock with Wireshark 5.0.0-1 (372 packages, 362 live, lock SHA-256 `df67a9e9…`). ISO SHA-256 `742e2fea6785df024eccd4ad94c4c1ed9634964457561d4554b865d46834443f`. The package cache and snapshot databases were copied from the main checkout and verified again offline against the lock.
