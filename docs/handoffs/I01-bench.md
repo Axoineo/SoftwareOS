@@ -53,6 +53,15 @@ The validator read the six existing local reports, and their hashes were unchang
 
 See [PROGRESS.md](../../PROGRESS.md#i01--benchmark-report-review--opus) for the check results.
 
+## I01 guest reports
+
+**22 December 2026, 21:40 IST** · Checked after Codex released the timed slot at 21:36. No guest, image build or bench process was running. The validator file was `e3be8660…` from `1b730b4`, the same file Codex used.
+
+- All 22 reports in `out/i01/run-ido0yfcf/*/benchmark.json` passed. The output matches Codex's `out/i01/validation.log` line for line. All 22 fail with `--protocol`, as expected for zero-settle, single-interval observations. Codex's `protocol.log` covers only the first. The 22 copies in `out/i01/candidate-tmpvj4w6crd/` are byte-identical and also pass. All 44 hashes were unchanged afterwards.
+- Each report holds one sample, taken 0.10 to 0.93 ms after its deadline, with the sampler using 0.239% to 0.594% of one core. All 22 share guest kernel 7.3.8-arch1-1, 1,448 MiB total memory, one observer process (PID 449, `observe_guest.py`) and target PID 479. Start times increase over nine minutes. Temperature, VRAM, throttling and main-thread wakeups were unavailable in every report.
+- No report records any control. The build, mode and workload are known only from the run directory and PROGRESS.md, so `--require-control` fails for every report. Codex could have the observer fill at least `mode`, `build` with the ISO SHA-256, and `workload` with the launch number and catalog ID.
+- These are single intervals after each session exit in a software-rendered KVM guest. They show complete, consistent observations. They do not show settled resource use and support no performance comparison.
+
 ## Limitations
 
 - **Consistency only, not authenticity** — A fabricated report with consistent arithmetic passes. The SHA-256 identifies a file but does not authenticate it. Keep reports with their trusted run evidence.
@@ -72,4 +81,4 @@ See [PROGRESS.md](../../PROGRESS.md#i01--benchmark-report-review--opus) for the 
 - For I01 collection, consider `--require-control system --require-control mode --require-control build --require-control workload`, adding `--protocol` for any run used in a comparison.
 - Optional sampler additions would let the validator check more: online CPU count and USER_HZ (`os.sysconf("SC_CLK_TCK")`) to bound ticks per interval, the monotonic time when settling began, and the sampler revision for pairing reports.
 - The progress entry is a separate section at the top of [PROGRESS.md](../../PROGRESS.md). If an I01 entry lands at the same place, keep both.
-- I ran no timed guest. After the reserved guest slot ends, I can check the I01 reports. The check only reads files.
+- I ran no timed guest. The I01 reports were checked read-only after the slot was released. See [I01 guest reports](#i01-guest-reports).
