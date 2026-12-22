@@ -30,6 +30,7 @@ A01 tested two launches of the same application. [I01](#i01--one-boot-live-integ
 - `python3 -B tests/vm/candidate.py out/i01/run-ido0yfcf out/q02/run-80zeb2ad` used the same `ISO` and `ISO_SHA256` as the run. The four Q02 scenarios passed on this exact ISO during A01. All 377 checksums passed in `out/i01/candidate-tmpvj4w6crd/`, including the ISO, raw samples, profile, lock, screenshots and recovered files. The private archive excludes firmware and writable VM disks. No release artifacts were published.
 - `make check` passed 129 Python and 38 Rust test executions. The optional Arch package query was ignored. `make build`, `make resolve`, the independent replacement catalog test (36 Rust executions) and REUSE lint (202 files) passed. See `out/i01/check.log`.
 - I checked all 22 Q01 reports with Opus's separate validator on `i01/benchmark-review` at `1b730b4`. All passed the format checks. Protocol mode correctly rejected the first short sample. See `out/i01/validation.log` and `out/i01/protocol.log`.
+- Git combined `9701618` and Opus's `1b730b4` without conflicts in a temporary checkout. The combined `make check` passed 190 Python and 38 Rust test executions with one optional Arch test ignored. REUSE lint passed for 205 files. See `out/i01/combined.log`. This verification left the branches separate.
 - The [README counter](README.md) follows the dependency tree through L03. It measures closed tickets. It cannot predict remaining effort or a release date.
 
 ### Guest measurements
