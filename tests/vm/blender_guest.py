@@ -7,6 +7,7 @@ import json
 import os
 from pathlib import Path
 import runpy
+import signal
 import traceback
 
 import bpy
@@ -19,6 +20,12 @@ FRAME = HOME / "frame.png"
 PREVIEW = HOME / "preview.png"
 SAVED = HOME / "saved.json"
 REPORT = HOME / "a01.json"
+SWITCHING = Path("/srv/a01/recovery-test").is_file()
+CRASH = HOME / "interrupted.json"
+if SWITCHING:
+    # Never overwrite an earlier run's evidence. A gap will fail the host check.
+    index = 1 + len(list(HOME.glob("render-*.json")))
+    REPORT = HOME / f"render-{index:02d}.json"
 
 
 def digest(path):
@@ -90,6 +97,11 @@ def render():
             or scene.render.engine != "CYCLES" or scene.cycles.device != "CPU"
             or scene.frame_current != 1 or scene.cycles.samples != 32 or scene.cycles.seed != 42):
         raise RuntimeError("reopened project differs from P01")
+    if SWITCHING and path == PROJECT and not CRASH.exists():
+        # One ungraceful exit of this instrumented guest process after the load.
+        record(CRASH, project_sha256=digest(PROJECT))
+        os.kill(os.getpid(), signal.SIGKILL)
+        return
     if FRAME.exists() or "FINISHED" not in bpy.ops.render.render(write_still=True):
         raise RuntimeError("expected a fresh render")
     if path == ORIGINAL:
@@ -104,11 +116,16 @@ def render():
     verify = runpy.run_path("/srv/a01/scene.py")["verify_colors"]
     verify(PREVIEW)
     verify(FRAME)
+    frame = REPORT.with_suffix(".png") if SWITCHING else FRAME
+    if SWITCHING:
+        if frame.exists():
+            raise FileExistsError(frame)
+        FRAME.rename(frame)
     record(REPORT, uid=os.getuid(), version=bpy.app.version_string, project=bpy.data.filepath,
            objects=sorted(scene.objects.keys()), engine=scene.render.engine,
            device=scene.cycles.device, backend=gpu.platform.backend_type_get(),
            renderer=gpu.platform.renderer_get(), vendor=gpu.platform.vendor_get(),
-           project_sha256=digest(PROJECT), frame_sha256=digest(FRAME))
+           project_sha256=digest(PROJECT), frame_sha256=digest(frame))
 
 
 def register():

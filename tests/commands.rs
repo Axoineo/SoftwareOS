@@ -5,8 +5,7 @@
 use std::path::Path;
 use std::process::{Command, Output};
 
-const PENDING: [(&str, &str); 5] = [
-    ("smoke", "I01"),
+const PENDING: [(&str, &str); 4] = [
     ("image", "D01"),
     ("upgrade-test", "R04"),
     ("recovery-test", "R04"),
@@ -60,6 +59,7 @@ fn help_describes_available_and_pending_commands() {
         "vm-hardening",
         "vm-blender",
         "vm-wireshark",
+        "smoke",
         "graphics-test",
         "resolve",
         "iso",

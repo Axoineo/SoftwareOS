@@ -120,7 +120,7 @@ class Monitor:
         self.sock.close()
 
 
-def overlay_disk(folder, label, inputs):
+def overlay_disk(folder, label, inputs, *, journal=True):
     """Build an ext4 overlay adding root-owned, world-readable input files, without mounting.
 
     inputs maps absolute guest paths outside the live home to file contents.
@@ -142,7 +142,10 @@ def overlay_disk(folder, label, inputs):
             if parent != Path("."):
                 (upper / parent).chmod(0o755)
     disk = folder / "overlay.img"
-    subprocess.run(["unshare", "--map-root-user", "--", "mke2fs", "-q", "-t", "ext4", "-L",
+    # Long runs read back flushed checkpoints while mounted. Without a journal,
+    # debugfs can see them without waiting for a later journal checkpoint.
+    options = [] if journal else ["-O", "^has_journal"]
+    subprocess.run(["unshare", "--map-root-user", "--", "mke2fs", "-q", "-t", "ext4", *options, "-L",
                     label, "-d", tree, disk, "64M"], check=True)
     shutil.rmtree(tree)
     return disk
@@ -258,7 +261,7 @@ def guest(command, folder, label, timeout, qmp, drive):
                 proc.kill()
 
 
-def run(ticket, label, inputs, workflow, report=None):
+def run(ticket, label, inputs, workflow, report=None, *, journal=True):
     """Boot the ISO from ISO and ISO_SHA256 with the inputs and run workflow.
 
     workflow(monitor, folder, disk, timeout) drives the guest and returns a dictionary
@@ -275,7 +278,7 @@ def run(ticket, label, inputs, workflow, report=None):
     folder = Path(tempfile.mkdtemp(prefix="run-", dir=base))
     print(f"Evidence: {folder}", flush=True)
     nvram = folder / "OVMF_VARS.fd"
-    disk = overlay_disk(folder, label, inputs)
+    disk = overlay_disk(folder, label, inputs, journal=journal)
     qmp = folder / "qmp.sock"
     command = boot.qemu_command(iso, rom, nvram, accel) + [
         "-drive", f"if=virtio,format=raw,file={disk}",

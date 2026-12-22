@@ -12,17 +12,17 @@ SPDX-License-Identifier: CC-BY-4.0
 
 # SoftwareOS
 
+**First public ISO · v1.0** `████████████░░░░░░░░░░░░░░` **46%** · 12 of 26 tickets complete
+
 **Maximum performance. Minimum overhead.**
 
 SoftwareOS is an Arch Linux distribution in development for x86-64 UEFI PCs. Its goal is to give one primary application as much of the machine as possible while keeping the controls and supporting services it needs.
 
 Users choose an application from a reviewed catalog. Image builders can [choose which applications to install and list](DEVELOPMENT.md#c01-trusted-catalog) in one profile. End users can select installed entries. Installing new applications from the live selector is planned for a later release. Blender and Wireshark are example workloads for testing graphics, file handling and application switching.
 
-The first live demo will let you open Blender, save a scene and close it. Choose Wireshark, inspect an offline capture and return to the selector. Reopen the scene in the same boot. Dialogs, child processes and secondary windows belong to the active session. Switching applications should require no reboot.
+**v0.1 internal demo** · The live ISO boots in a UEFI virtual machine. In [one boot](PROGRESS.md#i01--one-boot-live-integration), the selector completed 20 switches between two applications and recovered from a forced crash. The saved project and capture stayed intact. Rebooting discards the live session.
 
-**Current status** — The development ISO boots under UEFI in QEMU to a [keyboard-driven selector](DEVELOPMENT.md#u01-live-selector) running as an ordinary user. The default development profile installs both example applications. A [graphics check](DEVELOPMENT.md#g01-graphics-lifecycle) exercises a disposable window on labwc. The [creation](DEVELOPMENT.md#a01-graphical-creation) and [offline analysis](DEVELOPMENT.md#a02-offline-wireshark) workflows have each passed in a VM. Switching between applications in one boot and crash recovery still need qualification. Hardware support and performance remain unverified.
-
-**Release status** — v0.1 is an internal demo target. No public ISO is ready. See the [test evidence](PROGRESS.md), [release milestones](ROADMAP.md#when-can-we-share-an-image) and [development build instructions](DEVELOPMENT.md#b02-locked-live-image).
+**Public release** · No public ISO is available yet. Hardware support, installation, updates and distribution review remain open. See the [release milestones](ROADMAP.md#when-can-we-share-an-image) and [development build instructions](DEVELOPMENT.md#b02-locked-live-image).
 
 ## Design
 

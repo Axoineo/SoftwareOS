@@ -104,15 +104,15 @@ def create(monitor, folder, disk, timeout):
     return first
 
 
-def reopen(monitor, folder, disk, timeout, first):
-    if apps.present(disk, FRAME) or apps.present(disk, REPORT):
+def reopen(monitor, folder, disk, timeout, first, report=REPORT, frame=FRAME):
+    if apps.present(disk, frame) or apps.present(disk, report):
         raise RuntimeError("A01 needs a fresh render")
     launch(monitor, folder)
-    result = apps.read_back(disk, folder, REPORT, evidence, timeout)
+    result = apps.read_back(disk, folder, report, evidence, timeout)
     if result["pid"] == first["pid"] or result["project_sha256"] != first["project_sha256"]:
         raise RuntimeError("expected the saved copy in a new process")
     close(monitor, folder, timeout)
-    apps.read_back(disk, folder, FRAME, lambda data: verify(data, result["frame_sha256"]), 60)
+    apps.read_back(disk, folder, frame, lambda data: verify(data, result["frame_sha256"]), 60)
     return result
 
 
