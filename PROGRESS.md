@@ -5,6 +5,20 @@ SPDX-License-Identifier: CC-BY-4.0
 
 # SoftwareOS progress
 
+## I01 · Benchmark report review · Opus
+
+**22 December 2026** on `i01/benchmark-review` from `ad1ea75`. [The validator](tools/check_benchmark.py) reads Q01 schema 1 reports and changes nothing. It recalculates CPU percentages from raw ticks, the six counter deltas and all 22 summaries. It also checks sample counts, sampling deadlines, missing counters, controls and sampler overhead. Failed, incomplete and inconsistent runs fail with exit status 1. Workload text is treated as opaque, so the checks are independent of the application. The [handoff](docs/handoffs/I01-bench.md) gives the interface and requests for Codex.
+
+**Unit evidence** — 61 new tests start from a report written by the real sampler with a fake procfs and a simulated clock. Each test corrupts one aspect, covering failed status, a missing sample, early and late samples, regressed and stalled ticks, recalculated percentages, wrong deltas, a counter reset, each summary statistic, absent and null readings, required metrics and controls, overhead, NaN, duplicate keys, FIFOs and escape sequences. More than 300 fields each replaced with eight junk values caused no crash. Twelve deliberate faults planted in a scratch copy of the validator each failed at least one test.
+
+**Existing reports** — The validator read six local reports and left their hashes unchanged. The Q01 host run `out/q01/run-mpwvkxn1/` passed with 120 samples, a latest sample 1.40 ms after its deadline and 0.518% of one core, matching the Q01 audit and SHA-256 `77acdb3e…`. A three-sample host run and the three-sample Q02 guest run passed with short-run warnings. The failed missing-PID run failed. Both reports from the earlier sampler revision failed because they lack `command` and delta fields.
+
+**I01 guest reports** — Checked after Codex released the timed slot. All 22 reports in `out/i01/run-ido0yfcf/` passed with the committed validator, matching Codex's `validation.log` line for line, and all 22 fail with `--protocol` as expected for single-interval observations. The candidate copies are identical. No report records any control, so the build and workload are known only from the run directory. See the [handoff](docs/handoffs/I01-bench.md#i01-guest-reports).
+
+`make check` passed 177 Python tests (61 new) and 38 Rust tests, with the optional Arch query ignored. `python3 -B tests/build/independent.py` passed 36 Rust tests. REUSE lint passed for 196 files. Rust and REUSE ran from the main checkout's private `out/tooling/`. Logs are under `out/i01-bench/` in the review worktree.
+
+A passing report is complete and internally consistent. That does not make it authentic, and it is not a performance result. All 13 controls are self-reported and unverified. Gauges are range-checked only. The report lacks the CPU count, USER_HZ and a settling timestamp, and paired reports are not compared. See the [limitations](docs/handoffs/I01-bench.md#limitations). No guest or timed run took place. The sampler, VM tests, README, profile, lock, commands and backlog are unchanged. I01 remains open.
+
 ## A01 · Graphical creation workflow
 
 **Passed on 21 December 2026** on `a01/creation-workflow` from `d4afde8`. The default example profile installs both applications. Blender's manifest declares libdecor for Wayland. The new lock covers 494 signed packages, 484 live. All 372 earlier entries are unchanged. Lock SHA-256 is `ae9910cbcc4af30c6d89e0fe32ac534a99e01b86d1ee367fda8d9e8845e3f410`.
