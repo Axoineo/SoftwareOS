@@ -40,6 +40,7 @@ Run `make setup` before the first build and after a lockfile change. It fetches 
 | `make graphics-test` | Exercise a private headless labwc session with a GTK test window |
 | `make vm-graphics` | Repeat the keyboard checks and verify return from labwc in a disposable guest |
 | `make vm-hardening` | Run the live security probe and three recovery scenarios in disposable UEFI guests. See [Q02](#q02-live-hardening). |
+| `make vm-blender` | Run A01 in a disposable guest with Blender. Uses the same firmware, ISO and host tools as A02. |
 | `make vm-wireshark` | Run the A02 offline workflow on a Wireshark image with the A02 runner. Uses `ISO`, `ISO_SHA256`, `ACCEL`, `OVMF_CODE` and `OVMF_VARS`. Requires `debugfs`, `mke2fs` and Tesseract English. |
 | `make clean` | Clear the local Cargo target directory, keeping image and evidence files under `out/` |
 
@@ -164,6 +165,23 @@ make vm-hardening ISO="$ISO" ISO_SHA256="$ISO_SHA256"
 Four fresh guests boot the unmodified ISO. The first adds a root [probe](tests/vm/probe.sh) through a disposable Archiso overlay disk. It lists listeners, units, sessions and privileged files, then attempts forbidden actions as the live user. The others request missing media, an initramfs break and emergency mode, send a command and require a restart. Set `ACCEL=kvm` where available. Inspect `out/q02/run-*/`. Run this after builds and benchmarks finish.
 
 When a package change reports an unreviewed unit, find out what it does. Mask it in [the builder](build/image.py) unless the session needs it. Add it to the reviewed list in [the audit](tests/build/audit_live.py) only with a reason in the ticket.
+
+## A01 graphical creation
+
+Build and inspect the [locked image](#b02-locked-live-image) with the Blender example enabled. Use the same verified ISO, firmware and host tools as [A02](#a02-offline-wireshark). Set `ACCEL=kvm` when available.
+
+```sh
+# Licensed under GPL-3.0-or-later
+make vm-blender ACCEL=kvm ISO="$ISO" ISO_SHA256="$ISO_SHA256"
+```
+
+The [runner](tests/vm/blender.py) starts the catalog entry from the selector using the virtual keyboard. A disposable overlay supplies the digest-checked P01 scene recipe and a [Blender startup script](tests/vm/blender_guest.py) for the pinned Blender version. Neither script ships in the ISO. Check the startup path when updating Blender. Never use this test script with a personal project or persistent home.
+
+The first launch creates the P01 project, opens it with embedded scripts disabled, renders frame 1 and opens the native Save As dialog. The runner captures the dialog, moves the virtual pointer into the file list, presses Enter, quits Blender and waits for the selector. It checks the saved copy and preview against the guest digests.
+
+The second launch requires a different process ID and the same project digest. It reopens the saved copy with embedded scripts disabled, checks the scene and renders frame 1 again with Cycles on the CPU. P01 verifies both images for dimensions and colors of all three shapes. The runner checks the second return to the selector and reads the new render back from disk.
+
+Inspect `out/a01/run-*/` for screenshots, OCR text, the project, PNG and `report.json`. The report separates the viewport backend and renderer from the Cycles device. KVM accelerates the guest CPU. It provides no evidence of GPU acceleration. This workflow uses application scripting for scene operations and does not qualify manual editing or hardware graphics.
 
 ## A02 offline Wireshark
 

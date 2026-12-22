@@ -22,6 +22,8 @@
     "python",
     "syslinux",
     "ttf-dejavu",
+    "blender",
+    "libdecor",
     "wireshark-cli",
     "wireshark-qt"
   ],
@@ -102,6 +104,21 @@
       "signature_sha256": "6bc9cb907f1f749fb6b2e15dcbfdee4c84f679d8bbd2fc02eb108396c48aa2a4",
       "licenses": [
         "CC-BY-SA-3.0 OR LGPL-3.0-only"
+      ],
+      "live": true
+    },
+    {
+      "name": "alembic",
+      "version": "1.8.13-1",
+      "base": "alembic",
+      "arch": "x86_64",
+      "repo": "extra",
+      "filename": "alembic-1.8.13-1-x86_64.pkg.tar.zst",
+      "sha256": "7cc025a374304cffc733388703bcb1a713ddf3952bfd4acf276a409e01dc35a0",
+      "signer": "8FC15A064950A99DD1BD14DD39E4B877E62EB915",
+      "signature_sha256": "389b57a4bebbadca5806a2c935ca3e586a8b06e1fc6bd49885cfff63a2fad8a9",
+      "licenses": [
+        "BSD-3-Clause"
       ],
       "live": true
     },
@@ -337,6 +354,74 @@
       "live": true
     },
     {
+      "name": "blas",
+      "version": "3.12.1-2",
+      "base": "lapack",
+      "arch": "x86_64",
+      "repo": "extra",
+      "filename": "blas-3.12.1-2-x86_64.pkg.tar.zst",
+      "sha256": "bf754001fe933c998fc879b2e469e8565482aa9aa163a2f6428d87b3c6d6c55d",
+      "signer": "1519D5ABA65BF6FC2B73C7567A4E76095D8A52E4",
+      "signature_sha256": "9c637593ed74099dc12615eaa622dcae3024362ed76c9203073cb1a899a022b6",
+      "licenses": [
+        "custom"
+      ],
+      "live": true
+    },
+    {
+      "name": "blender",
+      "version": "17:5.3.1-2",
+      "base": "blender",
+      "arch": "x86_64",
+      "repo": "extra",
+      "filename": "blender-17:5.3.1-2-x86_64.pkg.tar.zst",
+      "sha256": "bebef0abe12733253adecba26849dc476e0cc41c640910a16faa4854022f1fe5",
+      "signer": "8FC15A064950A99DD1BD14DD39E4B877E62EB915",
+      "signature_sha256": "951aa50ab87503574ab64118468c281c2efd99362d5074048031dcd7f8926449",
+      "licenses": [
+        "Apache-2.0",
+        "BSD-2-Clause",
+        "BSD-3-Clause",
+        "GPL-2.0-or-later",
+        "GPL-3.0-or-later",
+        "LGPL-2.1-or-later",
+        "MIT",
+        "MPL-2.0",
+        "Zlib"
+      ],
+      "live": true
+    },
+    {
+      "name": "blosc",
+      "version": "1.21.7-1",
+      "base": "blosc",
+      "arch": "x86_64",
+      "repo": "extra",
+      "filename": "blosc-1.21.7-1-x86_64.pkg.tar.zst",
+      "sha256": "887ce58e20a87bcef2d2dec859ed43e425fe72281e47f492810daef63836eb76",
+      "signer": "E75CD4814A77AD943C7AB5A3E0959FEA8B550539",
+      "signature_sha256": "0587ff2ed41766dd165acf9ebc8ba9972ee7688629eb2d0e3893940a09b1f1d5",
+      "licenses": [
+        "BSD-3-Clause"
+      ],
+      "live": true
+    },
+    {
+      "name": "boost-libs",
+      "version": "1.92.0-2",
+      "base": "boost",
+      "arch": "x86_64",
+      "repo": "extra",
+      "filename": "boost-libs-1.92.0-2-x86_64.pkg.tar.zst",
+      "sha256": "17ff6bb952bc2432680b050feac2ae61c1aec83110b80dd5a7f01c60cdafd14a",
+      "signer": "1519D5ABA65BF6FC2B73C7567A4E76095D8A52E4",
+      "signature_sha256": "fc6f578ca9e74087e558f118481eff255e65960f0cc091c07b62d1502df8606d",
+      "licenses": [
+        "BSL-1.0"
+      ],
+      "live": true
+    },
+    {
       "name": "brotli",
       "version": "1.2.1-1",
       "base": "brotli",
@@ -457,6 +542,36 @@
       "live": true
     },
     {
+      "name": "cblas",
+      "version": "3.12.1-2",
+      "base": "lapack",
+      "arch": "x86_64",
+      "repo": "extra",
+      "filename": "cblas-3.12.1-2-x86_64.pkg.tar.zst",
+      "sha256": "8e2ae46f22ca23881896657d92f3e86c9f53582a928c9c25cf28b5a951ad957e",
+      "signer": "1519D5ABA65BF6FC2B73C7567A4E76095D8A52E4",
+      "signature_sha256": "4e0a81a6b52ad3ba0099766be4b9eace785874cc905804bb09fb54721bcdc83d",
+      "licenses": [
+        "custom"
+      ],
+      "live": true
+    },
+    {
+      "name": "ceres-solver",
+      "version": "2.2.0-5",
+      "base": "ceres-solver",
+      "arch": "x86_64",
+      "repo": "extra",
+      "filename": "ceres-solver-2.2.0-5-x86_64.pkg.tar.zst",
+      "sha256": "595e0831ad506b28b2c81dedb06059a3006f9355476599886525809d599bb475",
+      "signer": "8FC15A064950A99DD1BD14DD39E4B877E62EB915",
+      "signature_sha256": "2bfacd0ee1fe5e8e03514428800ebc7aea7e3087536423bac511449cadb0afec",
+      "licenses": [
+        "Apache-2.0"
+      ],
+      "live": true
+    },
+    {
       "name": "cjson",
       "version": "1.7.19-1",
       "base": "cjson",
@@ -468,6 +583,51 @@
       "signature_sha256": "7236d901e7e9a7aaec2df6545316cb455fbff936f39d3f2be22577e7d86a1ddb",
       "licenses": [
         "MIT"
+      ],
+      "live": true
+    },
+    {
+      "name": "clang",
+      "version": "23.1.7-1",
+      "base": "llvm",
+      "arch": "x86_64",
+      "repo": "extra",
+      "filename": "clang-23.1.7-1-x86_64.pkg.tar.zst",
+      "sha256": "004081ad8901a03b0f21f04f46d6302de764f69f3e575e8c68057b4e4de9de28",
+      "signer": "2191B89431BAC0A8B96DE93D244740D17C7FD0EC",
+      "signature_sha256": "7d135a55ff67dfcd2b4553349bff2e9585385416ed738595cc96d50d055a303f",
+      "licenses": [
+        "Apache-2.0 WITH LLVM-exception"
+      ],
+      "live": true
+    },
+    {
+      "name": "clang-libs",
+      "version": "23.1.7-1",
+      "base": "llvm",
+      "arch": "x86_64",
+      "repo": "extra",
+      "filename": "clang-libs-23.1.7-1-x86_64.pkg.tar.zst",
+      "sha256": "1f04b4c6c8f54dc9cb4bba5e5318f241337ae9c6e7a1720a12b5937464206052",
+      "signer": "2191B89431BAC0A8B96DE93D244740D17C7FD0EC",
+      "signature_sha256": "7c245e91a51e203da2a014339f01d53aaa2ee493b52b3856d146dbcd449ee929",
+      "licenses": [
+        "Apache-2.0 WITH LLVM-exception"
+      ],
+      "live": true
+    },
+    {
+      "name": "compiler-rt",
+      "version": "23.1.7-1",
+      "base": "llvm",
+      "arch": "x86_64",
+      "repo": "extra",
+      "filename": "compiler-rt-23.1.7-1-x86_64.pkg.tar.zst",
+      "sha256": "cfd60cf4e32474009ee0ff31b214c6b9dec14dadb9a5860b071aa9d7c93f0886",
+      "signer": "2191B89431BAC0A8B96DE93D244740D17C7FD0EC",
+      "signature_sha256": "e891a4757886abe29f2f8e018bbf422dbd92ea54d24b659691c2a7c6542007c6",
+      "licenses": [
+        "Apache-2.0 WITH LLVM-exception"
       ],
       "live": true
     },
@@ -684,6 +844,21 @@
       "live": true
     },
     {
+      "name": "dos2unix",
+      "version": "7.5.7-1",
+      "base": "dos2unix",
+      "arch": "x86_64",
+      "repo": "extra",
+      "filename": "dos2unix-7.5.7-1-x86_64.pkg.tar.zst",
+      "sha256": "f7e022287d8918fc4cf6f6121dbd0bcce098cedd1dcf69fbdeb230f4a85b4e81",
+      "signer": "54C1FD273361EA514A237793F296BDE50368C6CE",
+      "signature_sha256": "f58982f9d560b1c56ae05765cd48862a724845d9bcb2d8b703800f1e0d87f5b3",
+      "licenses": [
+        "BSD"
+      ],
+      "live": true
+    },
+    {
       "name": "dosfstools",
       "version": "4.2-5",
       "base": "dosfstools",
@@ -710,6 +885,21 @@
       "signature_sha256": "5d7d778695875f2c936f61c0fcc2bb8cacc45914e3c44de4deb8a636f83a4c82",
       "licenses": [
         "BSD-3-Clause"
+      ],
+      "live": true
+    },
+    {
+      "name": "draco",
+      "version": "1.5.9-1",
+      "base": "draco",
+      "arch": "x86_64",
+      "repo": "extra",
+      "filename": "draco-1.5.9-1-x86_64.pkg.tar.zst",
+      "sha256": "3b7302937cd94a3d5afdc7c23b8bacb79eeb9fa682b28ea52b568cbaa87597ac",
+      "signer": "8FC15A064950A99DD1BD14DD39E4B877E62EB915",
+      "signature_sha256": "49d79b833700b5926d3165ed28660ccc8cf6b3a5c83bd6ba01f621b2ccbd49e9",
+      "licenses": [
+        "Apache-2.0"
       ],
       "live": true
     },
@@ -742,6 +932,21 @@
         "GPL",
         "LGPL",
         "MIT"
+      ],
+      "live": true
+    },
+    {
+      "name": "embree",
+      "version": "4.4.1-1",
+      "base": "embree",
+      "arch": "x86_64",
+      "repo": "extra",
+      "filename": "embree-4.4.1-1-x86_64.pkg.tar.zst",
+      "sha256": "c091a7968f5fffbe444b4bfc262db8e73e8e388dc6257a8518620e7c22552967",
+      "signer": "8FC15A064950A99DD1BD14DD39E4B877E62EB915",
+      "signature_sha256": "b1ec5c5490d796eebe90e2c245f097c375d4a3670cb2f9ce85d7a0a301bc0a68",
+      "licenses": [
+        "Apache-2.0"
       ],
       "live": true
     },
@@ -868,6 +1073,21 @@
       "live": true
     },
     {
+      "name": "fmt",
+      "version": "12.2.0-1",
+      "base": "fmt",
+      "arch": "x86_64",
+      "repo": "extra",
+      "filename": "fmt-12.2.0-1-x86_64.pkg.tar.zst",
+      "sha256": "c4a52130bd29119063c5b8b5209926c8f0d74773047234fcf7ce68ae078dc948",
+      "signer": "95220BE99CE6FF778AE0DC670F65C7D881506130",
+      "signature_sha256": "77d8e5a28e49be64b57290cff46457b1814389270efd65a95ac97b76a788beb4",
+      "licenses": [
+        "MIT"
+      ],
+      "live": true
+    },
+    {
       "name": "fontconfig",
       "version": "2:2.18.4-1",
       "base": "fontconfig",
@@ -879,6 +1099,21 @@
       "signature_sha256": "ab8482c7dc7216b2931fde9de96958d43a2e443903a7532543ebaff0731ca071",
       "licenses": [
         "HPND AND Unicode-DFS-2016"
+      ],
+      "live": true
+    },
+    {
+      "name": "freeglut",
+      "version": "3.8.0-1",
+      "base": "freeglut",
+      "arch": "x86_64",
+      "repo": "extra",
+      "filename": "freeglut-3.8.0-1-x86_64.pkg.tar.zst",
+      "sha256": "654537d5b3652fb115b018fcb971074929cf9e5101279c3e16bfd296052334ee",
+      "signer": "83BC8889351B5DEBBB68416EB8AC08600F108CDF",
+      "signature_sha256": "c331bf193383a0cf40f81b80ed39661c84894851b0e61aa555007db4e2f44161",
+      "licenses": [
+        "X11"
       ],
       "live": true
     },
@@ -913,6 +1148,37 @@
       "live": true
     },
     {
+      "name": "fuse-common",
+      "version": "3.18.3-1",
+      "base": "fuse3",
+      "arch": "x86_64",
+      "repo": "extra",
+      "filename": "fuse-common-3.18.3-1-x86_64.pkg.tar.zst",
+      "sha256": "6948976906ea830ab210401402ab849e8b5211dd34952e82a92e28a9db3a7389",
+      "signer": "62CC73F884E52957B2FDD8839B7A287D9A2EC608",
+      "signature_sha256": "6202ae950d264333c1e8d34de77d199568ee9ba51935e4690c4f19035540eb74",
+      "licenses": [
+        "GPL-2.0-only"
+      ],
+      "live": true
+    },
+    {
+      "name": "fuse3",
+      "version": "3.18.3-1",
+      "base": "fuse3",
+      "arch": "x86_64",
+      "repo": "extra",
+      "filename": "fuse3-3.18.3-1-x86_64.pkg.tar.zst",
+      "sha256": "7171289bad5b88b01b2a2737ecc2a4b0a334a2fc045b6d74c9af57aa863c9547",
+      "signer": "62CC73F884E52957B2FDD8839B7A287D9A2EC608",
+      "signature_sha256": "87c2dda46f7d10de3fe776ea034e8899995a728a40e9cc9146ad5ebbb0d38a7f",
+      "licenses": [
+        "GPL-2.0-only",
+        "LGPL-2.1-only"
+      ],
+      "live": true
+    },
+    {
       "name": "gawk",
       "version": "5.4.1-1",
       "base": "gawk",
@@ -924,6 +1190,22 @@
       "signature_sha256": "6d3a1664a88c148463018a1a6b465d070df69a74e071fccd70e521624ca6a5bb",
       "licenses": [
         "GPL-3.0-or-later"
+      ],
+      "live": true
+    },
+    {
+      "name": "gcc",
+      "version": "16.2.1+r23+gd564253eb6c8-1",
+      "base": "gcc",
+      "arch": "x86_64",
+      "repo": "core",
+      "filename": "gcc-16.2.1+r23+gd564253eb6c8-1-x86_64.pkg.tar.zst",
+      "sha256": "1d79371ccf3138e3c172dd83b51560687b65ab824c1ad7e9cb41b7857ed9c55f",
+      "signer": "05C7775A9E8B977407FE08E69D4C5AA15426DA0A",
+      "signature_sha256": "5d6e7ded46d04b620b43106f2e91449d41543ed0f1c4ab51cc1a8f73763c5b72",
+      "licenses": [
+        "GPL-3.0-or-later WITH GCC-exception-3.1",
+        "GFDL-1.3-or-later"
       ],
       "live": true
     },
@@ -992,6 +1274,21 @@
       "live": true
     },
     {
+      "name": "gflags",
+      "version": "2.2.2-6",
+      "base": "gflags",
+      "arch": "x86_64",
+      "repo": "extra",
+      "filename": "gflags-2.2.2-6-x86_64.pkg.tar.zst",
+      "sha256": "749ecb7f7cb141ffe9d55b13314fdf5ab60f9df09e8b286c783b81ca179ed477",
+      "signer": "B5971F2C5C10A9A08C60030F786C63F330D7CB92",
+      "signature_sha256": "720d71527e7af72697d802c8e73d8b0a1bdeef7223e0ee416785488f1ed5bc5f",
+      "licenses": [
+        "BSD-3-Clause"
+      ],
+      "live": true
+    },
+    {
       "name": "giflib",
       "version": "6.1.3-2",
       "base": "giflib",
@@ -1003,6 +1300,36 @@
       "signature_sha256": "cc4e5419b93d8ef5a5a124da8d1caad48297d29e4fb1c64ab307e33fd8fc9226",
       "licenses": [
         "MIT"
+      ],
+      "live": true
+    },
+    {
+      "name": "glew",
+      "version": "2.3.1-1",
+      "base": "glew",
+      "arch": "x86_64",
+      "repo": "extra",
+      "filename": "glew-2.3.1-1-x86_64.pkg.tar.zst",
+      "sha256": "4d7bf75e89fbd463b8164f3278f3f382b937f8948e1858d9fd691af526f463bc",
+      "signer": "ADC8A1FCC15E01D45310419E94657AB20F2A092B",
+      "signature_sha256": "7c1bdf905dda37979389a7e9b1b2fe2bf71387f4ba02ab23004121e047cc67b8",
+      "licenses": [
+        "LicenseRef-glew"
+      ],
+      "live": true
+    },
+    {
+      "name": "glfw",
+      "version": "1:3.5.1-1",
+      "base": "glfw",
+      "arch": "x86_64",
+      "repo": "extra",
+      "filename": "glfw-1:3.5.1-1-x86_64.pkg.tar.zst",
+      "sha256": "882eb6f6121a13717429169484fe76c8362d8eaf81ba52b8f99b1ec760478e8d",
+      "signer": "8FC15A064950A99DD1BD14DD39E4B877E62EB915",
+      "signature_sha256": "ce2f435848b399c6482030690cd964bf2167ba509466e561d4c6fcae02109714",
+      "licenses": [
+        "custom:ZLIB"
       ],
       "live": true
     },
@@ -1064,6 +1391,22 @@
       "signature_sha256": "74cf8e2bc5cc6450cb9be44f1f9c45d047c05a5024146ca3c4d392fd227e66b7",
       "licenses": [
         "BSD-3-Clause"
+      ],
+      "live": true
+    },
+    {
+      "name": "glu",
+      "version": "9.0.3-3",
+      "base": "glu",
+      "arch": "x86_64",
+      "repo": "extra",
+      "filename": "glu-9.0.3-3-x86_64.pkg.tar.zst",
+      "sha256": "a981608b5a1c7d6cdee0e71385035dc45ada61dc1221429adde16909e17222e6",
+      "signer": "ADC8A1FCC15E01D45310419E94657AB20F2A092B",
+      "signature_sha256": "4f7e86d87dcca34e37b8d5e14b1fd91df52fb063661463aa8b28e43126d71bd4",
+      "licenses": [
+        "SGI-B-2.0",
+        "MIT"
       ],
       "live": true
     },
@@ -1153,6 +1496,21 @@
       "live": true
     },
     {
+      "name": "google-glog",
+      "version": "0.7.1-2",
+      "base": "google-glog",
+      "arch": "x86_64",
+      "repo": "extra",
+      "filename": "google-glog-0.7.1-2-x86_64.pkg.tar.zst",
+      "sha256": "f7ca48d3770c61207f67c00de1e0baa6ff298e76086528b2174ba9f9bc6a1b71",
+      "signer": "EB3D764FF5D87E0818A3E0E5F05E8C12131AEB5E",
+      "signature_sha256": "d4c00058252a75fda24ba03091b7ecc1f08bdf5ceedbe3c2d224fae606248d86",
+      "licenses": [
+        "BSD-3-Clause"
+      ],
+      "live": true
+    },
+    {
       "name": "gperftools",
       "version": "2.19.3-1",
       "base": "gperftools",
@@ -1181,6 +1539,21 @@
         "GPL-2.0-or-later",
         "LGPL-2.0-or-later",
         "LGPL-2.1-or-later",
+        "MIT"
+      ],
+      "live": true
+    },
+    {
+      "name": "graphene",
+      "version": "1.10.8-2",
+      "base": "graphene",
+      "arch": "x86_64",
+      "repo": "extra",
+      "filename": "graphene-1.10.8-2-x86_64.pkg.tar.zst",
+      "sha256": "6965123514a90c62c2ff20077c80000075b4f42f69759a2d84fcf0981b540a21",
+      "signer": "83BC8889351B5DEBBB68416EB8AC08600F108CDF",
+      "signature_sha256": "fa46332f15666f9fac591ec382b61cf0f0bb49f34775442feafd40069527176f",
+      "licenses": [
         "MIT"
       ],
       "live": true
@@ -1276,6 +1649,66 @@
       "live": true
     },
     {
+      "name": "gssdp",
+      "version": "1.6.6-1",
+      "base": "gssdp",
+      "arch": "x86_64",
+      "repo": "extra",
+      "filename": "gssdp-1.6.6-1-x86_64.pkg.tar.zst",
+      "sha256": "1b03fff2f98f39e973f91c06773e2bf0c9ad22316b68bf13fa1e9cd8041f39d4",
+      "signer": "83BC8889351B5DEBBB68416EB8AC08600F108CDF",
+      "signature_sha256": "bdd5c1542456b703c71910e216ee8f0bbebe82b1ae0cde43ab478d9783a91850",
+      "licenses": [
+        "LGPL-2.1-or-later"
+      ],
+      "live": true
+    },
+    {
+      "name": "gst-plugins-bad-libs",
+      "version": "1.28.10-2",
+      "base": "gstreamer",
+      "arch": "x86_64",
+      "repo": "extra",
+      "filename": "gst-plugins-bad-libs-1.28.10-2-x86_64.pkg.tar.zst",
+      "sha256": "332bc2638811d3ddd52a93a04e8fea1ef3b43d5590687dcd2cc915fc8101157f",
+      "signer": "F00B96D15228013FFC9C9D0393B11DAA4C197E3D",
+      "signature_sha256": "ab265c9256af73e9d3fc65b12343b3b7738eadd1622d185fbf7d892b38982ecc",
+      "licenses": [
+        "LGPL-2.1-or-later"
+      ],
+      "live": true
+    },
+    {
+      "name": "gst-plugins-base-libs",
+      "version": "1.28.10-2",
+      "base": "gstreamer",
+      "arch": "x86_64",
+      "repo": "extra",
+      "filename": "gst-plugins-base-libs-1.28.10-2-x86_64.pkg.tar.zst",
+      "sha256": "8998599442d9f1bdb1a9c75c38b00651a50cc64f2334f43a2f4f6f4d26022d72",
+      "signer": "F00B96D15228013FFC9C9D0393B11DAA4C197E3D",
+      "signature_sha256": "56da816934cb92e677eaff0bce3c8cd7fe70148ccabf129a883bec21b26820c5",
+      "licenses": [
+        "LGPL-2.1-or-later"
+      ],
+      "live": true
+    },
+    {
+      "name": "gstreamer",
+      "version": "1.28.10-2",
+      "base": "gstreamer",
+      "arch": "x86_64",
+      "repo": "extra",
+      "filename": "gstreamer-1.28.10-2-x86_64.pkg.tar.zst",
+      "sha256": "03c1c3938b5eafeec121f1556b6dcade2631240df0ef4a4873f3f32a1c6741fe",
+      "signer": "F00B96D15228013FFC9C9D0393B11DAA4C197E3D",
+      "signature_sha256": "c85b485cf9f9de1e1681f2419d32a28eb9de09b07325c8d7cc0de63bae9a2d83",
+      "licenses": [
+        "LGPL-2.1-or-later"
+      ],
+      "live": true
+    },
+    {
       "name": "gtest",
       "version": "1.18.0-1",
       "base": "gtest",
@@ -1321,6 +1754,51 @@
       "live": true
     },
     {
+      "name": "gtk4",
+      "version": "1:4.24.2-1",
+      "base": "gtk4",
+      "arch": "x86_64",
+      "repo": "extra",
+      "filename": "gtk4-1:4.24.2-1-x86_64.pkg.tar.zst",
+      "sha256": "ed3bae6f7825dbe432faffe1b1dc656766761627c7005c21c18762288b250b7c",
+      "signer": "83BC8889351B5DEBBB68416EB8AC08600F108CDF",
+      "signature_sha256": "e705fd19b885e39798ec1c3407caf55999fa6f472fcdb0177054de3095b133ec",
+      "licenses": [
+        "LGPL-2.1-or-later"
+      ],
+      "live": true
+    },
+    {
+      "name": "gupnp",
+      "version": "1:1.6.10-1",
+      "base": "gupnp",
+      "arch": "x86_64",
+      "repo": "extra",
+      "filename": "gupnp-1:1.6.10-1-x86_64.pkg.tar.zst",
+      "sha256": "37e57db6d5731c62e9305b0b5af4f32c51e03c854db90e884b8603ada68dd812",
+      "signer": "83BC8889351B5DEBBB68416EB8AC08600F108CDF",
+      "signature_sha256": "1512d0c08dbcc8858eacf5a9ed0213999565475cd3a3f4ffa5e3e013df759f0a",
+      "licenses": [
+        "LGPL-2.1-or-later"
+      ],
+      "live": true
+    },
+    {
+      "name": "gupnp-igd",
+      "version": "1.6.0-2",
+      "base": "gupnp-igd",
+      "arch": "x86_64",
+      "repo": "extra",
+      "filename": "gupnp-igd-1.6.0-2-x86_64.pkg.tar.zst",
+      "sha256": "60efc49d5995fdb13d6ce373e6c394f2f87fc2a9568b40ebaec1496616aa2afd",
+      "signer": "83BC8889351B5DEBBB68416EB8AC08600F108CDF",
+      "signature_sha256": "430e16d8ede090f4bfb6992f0169433a9cee5021f4afdd93617b8886f18f0215",
+      "licenses": [
+        "LGPL-2.1-or-later"
+      ],
+      "live": true
+    },
+    {
       "name": "gzip",
       "version": "1.15-1",
       "base": "gzip",
@@ -1347,6 +1825,21 @@
       "signature_sha256": "ab569aad7010b65fb09c75c22ccb1040526d33c300cc2e87e0de384749bfd946",
       "licenses": [
         "MIT"
+      ],
+      "live": true
+    },
+    {
+      "name": "hdf5",
+      "version": "2.3.0-1",
+      "base": "hdf5",
+      "arch": "x86_64",
+      "repo": "extra",
+      "filename": "hdf5-2.3.0-1-x86_64.pkg.tar.zst",
+      "sha256": "1bf55faa9ae2492e0cb783f4b3d533f8bd42441189246bb0b14f9b6bb8b9e0c3",
+      "signer": "1519D5ABA65BF6FC2B73C7567A4E76095D8A52E4",
+      "signature_sha256": "37f186307fae8e0c47ef20f758ddd7c286744a8bf31cd89ad8e8236e93b8da7c",
+      "licenses": [
+        "BSD-3-Clause"
       ],
       "live": true
     },
@@ -1398,6 +1891,21 @@
       "live": true
     },
     {
+      "name": "hiprt",
+      "version": "3.2.0.ceba893-2",
+      "base": "hiprt",
+      "arch": "x86_64",
+      "repo": "extra",
+      "filename": "hiprt-3.2.0.ceba893-2-x86_64.pkg.tar.zst",
+      "sha256": "5379bc69c752bcf7a135ed59d5281045caefab0e4376623165c0e63dad2a3f2b",
+      "signer": "04CF0CD6F6EE93AE1896F58407D06351CA5B31BE",
+      "signature_sha256": "3300e8a4ea4aec58361ecdcc67a057c2680b980d10de14f3af94e45b01ebbaec",
+      "licenses": [
+        "MIT"
+      ],
+      "live": true
+    },
+    {
       "name": "hwdata",
       "version": "0.412-1",
       "base": "hwdata",
@@ -1409,6 +1917,21 @@
       "signature_sha256": "0a28a09378a12ef2c3435ba0af8dff6f54bd60b76924194189abbc4a75f1b58c",
       "licenses": [
         "GPL-2.0-or-later"
+      ],
+      "live": true
+    },
+    {
+      "name": "hwloc",
+      "version": "2.16.0-1",
+      "base": "hwloc",
+      "arch": "x86_64",
+      "repo": "extra",
+      "filename": "hwloc-2.16.0-1-x86_64.pkg.tar.zst",
+      "sha256": "0d68569cc2ed2f6a5f69f0acc560df40446c54be18c6794d188231c5ddae7dbb",
+      "signer": "4C13F5553C2D87AD23220A073EC2E354F61AC9F6",
+      "signature_sha256": "4eddcb53db5c458d2cc93f0537d7bb9124357db015e23212cb69e5b670a59c45",
+      "licenses": [
+        "BSD-3-Clause"
       ],
       "live": true
     },
@@ -1442,6 +1965,141 @@
         "BSD-2-Clause",
         "BSD-3-Clause",
         "NAIST-2003"
+      ],
+      "live": true
+    },
+    {
+      "name": "imath",
+      "version": "3.2.3-1",
+      "base": "imath",
+      "arch": "x86_64",
+      "repo": "extra",
+      "filename": "imath-3.2.3-1-x86_64.pkg.tar.zst",
+      "sha256": "f034fcd6b6df873e8dd248b4ad7a5b9dab86b30f9fd249be92d4299741ac07c2",
+      "signer": "1519D5ABA65BF6FC2B73C7567A4E76095D8A52E4",
+      "signature_sha256": "4508cfecd2662eda5a9b43829ee66a5336508e228af5474281445efe35d5c169",
+      "licenses": [
+        "BSD-3-Clause"
+      ],
+      "live": true
+    },
+    {
+      "name": "intel-oneapi-common",
+      "version": "2026.2.0_35-1",
+      "base": "intel-oneapi-common",
+      "arch": "any",
+      "repo": "extra",
+      "filename": "intel-oneapi-common-2026.2.0_35-1-any.pkg.tar.zst",
+      "sha256": "1087402fff281906d0ea5dc81052c7596e28f8a8e6106a39a264f9a7851cb27c",
+      "signer": "04CF0CD6F6EE93AE1896F58407D06351CA5B31BE",
+      "signature_sha256": "9f752a0ca7f4c4e599b25b445fe915c000529e2edcb826aba06bfed054c1aebf",
+      "licenses": [
+        "LicenseRef-Intel-EULA-Developer-Tools AND LicenseRef-Intel-Simplified"
+      ],
+      "live": true
+    },
+    {
+      "name": "intel-oneapi-compiler-dpcpp-cpp-runtime-libs",
+      "version": "2026.2.1_990-1",
+      "base": "intel-oneapi-compiler-dpcpp-cpp-runtime",
+      "arch": "x86_64",
+      "repo": "extra",
+      "filename": "intel-oneapi-compiler-dpcpp-cpp-runtime-libs-2026.2.1_990-1-x86_64.pkg.tar.zst",
+      "sha256": "fd86750ff6c05cad7ddcc8f0f6f889da49e692df5c8236dcd3cab37a4edfa76e",
+      "signer": "04CF0CD6F6EE93AE1896F58407D06351CA5B31BE",
+      "signature_sha256": "270470943c591da4d79274f3e04d2273668bbdbca43deffef16f5a40b59185ea",
+      "licenses": [
+        "LicenseRef-Intel-EULA-Developer-Tools"
+      ],
+      "live": true
+    },
+    {
+      "name": "intel-oneapi-compiler-shared-runtime-libs",
+      "version": "2026.2.1_990-1",
+      "base": "intel-oneapi-compiler-shared-runtime",
+      "arch": "x86_64",
+      "repo": "extra",
+      "filename": "intel-oneapi-compiler-shared-runtime-libs-2026.2.1_990-1-x86_64.pkg.tar.zst",
+      "sha256": "ec0a1179dd6550c74d41bb05c1ca47b6319c19d3b794e53b491f03095a024eef",
+      "signer": "04CF0CD6F6EE93AE1896F58407D06351CA5B31BE",
+      "signature_sha256": "b86086e87b894f9304893ace3b55e40f879da2a3a9c0f8922a762b634ad76ada",
+      "licenses": [
+        "LicenseRef-Intel-EULA-Developer-Tools"
+      ],
+      "live": true
+    },
+    {
+      "name": "intel-oneapi-openmp",
+      "version": "2026.2.1_990-1",
+      "base": "intel-oneapi-openmp",
+      "arch": "x86_64",
+      "repo": "extra",
+      "filename": "intel-oneapi-openmp-2026.2.1_990-1-x86_64.pkg.tar.zst",
+      "sha256": "86a98fbe8fc22fcfb4061dfe58c9b73a937396af7c647ffc06018202a49e8593",
+      "signer": "04CF0CD6F6EE93AE1896F58407D06351CA5B31BE",
+      "signature_sha256": "74ccd9531c5982c72f880704725d1c5348961a22777b4e168fd75375e5d55a76",
+      "licenses": [
+        "LicenseRef-Intel-EULA-Developer-Tools"
+      ],
+      "live": true
+    },
+    {
+      "name": "intel-oneapi-openmp-offload",
+      "version": "2026.2.1_990-1",
+      "base": "intel-oneapi-openmp",
+      "arch": "x86_64",
+      "repo": "extra",
+      "filename": "intel-oneapi-openmp-offload-2026.2.1_990-1-x86_64.pkg.tar.zst",
+      "sha256": "7a844a95e9e82166abc49db2a6678c5bdcb351025d4e96944d9301e586de56d5",
+      "signer": "04CF0CD6F6EE93AE1896F58407D06351CA5B31BE",
+      "signature_sha256": "46b855410ee18623224b694722ab2921cb8796e4564d2e83eb2782913b1dff99",
+      "licenses": [
+        "LicenseRef-Intel-EULA-Developer-Tools"
+      ],
+      "live": true
+    },
+    {
+      "name": "intel-oneapi-tbb",
+      "version": "2023.2.0_492-1",
+      "base": "intel-oneapi-tbb",
+      "arch": "x86_64",
+      "repo": "extra",
+      "filename": "intel-oneapi-tbb-2023.2.0_492-1-x86_64.pkg.tar.zst",
+      "sha256": "815f9fe9bd2a60572d916cc1221432275d97fe5a066e69aab403828dccb10048",
+      "signer": "04CF0CD6F6EE93AE1896F58407D06351CA5B31BE",
+      "signature_sha256": "3f35e78a7be9c809ef476453419dc79fedf39635c300304989a7d22a522dff85",
+      "licenses": [
+        "Apache-2.0 AND LicenseRef-Intel-EULA-Developer-Tools AND LicenseRef-Intel-Simplified"
+      ],
+      "live": true
+    },
+    {
+      "name": "intel-oneapi-tcm",
+      "version": "1.6.0_178-1",
+      "base": "intel-oneapi-tcm",
+      "arch": "x86_64",
+      "repo": "extra",
+      "filename": "intel-oneapi-tcm-1.6.0_178-1-x86_64.pkg.tar.zst",
+      "sha256": "59b6ff3fd0978d35ca58447a7a7f355e7ee0d89b9581d35888f162d6c428164b",
+      "signer": "04CF0CD6F6EE93AE1896F58407D06351CA5B31BE",
+      "signature_sha256": "68fcd4319ba408ba2c5d0fa35ddbbd053367a3bc9712e51ded214aab4bb7fcb4",
+      "licenses": [
+        "LicenseRef-Intel-Simplified"
+      ],
+      "live": true
+    },
+    {
+      "name": "intel-oneapi-umf",
+      "version": "1.2.0_116-1",
+      "base": "intel-oneapi-umf",
+      "arch": "x86_64",
+      "repo": "extra",
+      "filename": "intel-oneapi-umf-1.2.0_116-1-x86_64.pkg.tar.zst",
+      "sha256": "38595621e24778616e263949aa054e53c049ec8c094e704f9f0ef14f9947e6df",
+      "signer": "04CF0CD6F6EE93AE1896F58407D06351CA5B31BE",
+      "signature_sha256": "81ea766b06bb93d5f7b218a667e381512ce12b950424428b25cb6a9b97f8395b",
+      "licenses": [
+        "LicenseRef-Intel-Simplified"
       ],
       "live": true
     },
@@ -1553,6 +2211,21 @@
       "live": true
     },
     {
+      "name": "jemalloc",
+      "version": "1:5.4.0-1",
+      "base": "jemalloc",
+      "arch": "x86_64",
+      "repo": "extra",
+      "filename": "jemalloc-1:5.4.0-1-x86_64.pkg.tar.zst",
+      "sha256": "59550a986c2597e1a8fc025d9e81496f88a1fab32a1f21725b125432e34ad374",
+      "signer": "0429897DE5F3BDAC537A30696D42BDD116E0068F",
+      "signature_sha256": "5d2f8a79327de060e391464d643679313b1e2846dd73b388efa85a5d3dbe8c92",
+      "licenses": [
+        "BSD-2-Clause"
+      ],
+      "live": true
+    },
+    {
       "name": "json-c",
       "version": "0.19-1",
       "base": "json-c",
@@ -1579,6 +2252,22 @@
       "signature_sha256": "ea4f17141bc28fe7d4feb686c96584422ad0105ee34605c62e1cfe109dcde171",
       "licenses": [
         "LGPL-2.1-or-later"
+      ],
+      "live": true
+    },
+    {
+      "name": "jsoncpp",
+      "version": "1.9.8-1",
+      "base": "jsoncpp",
+      "arch": "x86_64",
+      "repo": "extra",
+      "filename": "jsoncpp-1.9.8-1-x86_64.pkg.tar.zst",
+      "sha256": "2b13a7ebfe92e2a7b98475acca628d0a0281fa08360cff2f27ec7337b0d909c6",
+      "signer": "1519D5ABA65BF6FC2B73C7567A4E76095D8A52E4",
+      "signature_sha256": "716d718989bd9d9e2dca6f839ce42a758df2328259453d5a853a12718ce3049d",
+      "licenses": [
+        "MIT",
+        "custom:Public_Domain"
       ],
       "live": true
     },
@@ -1690,6 +2379,21 @@
       "live": true
     },
     {
+      "name": "lapack",
+      "version": "3.12.1-2",
+      "base": "lapack",
+      "arch": "x86_64",
+      "repo": "extra",
+      "filename": "lapack-3.12.1-2-x86_64.pkg.tar.zst",
+      "sha256": "b1e33d2bad7468b731f70c12f5bb9a1486b98e18c2514eb2a0f5b600cce5ed82",
+      "signer": "1519D5ABA65BF6FC2B73C7567A4E76095D8A52E4",
+      "signature_sha256": "15ce43afec9e0f9cade926d79ae94d93843ba751b91b39132822444cdf2d73dd",
+      "licenses": [
+        "custom"
+      ],
+      "live": true
+    },
+    {
       "name": "lcms2",
       "version": "2.20-1",
       "base": "lcms2",
@@ -1718,6 +2422,51 @@
         "GPL-2.0-or-later",
         "LicenseRef-BSDvariant",
         "LicenseRef-leancrypto"
+      ],
+      "live": true
+    },
+    {
+      "name": "level-zero-loader",
+      "version": "1.34.0-1",
+      "base": "level-zero",
+      "arch": "x86_64",
+      "repo": "extra",
+      "filename": "level-zero-loader-1.34.0-1-x86_64.pkg.tar.zst",
+      "sha256": "0cfa729a0612450aae9b690ed2e25b0d5cdf40a15e87cc0d395dc39987075674",
+      "signer": "80247D99EABD3A4D1E3A1836E85B8683EB48BC95",
+      "signature_sha256": "7a1843a3314f3af74d53479430e008607cc7a729b4309c079decab28b79ea43d",
+      "licenses": [
+        "MIT"
+      ],
+      "live": true
+    },
+    {
+      "name": "libadwaita",
+      "version": "1:1.10.0-1",
+      "base": "libadwaita",
+      "arch": "x86_64",
+      "repo": "extra",
+      "filename": "libadwaita-1:1.10.0-1-x86_64.pkg.tar.zst",
+      "sha256": "9db0082481173f109dbe4af6a52fc3ca1d983b240ea67a5ab71a894f4db164cf",
+      "signer": "5E6D49448958B384301F1F22498EF247F340C1E0",
+      "signature_sha256": "c85c35a661bad6d8f2ab9986acfdba7384870f7c6375f65a0280afd97b59d4ca",
+      "licenses": [
+        "LGPL-2.1-or-later"
+      ],
+      "live": true
+    },
+    {
+      "name": "libaec",
+      "version": "1.1.8-1",
+      "base": "libaec",
+      "arch": "x86_64",
+      "repo": "extra",
+      "filename": "libaec-1.1.8-1-x86_64.pkg.tar.zst",
+      "sha256": "116d60bb97bb984a84c2fa77a276dc127083d6d46a6248bd96966b90dedef89f",
+      "signer": "1519D5ABA65BF6FC2B73C7567A4E76095D8A52E4",
+      "signature_sha256": "beb9aa2160606bfcf32c2314d016398061ef61b5b42aec1dc7311f8d2e9a4a4d",
+      "licenses": [
+        "BSD-2-Clause"
       ],
       "live": true
     },
@@ -2029,6 +2778,36 @@
       "live": true
     },
     {
+      "name": "libde265",
+      "version": "1.1.3-1",
+      "base": "libde265",
+      "arch": "x86_64",
+      "repo": "extra",
+      "filename": "libde265-1.1.3-1-x86_64.pkg.tar.zst",
+      "sha256": "c39e04757d24257c153513104a807c1c5d1418dca1589d98134093398cba8dd0",
+      "signer": "1519D5ABA65BF6FC2B73C7567A4E76095D8A52E4",
+      "signature_sha256": "c802f46cb48f97d8d9d525e5b17a64c20c3e4e34e6efdc13aad6f902e458a0dc",
+      "licenses": [
+        "LGPL-3.0-or-later"
+      ],
+      "live": true
+    },
+    {
+      "name": "libdecor",
+      "version": "0.2.5-1",
+      "base": "libdecor",
+      "arch": "x86_64",
+      "repo": "extra",
+      "filename": "libdecor-0.2.5-1-x86_64.pkg.tar.zst",
+      "sha256": "79fb92af5bf5358da4dc418fc784554284c09cdf4e8aa2cdc95197752d1df115",
+      "signer": "8FC15A064950A99DD1BD14DD39E4B877E62EB915",
+      "signature_sha256": "f7229520a6180b074aa18691438fb4856b4f4c6ed6257a97cf71f99ad9ba2297",
+      "licenses": [
+        "MIT"
+      ],
+      "live": true
+    },
+    {
       "name": "libdeflate",
       "version": "1.26-1",
       "base": "libdeflate",
@@ -2327,6 +3106,36 @@
       "live": true
     },
     {
+      "name": "libharu",
+      "version": "2.4.6-1",
+      "base": "libharu",
+      "arch": "x86_64",
+      "repo": "extra",
+      "filename": "libharu-2.4.6-1-x86_64.pkg.tar.zst",
+      "sha256": "c0e0c4bed8e2f64a25b940b39b3471a6406d6e83ef204fa1ccde8e05d8fb9fe5",
+      "signer": "8FC15A064950A99DD1BD14DD39E4B877E62EB915",
+      "signature_sha256": "6c6706fd7dd9f277a453f77d8e0dd9b538899f2862b1a7fa1f6250185c77b7ff",
+      "licenses": [
+        "custom:ZLIB"
+      ],
+      "live": true
+    },
+    {
+      "name": "libheif",
+      "version": "1.23.7-2",
+      "base": "libheif",
+      "arch": "x86_64",
+      "repo": "extra",
+      "filename": "libheif-1.23.7-2-x86_64.pkg.tar.zst",
+      "sha256": "f095e77cce76cd682081f71e44cb53454787d547f7d4495f2db6f4794a761f81",
+      "signer": "2E36D8620221482FC45CB7F2A91764759326B440",
+      "signature_sha256": "159367963a0a86eb56d338d47bf18cd1b0de4bcd1df81b8c631150e48ad6de66",
+      "licenses": [
+        "LGPL-3.0-or-later"
+      ],
+      "live": true
+    },
+    {
       "name": "libhwasan",
       "version": "16.2.1+r23+gd564253eb6c8-1",
       "base": "gcc",
@@ -2398,6 +3207,21 @@
       "sha256": "3c6839bb8a99d996db584345eecdea0ceebb1fe4c60aaa0dc2778481b831692c",
       "signer": "83BC8889351B5DEBBB68416EB8AC08600F108CDF",
       "signature_sha256": "9d8015b4c226b04734c4fa37e1f4c81c2d8a5d3ad4d6b68649ddc4826ca254cd",
+      "licenses": [
+        "MIT"
+      ],
+      "live": true
+    },
+    {
+      "name": "libisl",
+      "version": "0.28-1",
+      "base": "libisl",
+      "arch": "x86_64",
+      "repo": "core",
+      "filename": "libisl-0.28-1-x86_64.pkg.tar.zst",
+      "sha256": "e72fd1165d674f440ff9882b514c999423098a5852ea41fa692db65f391c98c1",
+      "signer": "05C7775A9E8B977407FE08E69D4C5AA15426DA0A",
+      "signature_sha256": "104503cf4b110a2e53021de8d85ebba051244c423281985b0fd63de9000f6c0a",
       "licenses": [
         "MIT"
       ],
@@ -2618,6 +3442,21 @@
       "live": true
     },
     {
+      "name": "libmpc",
+      "version": "1.4.1-1",
+      "base": "libmpc",
+      "arch": "x86_64",
+      "repo": "core",
+      "filename": "libmpc-1.4.1-1-x86_64.pkg.tar.zst",
+      "sha256": "880bdba957ebe5136449c7b61821e92628d7bdd43f370e5a0818d229372d3851",
+      "signer": "1519D5ABA65BF6FC2B73C7567A4E76095D8A52E4",
+      "signature_sha256": "4bdb0ec0256b9ffab7c89951458d424d68397ae84740899abb9813be788f48e0",
+      "licenses": [
+        "LGPL-3.0-only"
+      ],
+      "live": true
+    },
+    {
       "name": "libnetfilter_conntrack",
       "version": "1.1.1-1",
       "base": "libnetfilter_conntrack",
@@ -2704,6 +3543,21 @@
       "signature_sha256": "ef8f675ae0ecc8b90d3de01f6990755c2f48571c0bb3f86007cba517c0ab6613",
       "licenses": [
         "MIT"
+      ],
+      "live": true
+    },
+    {
+      "name": "libnice",
+      "version": "0.1.24-1",
+      "base": "libnice",
+      "arch": "x86_64",
+      "repo": "extra",
+      "filename": "libnice-0.1.24-1-x86_64.pkg.tar.zst",
+      "sha256": "78883aacdc4e1a0e4eff42cb1bfc9d3746bd3e49d644b0183ac4a1896b8efe2a",
+      "signer": "83BC8889351B5DEBBB68416EB8AC08600F108CDF",
+      "signature_sha256": "1f0e6d74f657c2332a93d515024979589a07ebb37497bae5c240735503477b49",
+      "licenses": [
+        "MPL-1.1 OR LGPL-2.1-only"
       ],
       "live": true
     },
@@ -2950,6 +3804,22 @@
       "live": true
     },
     {
+      "name": "libraw",
+      "version": "0.22.3-1",
+      "base": "libraw",
+      "arch": "x86_64",
+      "repo": "extra",
+      "filename": "libraw-0.22.3-1-x86_64.pkg.tar.zst",
+      "sha256": "4bcb6fba76dae5a9eb20af1d92ad8023078469ce82213e1627ef5c8f2baaafda",
+      "signer": "1519D5ABA65BF6FC2B73C7567A4E76095D8A52E4",
+      "signature_sha256": "a27e0c87beda327a4f8707797b9e9f23c9c5bd7c5b7f5566ded80f585ce2ce2b",
+      "licenses": [
+        "CDDL-1.0",
+        "LGPL-2.1-only"
+      ],
+      "live": true
+    },
+    {
       "name": "libraw1394",
       "version": "2.1.2-4",
       "base": "libraw1394",
@@ -3143,6 +4013,21 @@
       "licenses": [
         "LGPL-2.1-only",
         "LicenseRef-soxr"
+      ],
+      "live": true
+    },
+    {
+      "name": "libspnav",
+      "version": "1.2-1",
+      "base": "libspnav",
+      "arch": "x86_64",
+      "repo": "extra",
+      "filename": "libspnav-1.2-1-x86_64.pkg.tar.zst",
+      "sha256": "63febf01fc4c5c43c2f05452ce92d4493d1f88deb310ea06f206871e291c11b3",
+      "signer": "1519D5ABA65BF6FC2B73C7567A4E76095D8A52E4",
+      "signature_sha256": "911edddd98bf15c529b76cae42c7b9bbee934900af12322b9a87c6f57dc2e515",
+      "licenses": [
+        "BSD-3-Clause"
       ],
       "live": true
     },
@@ -3822,6 +4707,25 @@
       "live": true
     },
     {
+      "name": "libxt",
+      "version": "1.3.1-1",
+      "base": "libxt",
+      "arch": "x86_64",
+      "repo": "extra",
+      "filename": "libxt-1.3.1-1-x86_64.pkg.tar.zst",
+      "sha256": "5d4ee1f73c946cdd9b908b127157d6d826d198be982c91e199daf6bdd7f6b9ec",
+      "signer": "ADC8A1FCC15E01D45310419E94657AB20F2A092B",
+      "signature_sha256": "dea7f540d148afbe390608d147f2e568b75a19d8c1b4c5bce70d0bda0db1b1b5",
+      "licenses": [
+        "MIT",
+        "HPND-sell-variant",
+        "SMLNJ",
+        "MIT-open-group",
+        "X11"
+      ],
+      "live": true
+    },
+    {
       "name": "libxtst",
       "version": "1.2.6-1",
       "base": "libxtst",
@@ -3917,6 +4821,21 @@
       "live": true
     },
     {
+      "name": "llvm",
+      "version": "23.1.7-1",
+      "base": "llvm",
+      "arch": "x86_64",
+      "repo": "extra",
+      "filename": "llvm-23.1.7-1-x86_64.pkg.tar.zst",
+      "sha256": "19ad7ce83e559d21c9aece70ab05ab3fd055755ac35b72932b4933507050f5e7",
+      "signer": "2191B89431BAC0A8B96DE93D244740D17C7FD0EC",
+      "signature_sha256": "177e39db979965fef4c74fe3495f74352d5cb222e70c96b82b23c93285d2faaf",
+      "licenses": [
+        "Apache-2.0 WITH LLVM-exception"
+      ],
+      "live": true
+    },
+    {
       "name": "llvm-libs",
       "version": "23.1.7-1",
       "base": "llvm",
@@ -3926,6 +4845,21 @@
       "sha256": "28eb1f78dd3b538043bdabe92c2e37dbf16127ed2a111b3b1fcb6f620e4330d2",
       "signer": "2191B89431BAC0A8B96DE93D244740D17C7FD0EC",
       "signature_sha256": "a76745d5c0f626319babe6c7cc84f8b3ca00e5135c0a7d244546ea1c9ab894d3",
+      "licenses": [
+        "Apache-2.0 WITH LLVM-exception"
+      ],
+      "live": true
+    },
+    {
+      "name": "llvm-lit",
+      "version": "23.1.7-1",
+      "base": "llvm",
+      "arch": "x86_64",
+      "repo": "extra",
+      "filename": "llvm-lit-23.1.7-1-x86_64.pkg.tar.zst",
+      "sha256": "5b20149638b6a8774169c23353194243b78c7dcdee9e89a445c388d18b5a6e1f",
+      "signer": "2191B89431BAC0A8B96DE93D244740D17C7FD0EC",
+      "signature_sha256": "224f907d9aa2ea5bc6009dc047b557a70e030c5e19434f58a0326bc9351aa10d",
       "licenses": [
         "Apache-2.0 WITH LLVM-exception"
       ],
@@ -3958,6 +4892,21 @@
       "signature_sha256": "82c1506e2e79a60816e87b4fb1dd06d0edd6cda2788b4a7f6425f72b4bfd4872",
       "licenses": [
         "custom:OpenLDAP"
+      ],
+      "live": true
+    },
+    {
+      "name": "log4cplus",
+      "version": "2.2.1-1",
+      "base": "log4cplus",
+      "arch": "x86_64",
+      "repo": "extra",
+      "filename": "log4cplus-2.2.1-1-x86_64.pkg.tar.zst",
+      "sha256": "f1b66aca0c152b284d5abe57e59a61d1ddfa466dc0a7cb71f83cde4baf5b782f",
+      "signer": "8FC15A064950A99DD1BD14DD39E4B877E62EB915",
+      "signature_sha256": "02e7cf2c075bdf88f6a54b563d833e346477b5bc018392870fb3a88d68615bf1",
+      "licenses": [
+        "BSD-2-Clause"
       ],
       "live": true
     },
@@ -4022,6 +4971,36 @@
       "live": true
     },
     {
+      "name": "manifold",
+      "version": "3.5.5-1",
+      "base": "manifold",
+      "arch": "x86_64",
+      "repo": "extra",
+      "filename": "manifold-3.5.5-1-x86_64.pkg.tar.zst",
+      "sha256": "d73824a7e6ff10e372c218346924dad3a088c5a797e4e414a85ee795941e5c60",
+      "signer": "8FC15A064950A99DD1BD14DD39E4B877E62EB915",
+      "signature_sha256": "45c4d977a4ff77431eec68c28abddb0207e8886ba80ac4ecdeefcafcebf1465f",
+      "licenses": [
+        "Apache-2.0"
+      ],
+      "live": true
+    },
+    {
+      "name": "materialx",
+      "version": "1.39.6-1",
+      "base": "materialx",
+      "arch": "x86_64",
+      "repo": "extra",
+      "filename": "materialx-1.39.6-1-x86_64.pkg.tar.zst",
+      "sha256": "533df82db08b405331d07edf61911c05c8471c3d8be6ff3aab3f124a2aba07dd",
+      "signer": "8FC15A064950A99DD1BD14DD39E4B877E62EB915",
+      "signature_sha256": "5e7342a0cad9b61293362a231572b4c7028c07bed6c685ca1aca7001d4ac4b8c",
+      "licenses": [
+        "Apache-2.0"
+      ],
+      "live": true
+    },
+    {
       "name": "mbedtls3",
       "version": "3.6.8-1",
       "base": "mbedtls3",
@@ -4067,6 +5046,21 @@
       "live": true
     },
     {
+      "name": "ministream",
+      "version": "0.99.1-1",
+      "base": "ministream",
+      "arch": "x86_64",
+      "repo": "extra",
+      "filename": "ministream-0.99.1-1-x86_64.pkg.tar.zst",
+      "sha256": "22b5025fe5f619b1c878aa547e3ce1ce41f0026962f14bf84fa991f94aaad261",
+      "signer": "5E6D49448958B384301F1F22498EF247F340C1E0",
+      "signature_sha256": "d16f2b4e4d88a7b3d385eadc08ee081f65bf6afed41c67240cbcb57238621793",
+      "licenses": [
+        "LGPL-2.1-only"
+      ],
+      "live": true
+    },
+    {
       "name": "minizip",
       "version": "1:1.4-1",
       "base": "zlib",
@@ -4076,6 +5070,21 @@
       "sha256": "3554d5234b053186f72205a9829ceaff6aa014d39db2e5eca4530087d71836e9",
       "signer": "62CC73F884E52957B2FDD8839B7A287D9A2EC608",
       "signature_sha256": "9ab1a9c3bdfb982d963267566f9cb6be6f4ec2091c655fa908e643028c56b2d0",
+      "licenses": [
+        "Zlib"
+      ],
+      "live": true
+    },
+    {
+      "name": "minizip-ng",
+      "version": "4.2.2-2",
+      "base": "minizip-ng",
+      "arch": "x86_64",
+      "repo": "extra",
+      "filename": "minizip-ng-4.2.2-2-x86_64.pkg.tar.zst",
+      "sha256": "ca2a70374e9ee9d38da8fba1f7b7574de11ac363f4f8a855909460aafad87639",
+      "signer": "1519D5ABA65BF6FC2B73C7567A4E76095D8A52E4",
+      "signature_sha256": "97730d820bea77646af2a25ed8f8ddcd79c3330b7d4798feb84e55ace7753f8c",
       "licenses": [
         "Zlib"
       ],
@@ -4203,6 +5212,21 @@
       "live": false
     },
     {
+      "name": "nanobind",
+      "version": "3.1.0-1",
+      "base": "nanobind",
+      "arch": "any",
+      "repo": "extra",
+      "filename": "nanobind-3.1.0-1-any.pkg.tar.zst",
+      "sha256": "49fbbc5a7297c4bf8d01888f377a550768ecbfa11ab611ad864f20f20f2c7d50",
+      "signer": "109415E692007609CA7EBFE4001CF4810BE8D911",
+      "signature_sha256": "93d3c005aa6e7f866ad4480d19c6f09e39ca3606b34dab0010dc0ac53c10cf4e",
+      "licenses": [
+        "BSD-3-Clause"
+      ],
+      "live": true
+    },
+    {
       "name": "ncurses",
       "version": "6.6-2",
       "base": "ncurses",
@@ -4248,6 +5272,21 @@
       "live": true
     },
     {
+      "name": "ninja",
+      "version": "1.13.2-3",
+      "base": "ninja",
+      "arch": "x86_64",
+      "repo": "extra",
+      "filename": "ninja-1.13.2-3-x86_64.pkg.tar.zst",
+      "sha256": "19e12c1a169d27e427c3fa678ed3573825ac2a1043c6d47dd96e76ec3d34236c",
+      "signer": "EB3D764FF5D87E0818A3E0E5F05E8C12131AEB5E",
+      "signature_sha256": "bb786e6ac26d5c98d072fb80561e67e6016e681022f7f50039e503f62e543ea2",
+      "licenses": [
+        "Apache-2.0"
+      ],
+      "live": true
+    },
+    {
       "name": "npth",
       "version": "1.8-1",
       "base": "npth",
@@ -4259,6 +5298,22 @@
       "signature_sha256": "09176d247c5d7d68a6feafebdf893c2e5dbe55bcde45ea1450f4d017815ec75c",
       "licenses": [
         "LGPL-2.1-or-later"
+      ],
+      "live": true
+    },
+    {
+      "name": "numactl",
+      "version": "2.0.19-1",
+      "base": "numactl",
+      "arch": "x86_64",
+      "repo": "extra",
+      "filename": "numactl-2.0.19-1-x86_64.pkg.tar.zst",
+      "sha256": "699bce74daee11fa49de93999ba4e023f132bc51a7768dec845b2979d54f367d",
+      "signer": "62CC73F884E52957B2FDD8839B7A287D9A2EC608",
+      "signature_sha256": "cd17ec9ec82f945be850c8bb818cc20d93942a9fe4265dbc08db8b5e1b1b499b",
+      "licenses": [
+        "GPL-2.0-only",
+        "LGPL-2.1-only"
       ],
       "live": true
     },
@@ -4278,6 +5333,51 @@
       "live": true
     },
     {
+      "name": "onetbb",
+      "version": "2023.2.0-1",
+      "base": "onetbb",
+      "arch": "x86_64",
+      "repo": "extra",
+      "filename": "onetbb-2023.2.0-1-x86_64.pkg.tar.zst",
+      "sha256": "57ea5d3abfd19b03c891de8bb1902a5c07ea4dc700d0b36bb118e32c7d0aacda",
+      "signer": "80247D99EABD3A4D1E3A1836E85B8683EB48BC95",
+      "signature_sha256": "7277bfeba8c70186133e08592a2fe11148eed7e351dde9f3c9869da5c932aa28",
+      "licenses": [
+        "Apache-2.0"
+      ],
+      "live": true
+    },
+    {
+      "name": "openal",
+      "version": "1.25.2-2",
+      "base": "openal",
+      "arch": "x86_64",
+      "repo": "extra",
+      "filename": "openal-1.25.2-2-x86_64.pkg.tar.zst",
+      "sha256": "f836d5ee3aa0fc4b46800ac41840e8aa35d076de93114fd07d0de43546c1bd07",
+      "signer": "2E36D8620221482FC45CB7F2A91764759326B440",
+      "signature_sha256": "863ea4405aa40d856ffa92ddc47ea9ef0c7abfef0e17effdb16d99083f54ed83",
+      "licenses": [
+        "LGPL-2.0-or-later"
+      ],
+      "live": true
+    },
+    {
+      "name": "opencolorio",
+      "version": "2.6.0-1",
+      "base": "opencolorio",
+      "arch": "x86_64",
+      "repo": "extra",
+      "filename": "opencolorio-2.6.0-1-x86_64.pkg.tar.zst",
+      "sha256": "921e202ba8dcf3ed314c9876d826fb92b23fd902ba5cc3d4e31db3c881ad3791",
+      "signer": "8FC15A064950A99DD1BD14DD39E4B877E62EB915",
+      "signature_sha256": "60a83d50e623d7c247de6a6b9ec34cb2e8d6fe688ce6fea3bb7d3df56a9f7ee1",
+      "licenses": [
+        "BSD-3-Clause"
+      ],
+      "live": true
+    },
+    {
       "name": "opencore-amr",
       "version": "0.1.6-2",
       "base": "opencore-amr",
@@ -4289,6 +5389,66 @@
       "signature_sha256": "c7b9c287bb83e8e999d0b0b26cdb4f61465aa94760dd1bef3709462cc324c9b7",
       "licenses": [
         "Apache"
+      ],
+      "live": true
+    },
+    {
+      "name": "openexr",
+      "version": "3.5.5-1",
+      "base": "openexr",
+      "arch": "x86_64",
+      "repo": "extra",
+      "filename": "openexr-3.5.5-1-x86_64.pkg.tar.zst",
+      "sha256": "ffff3aea3eb957d69a6257d063e4620d8d7a8c60ce72dc1b2101ca2108377204",
+      "signer": "1519D5ABA65BF6FC2B73C7567A4E76095D8A52E4",
+      "signature_sha256": "3a056b7d35f62ec6a67a8a5fb943ef7dc4c7a76ca491ecce427d810d745d05fc",
+      "licenses": [
+        "BSD-3-Clause"
+      ],
+      "live": true
+    },
+    {
+      "name": "openh264",
+      "version": "2.7.0-1",
+      "base": "openh264",
+      "arch": "x86_64",
+      "repo": "extra",
+      "filename": "openh264-2.7.0-1-x86_64.pkg.tar.zst",
+      "sha256": "c0635a401aada4bc8d2811241c649ed114b834193fe51759c43af12a9c9cebac",
+      "signer": "80247D99EABD3A4D1E3A1836E85B8683EB48BC95",
+      "signature_sha256": "d3c84053f8fdf9a6cb7623a08bd69d734b7b43800ae1fe0f56175e769a709972",
+      "licenses": [
+        "BSD-2-Clause"
+      ],
+      "live": true
+    },
+    {
+      "name": "openimagedenoise",
+      "version": "2.5.1-2",
+      "base": "openimagedenoise",
+      "arch": "x86_64",
+      "repo": "extra",
+      "filename": "openimagedenoise-2.5.1-2-x86_64.pkg.tar.zst",
+      "sha256": "076d735b6acf077185606322f2400f9d3dabac996f8455f55fcb0111be4e62a9",
+      "signer": "04CF0CD6F6EE93AE1896F58407D06351CA5B31BE",
+      "signature_sha256": "d833798f81526827e3ac518db2cfd4ee4b40565f18932dba065ef48ea0b87c73",
+      "licenses": [
+        "Apache-2.0"
+      ],
+      "live": true
+    },
+    {
+      "name": "openimageio",
+      "version": "3.2.1.3-1",
+      "base": "openimageio",
+      "arch": "x86_64",
+      "repo": "extra",
+      "filename": "openimageio-3.2.1.3-1-x86_64.pkg.tar.zst",
+      "sha256": "231374708e80c08aae5127e04ab444647f4ad5c80af4fa232aef254e0b6a97a0",
+      "signer": "8FC15A064950A99DD1BD14DD39E4B877E62EB915",
+      "signature_sha256": "0c15ce61c25bf95e729b5cd3a27162dd284271bc7fcb0e293874cf1d865a1c1d",
+      "licenses": [
+        "Apache-2.0"
       ],
       "live": true
     },
@@ -4305,6 +5465,51 @@
       "licenses": [
         "BSD-2-Clause",
         "MIT"
+      ],
+      "live": true
+    },
+    {
+      "name": "openjph",
+      "version": "0.33.0-1",
+      "base": "openjph",
+      "arch": "x86_64",
+      "repo": "extra",
+      "filename": "openjph-0.33.0-1-x86_64.pkg.tar.zst",
+      "sha256": "d0b30fcfab68b7460569791929c7aed8c26aff8de9c0b633fdabac8f66b8bfb7",
+      "signer": "1519D5ABA65BF6FC2B73C7567A4E76095D8A52E4",
+      "signature_sha256": "f877f4d9dafff6ea0d6891d4a8e315c8da375732a9daa6355e8974a20c3fe0f8",
+      "licenses": [
+        "BSD-2-Clause"
+      ],
+      "live": true
+    },
+    {
+      "name": "openpgl",
+      "version": "0.7.1-1",
+      "base": "openpgl",
+      "arch": "x86_64",
+      "repo": "extra",
+      "filename": "openpgl-0.7.1-1-x86_64.pkg.tar.zst",
+      "sha256": "8456a9f67cd70be7e224997f8f7202f8bf61280f06839c77466dcecc0ce623f7",
+      "signer": "8FC15A064950A99DD1BD14DD39E4B877E62EB915",
+      "signature_sha256": "e1785997687bc4df370d83c3056372b175225d93e51cb16bda45566c94ec9525",
+      "licenses": [
+        "Apache-2.0"
+      ],
+      "live": true
+    },
+    {
+      "name": "openshadinglanguage",
+      "version": "1.15.8.0-1",
+      "base": "openshadinglanguage",
+      "arch": "x86_64",
+      "repo": "extra",
+      "filename": "openshadinglanguage-1.15.8.0-1-x86_64.pkg.tar.zst",
+      "sha256": "9d92e6abf868de7d9944423d11ff7167756a7758ac890651a323f47b00bf98f0",
+      "signer": "8FC15A064950A99DD1BD14DD39E4B877E62EB915",
+      "signature_sha256": "f2e8263bfce2e70a4f2167e5fa2b5fba6a3c96f996b966ce8d4849676382e8a6",
+      "licenses": [
+        "BSD-3-Clause"
       ],
       "live": true
     },
@@ -4339,6 +5544,51 @@
       "live": true
     },
     {
+      "name": "opensubdiv",
+      "version": "3.8.0-2",
+      "base": "opensubdiv",
+      "arch": "x86_64",
+      "repo": "extra",
+      "filename": "opensubdiv-3.8.0-2-x86_64.pkg.tar.zst",
+      "sha256": "8fb3a442ed1703ca9c9373eb10592d4813885ff06275e30c1793bdcd10434dd1",
+      "signer": "8FC15A064950A99DD1BD14DD39E4B877E62EB915",
+      "signature_sha256": "d30e2bcef9df238aa14f7787ae1b28e68bf86f8d43ed2c89fc5c9aab92348c79",
+      "licenses": [
+        "Apache-2.0"
+      ],
+      "live": true
+    },
+    {
+      "name": "openvdb",
+      "version": "13.0.0-3",
+      "base": "openvdb",
+      "arch": "x86_64",
+      "repo": "extra",
+      "filename": "openvdb-13.0.0-3-x86_64.pkg.tar.zst",
+      "sha256": "8f224075efc1e5abb2e5e1b0edbcfe74a75d31645bd44556090d1a3ca8852f37",
+      "signer": "F00B96D15228013FFC9C9D0393B11DAA4C197E3D",
+      "signature_sha256": "4d66a8f27c85822ed51864be71a64b31142d46c6b1248a43b25a5e798bada566",
+      "licenses": [
+        "MPL-2.0"
+      ],
+      "live": true
+    },
+    {
+      "name": "openxr",
+      "version": "1.1.60-2",
+      "base": "openxr",
+      "arch": "x86_64",
+      "repo": "extra",
+      "filename": "openxr-1.1.60-2-x86_64.pkg.tar.zst",
+      "sha256": "6b00b0be7390d7518c44fc79b25323d8c62f0dd64b03226cf4e55c2420fec9f1",
+      "signer": "1519D5ABA65BF6FC2B73C7567A4E76095D8A52E4",
+      "signature_sha256": "aa5fbb88f0ff21d38e191442d2b2c2e014a6a3dc7d97edf695ed8c6450da51b7",
+      "licenses": [
+        "Apache-2.0"
+      ],
+      "live": true
+    },
+    {
       "name": "opus",
       "version": "1.6.1-1",
       "base": "opus",
@@ -4348,6 +5598,21 @@
       "sha256": "191b1f303950e184bdbe12105d8cb06e69e727e8f9160cfdcf33105f70d05b46",
       "signer": "83BC8889351B5DEBBB68416EB8AC08600F108CDF",
       "signature_sha256": "d706755e6d2551108ba0cbe3a5e0f7edac718933d8a45178129ec2ceeee018da",
+      "licenses": [
+        "BSD-3-Clause"
+      ],
+      "live": true
+    },
+    {
+      "name": "orc",
+      "version": "0.4.44-1",
+      "base": "orc",
+      "arch": "x86_64",
+      "repo": "extra",
+      "filename": "orc-0.4.44-1-x86_64.pkg.tar.zst",
+      "sha256": "87bf68a92af1281feacdccd04f9e3a8494e1da19adc76f2fd3b7080c316f8db5",
+      "signer": "83BC8889351B5DEBBB68416EB8AC08600F108CDF",
+      "signature_sha256": "58ab3a817dfb7969a3a618ed788a678d2842ab114258e8e4e913fe19680c55c2",
       "licenses": [
         "BSD-3-Clause"
       ],
@@ -4475,6 +5740,22 @@
       "live": true
     },
     {
+      "name": "perl",
+      "version": "5.44.0-1",
+      "base": "perl",
+      "arch": "x86_64",
+      "repo": "core",
+      "filename": "perl-5.44.0-1-x86_64.pkg.tar.zst",
+      "sha256": "f7170b9ac09dfc4d46decd5e953888a379215af0207e361bbd426efa53968c70",
+      "signer": "1519D5ABA65BF6FC2B73C7567A4E76095D8A52E4",
+      "signature_sha256": "ab13249544e71e8f128494e2c24a0389b8ff4230319c37238ac71d08870ed740",
+      "licenses": [
+        "Artistic-1.0-Perl",
+        "GPL-1.0-or-later"
+      ],
+      "live": true
+    },
+    {
       "name": "pinentry",
       "version": "1.3.3-1",
       "base": "pinentry",
@@ -4551,6 +5832,21 @@
       "live": true
     },
     {
+      "name": "potrace",
+      "version": "1.16-5",
+      "base": "potrace",
+      "arch": "x86_64",
+      "repo": "extra",
+      "filename": "potrace-1.16-5-x86_64.pkg.tar.zst",
+      "sha256": "685050cfa68e2033a866bc03f849bd534da9c7e2b00023e4519290b2752dec33",
+      "signer": "B0D65295476606B71F0C6F82A85E811EB4CA2E08",
+      "signature_sha256": "13ea5a2a0915678f081065771b741ac3eea4a1fd321326e993997132c575fea9",
+      "licenses": [
+        "GPL-2.0-or-later"
+      ],
+      "live": true
+    },
+    {
       "name": "procps-ng",
       "version": "4.0.8-1",
       "base": "procps-ng",
@@ -4582,6 +5878,36 @@
       "live": true
     },
     {
+      "name": "ptex",
+      "version": "2.5.4-1",
+      "base": "ptex",
+      "arch": "x86_64",
+      "repo": "extra",
+      "filename": "ptex-2.5.4-1-x86_64.pkg.tar.zst",
+      "sha256": "cb50d1318cb5d9e882cf6e2f05f771b90e4290ea52a3db946d88fab7e10e70af",
+      "signer": "8FC15A064950A99DD1BD14DD39E4B877E62EB915",
+      "signature_sha256": "2b978d4c3c67bd8ddafe8307e9761b8c5707915c20c903932756a8a8231f84e1",
+      "licenses": [
+        "BSD-3-Clause"
+      ],
+      "live": true
+    },
+    {
+      "name": "pugixml",
+      "version": "1.16-1",
+      "base": "pugixml",
+      "arch": "x86_64",
+      "repo": "extra",
+      "filename": "pugixml-1.16-1-x86_64.pkg.tar.zst",
+      "sha256": "3e74de55bf751afcba7d9bc90a912165dea704cbc2e8f6cb24fa5f8bfa009c67",
+      "signer": "109415E692007609CA7EBFE4001CF4810BE8D911",
+      "signature_sha256": "89e26707d08f16afea52cb174941ee29a42bcf3db17bd427449ba9b3484d0c1c",
+      "licenses": [
+        "MIT"
+      ],
+      "live": true
+    },
+    {
       "name": "pv",
       "version": "1.12.7-1",
       "base": "pv",
@@ -4597,6 +5923,54 @@
       "live": true
     },
     {
+      "name": "pybind11",
+      "version": "3.1.0-1",
+      "base": "pybind11",
+      "arch": "any",
+      "repo": "extra",
+      "filename": "pybind11-3.1.0-1-any.pkg.tar.zst",
+      "sha256": "a7bddd45f64033a693aa86339a379fa868dc27aa3959c18d39a51b1a2ccb6709",
+      "signer": "80247D99EABD3A4D1E3A1836E85B8683EB48BC95",
+      "signature_sha256": "d5f51efe3886fb5ff9fa6cac13db29777aae74aaf91ce43cadd1abd684149a63",
+      "licenses": [
+        "BSD-3-Clause"
+      ],
+      "live": true
+    },
+    {
+      "name": "pyside6",
+      "version": "6.12.1-2",
+      "base": "pyside6",
+      "arch": "x86_64",
+      "repo": "extra",
+      "filename": "pyside6-6.12.1-2-x86_64.pkg.tar.zst",
+      "sha256": "9d3f582c848bf683acdf83815072f376294da8b8a025c416108d597120b65db4",
+      "signer": "1519D5ABA65BF6FC2B73C7567A4E76095D8A52E4",
+      "signature_sha256": "b2709cdfa5995d24eccbe7627978f5bb478fb191174eaed9671d04c2409c5e16",
+      "licenses": [
+        "GPL-3.0-only",
+        "LGPL-3.0-only",
+        "LicenseRef-Qt-Commercial",
+        "Qt-GPL-exception-1.0"
+      ],
+      "live": true
+    },
+    {
+      "name": "pystring",
+      "version": "1.2.0-1",
+      "base": "pystring",
+      "arch": "x86_64",
+      "repo": "extra",
+      "filename": "pystring-1.2.0-1-x86_64.pkg.tar.zst",
+      "sha256": "1647cd679f8b68bd482e12b86154d7bc4d88f1d61335e2c7ab68aa92e91ea521",
+      "signer": "8FC15A064950A99DD1BD14DD39E4B877E62EB915",
+      "signature_sha256": "b49650813a6e97f9ca01a31322b0fe4e4ec7837511e6eb819dcf212771a4c87e",
+      "licenses": [
+        "BSD-3-Clause"
+      ],
+      "live": true
+    },
+    {
       "name": "python",
       "version": "3.14.10-1",
       "base": "python",
@@ -4608,6 +5982,336 @@
       "signature_sha256": "da82145cb6d34f2bf521feae3cbe6ca38145f7205ffaac4066cf13366466d3ff",
       "licenses": [
         "PSF-2.0"
+      ],
+      "live": true
+    },
+    {
+      "name": "python-attrs",
+      "version": "26.1.0-1",
+      "base": "python-attrs",
+      "arch": "any",
+      "repo": "extra",
+      "filename": "python-attrs-26.1.0-1-any.pkg.tar.zst",
+      "sha256": "197dc210fd563c3a721a7b4d0f19cb8bef6db7b3ca868d85571a2ecf6a3eaf50",
+      "signer": "B5971F2C5C10A9A08C60030F786C63F330D7CB92",
+      "signature_sha256": "15250ddbea7665e49284b8d1aa0379b1c80ae3da7fd07b17850fad2c824666aa",
+      "licenses": [
+        "MIT"
+      ],
+      "live": true
+    },
+    {
+      "name": "python-autocommand",
+      "version": "2.2.2-9",
+      "base": "python-autocommand",
+      "arch": "any",
+      "repo": "extra",
+      "filename": "python-autocommand-2.2.2-9-any.pkg.tar.zst",
+      "sha256": "17b5712b2fd15f1202c72861998da29c4d25696f22cb4d1a704373fcf7926043",
+      "signer": "1519D5ABA65BF6FC2B73C7567A4E76095D8A52E4",
+      "signature_sha256": "a0cc78479c16cc36b3112f94feb9af1981db019bb05df5c6e80f628252f49d3c",
+      "licenses": [
+        "LGPL"
+      ],
+      "live": true
+    },
+    {
+      "name": "python-cattrs",
+      "version": "26.2.1-1",
+      "base": "python-cattrs",
+      "arch": "any",
+      "repo": "extra",
+      "filename": "python-cattrs-26.2.1-1-any.pkg.tar.zst",
+      "sha256": "440f2ff5448295492a3e6ca2ffa0d2962c7b2661650758ef7606886319899fd7",
+      "signer": "B0D65295476606B71F0C6F82A85E811EB4CA2E08",
+      "signature_sha256": "ada60eca1d3a4e860ac6c20fd5dbd9f1951a3a3fa31ef2c0afc22005b315ff65",
+      "licenses": [
+        "MIT"
+      ],
+      "live": true
+    },
+    {
+      "name": "python-certifi",
+      "version": "2026.11.20-1",
+      "base": "python-certifi",
+      "arch": "any",
+      "repo": "extra",
+      "filename": "python-certifi-2026.11.20-1-any.pkg.tar.zst",
+      "sha256": "d58f7b701fde822f5c5daa988cba7458ef3c78db9391effa9ee9dcf065e2f28b",
+      "signer": "62CC73F884E52957B2FDD8839B7A287D9A2EC608",
+      "signature_sha256": "6db4aab8264fa65d43d08402ae603fbeba22960b14d186a5bb6b74f4cd1cf32a",
+      "licenses": [
+        "MPL-2.0"
+      ],
+      "live": true
+    },
+    {
+      "name": "python-charset-normalizer",
+      "version": "3.5.1-1",
+      "base": "python-charset-normalizer",
+      "arch": "any",
+      "repo": "extra",
+      "filename": "python-charset-normalizer-3.5.1-1-any.pkg.tar.zst",
+      "sha256": "10905c5019f4ec7a096b19dafb0027fd310adbf8e987db0fb376839893c122f1",
+      "signer": "04DC3FB1445FECA813C27EFAEA4F7B321A906AD9",
+      "signature_sha256": "660a5889d499607caa6ce63f3391a621f56e6a25e520cf4cf23e75542f7176df",
+      "licenses": [
+        "MIT"
+      ],
+      "live": true
+    },
+    {
+      "name": "python-idna",
+      "version": "3.22-1",
+      "base": "python-idna",
+      "arch": "any",
+      "repo": "extra",
+      "filename": "python-idna-3.22-1-any.pkg.tar.zst",
+      "sha256": "231b3c1de891e4b3d7952fcc0fa8de60095ccd3cf623ea75c595d8acd8415b31",
+      "signer": "B5971F2C5C10A9A08C60030F786C63F330D7CB92",
+      "signature_sha256": "cb3f31eb4640c365f1dcb8c79c791f04a60ee812cc53256eba6a33274de4dcf5",
+      "licenses": [
+        "BSD-3-Clause"
+      ],
+      "live": true
+    },
+    {
+      "name": "python-jaraco.collections",
+      "version": "5.1.0-3",
+      "base": "python-jaraco.collections",
+      "arch": "any",
+      "repo": "extra",
+      "filename": "python-jaraco.collections-5.1.0-3-any.pkg.tar.zst",
+      "sha256": "6458833d521549d9db4e7157eba5cb5d0258f2f9c46baadb794c925d3dcbbbff",
+      "signer": "E499C79F53C96A54E572FEE1C06086337C50773E",
+      "signature_sha256": "41d97bf487fe2008ba87f25013184af462286f94cf3964d366a8e5ecbe7fc457",
+      "licenses": [
+        "MIT"
+      ],
+      "live": true
+    },
+    {
+      "name": "python-jaraco.context",
+      "version": "6.1.2-1",
+      "base": "python-jaraco.context",
+      "arch": "any",
+      "repo": "extra",
+      "filename": "python-jaraco.context-6.1.2-1-any.pkg.tar.zst",
+      "sha256": "97b5709a7f0c1b8192756b3f9a414100b9438f9eff0d85df4b37fd0fb293f25a",
+      "signer": "EB3D764FF5D87E0818A3E0E5F05E8C12131AEB5E",
+      "signature_sha256": "35e24c4cef421c8bc5931b8b13e1ecbc3ae7ede2c6c9f15a5f8a53dfdecddadf",
+      "licenses": [
+        "MIT"
+      ],
+      "live": true
+    },
+    {
+      "name": "python-jaraco.functools",
+      "version": "4.1.0-3",
+      "base": "python-jaraco.functools",
+      "arch": "any",
+      "repo": "extra",
+      "filename": "python-jaraco.functools-4.1.0-3-any.pkg.tar.zst",
+      "sha256": "b6fde8d3fef8e1338d92aa59c85b3179e4d35a67029b123a74ee23f62bd86344",
+      "signer": "E499C79F53C96A54E572FEE1C06086337C50773E",
+      "signature_sha256": "d542a9a71e7134774d912b9cca4014b8eb44e119e37fab08e4418935afbc46e3",
+      "licenses": [
+        "MIT"
+      ],
+      "live": true
+    },
+    {
+      "name": "python-jaraco.text",
+      "version": "4.0.0-4",
+      "base": "python-jaraco.text",
+      "arch": "any",
+      "repo": "extra",
+      "filename": "python-jaraco.text-4.0.0-4-any.pkg.tar.zst",
+      "sha256": "df57d9e62cb16d23c45f10ae4658150db3e6a4059e41f9fbc4d5e5db05388e25",
+      "signer": "1519D5ABA65BF6FC2B73C7567A4E76095D8A52E4",
+      "signature_sha256": "8f5a8befb6af5d5113fb26634fb54836e9a5dadbf4af424dbefc2d321082e24e",
+      "licenses": [
+        "MIT"
+      ],
+      "live": true
+    },
+    {
+      "name": "python-jinja",
+      "version": "1:3.1.6-3",
+      "base": "python-jinja",
+      "arch": "any",
+      "repo": "extra",
+      "filename": "python-jinja-1:3.1.6-3-any.pkg.tar.zst",
+      "sha256": "a09284358e1273d08b02b8743296c4830b77c66a67b80b6a0b9fe9b837c10a70",
+      "signer": "1519D5ABA65BF6FC2B73C7567A4E76095D8A52E4",
+      "signature_sha256": "0a76c72b61bc7cd2e6989ae3e03af6c68414fc71274986f24d5e89629edf515d",
+      "licenses": [
+        "BSD-3-Clause"
+      ],
+      "live": true
+    },
+    {
+      "name": "python-markupsafe",
+      "version": "3.0.4-1",
+      "base": "python-markupsafe",
+      "arch": "x86_64",
+      "repo": "extra",
+      "filename": "python-markupsafe-3.0.4-1-x86_64.pkg.tar.zst",
+      "sha256": "fc242b277ed7824ee8b927fe2f7dee0f9c58da09f2016218cf2f5a0b01eea9be",
+      "signer": "B5971F2C5C10A9A08C60030F786C63F330D7CB92",
+      "signature_sha256": "ed8882a559152eb4da78a47c5f6a8e96f1e4f224b65210198eb7573b22f788d4",
+      "licenses": [
+        "BSD-3-Clause"
+      ],
+      "live": true
+    },
+    {
+      "name": "python-more-itertools",
+      "version": "11.2.1-1",
+      "base": "python-more-itertools",
+      "arch": "any",
+      "repo": "extra",
+      "filename": "python-more-itertools-11.2.1-1-any.pkg.tar.zst",
+      "sha256": "f16b566f45419a43acbc078cf6ff32b56df75dba67d9fe6c9dd48bfa43b5745d",
+      "signer": "E75CD4814A77AD943C7AB5A3E0959FEA8B550539",
+      "signature_sha256": "1f915222e55662ee24ac2c16fe2258c84a6f7eade987faa8ead60049deb66bc2",
+      "licenses": [
+        "MIT"
+      ],
+      "live": true
+    },
+    {
+      "name": "python-numpy",
+      "version": "2.5.5-1",
+      "base": "python-numpy",
+      "arch": "x86_64",
+      "repo": "extra",
+      "filename": "python-numpy-2.5.5-1-x86_64.pkg.tar.zst",
+      "sha256": "7e5f2b060488d95820c58568571c971c8ecfe5067c50aaf08b4dc3ffb9df5d64",
+      "signer": "1519D5ABA65BF6FC2B73C7567A4E76095D8A52E4",
+      "signature_sha256": "146b2c351d4c7f9ae9009600683147e9360dae15f991de2439ec23f24215dd1e",
+      "licenses": [
+        "custom"
+      ],
+      "live": true
+    },
+    {
+      "name": "python-opengl",
+      "version": "3.1.10-3",
+      "base": "pyopengl",
+      "arch": "any",
+      "repo": "extra",
+      "filename": "python-opengl-3.1.10-3-any.pkg.tar.zst",
+      "sha256": "d5025f158780e2c4a738c52647c714fdb9fb97af331d541c3959addc1c43d57f",
+      "signer": "B5971F2C5C10A9A08C60030F786C63F330D7CB92",
+      "signature_sha256": "fa6abb6117d0eb2044b807ff6522c4c054dd48802c7be78b74acafb49456b722",
+      "licenses": [
+        "BSD-3-Clause"
+      ],
+      "live": true
+    },
+    {
+      "name": "python-packaging",
+      "version": "26.4-1",
+      "base": "python-packaging",
+      "arch": "any",
+      "repo": "extra",
+      "filename": "python-packaging-26.4-1-any.pkg.tar.zst",
+      "sha256": "ae0512874364fb8ac638f6bdd896da3186af2e70e6a9bb5fdfd5bc6cc6e628d2",
+      "signer": "E75CD4814A77AD943C7AB5A3E0959FEA8B550539",
+      "signature_sha256": "b0b02f57ae9e923e3ad128c2d954ff29531cbe7c52f3353fb5ffa721e16b8bf6",
+      "licenses": [
+        "Apache-2.0 OR BSD-2-Clause"
+      ],
+      "live": true
+    },
+    {
+      "name": "python-platformdirs",
+      "version": "4.15.1-1",
+      "base": "python-platformdirs",
+      "arch": "any",
+      "repo": "extra",
+      "filename": "python-platformdirs-4.15.1-1-any.pkg.tar.zst",
+      "sha256": "a5c3f7e37bb62578b48bb35f09deabd25e422c93187735fb1f48974467c28331",
+      "signer": "E75CD4814A77AD943C7AB5A3E0959FEA8B550539",
+      "signature_sha256": "27d6dfa58054514ebd2b3af5f804888a343332594a554e91b19f494fa0aa82ba",
+      "licenses": [
+        "MIT"
+      ],
+      "live": true
+    },
+    {
+      "name": "python-requests",
+      "version": "2.34.2-1",
+      "base": "python-requests",
+      "arch": "any",
+      "repo": "extra",
+      "filename": "python-requests-2.34.2-1-any.pkg.tar.zst",
+      "sha256": "bb58c7d57e0052210fcca14f0efe7fa6ab9ba1b5af3d664ee7dc5c1caf2d3679",
+      "signer": "E75CD4814A77AD943C7AB5A3E0959FEA8B550539",
+      "signature_sha256": "de792c8414586b40687b93299860b3d62aa9590a11c4eb8c5db8ed86e27444c1",
+      "licenses": [
+        "Apache-2.0"
+      ],
+      "live": true
+    },
+    {
+      "name": "python-setuptools",
+      "version": "1:84.2.1-1",
+      "base": "python-setuptools",
+      "arch": "any",
+      "repo": "extra",
+      "filename": "python-setuptools-1:84.2.1-1-any.pkg.tar.zst",
+      "sha256": "14704478fd82e03078497f5be3235607d0937650dd5cdcca86bda347271ba9dc",
+      "signer": "E75CD4814A77AD943C7AB5A3E0959FEA8B550539",
+      "signature_sha256": "f2ef947627d88aaddd543608f8f7bca4aa46e5697a814fd9bf04fdb3eb826e6d",
+      "licenses": [
+        "MIT"
+      ],
+      "live": true
+    },
+    {
+      "name": "python-typing_extensions",
+      "version": "4.16.0-1",
+      "base": "python-typing_extensions",
+      "arch": "any",
+      "repo": "extra",
+      "filename": "python-typing_extensions-4.16.0-1-any.pkg.tar.zst",
+      "sha256": "842e53664795f35dc62cd0b3b5a4c8ee1261be780e8c20c064d83ee3d7330bcd",
+      "signer": "E75CD4814A77AD943C7AB5A3E0959FEA8B550539",
+      "signature_sha256": "1bac22c1f015717b3539ccd2a24dac2e9334dd99cf1e1d8af6383c08568de61d",
+      "licenses": [
+        "Python-2.0.1"
+      ],
+      "live": true
+    },
+    {
+      "name": "python-urllib3",
+      "version": "2.8.0-1",
+      "base": "python-urllib3",
+      "arch": "any",
+      "repo": "extra",
+      "filename": "python-urllib3-2.8.0-1-any.pkg.tar.zst",
+      "sha256": "c40a90730dd847ee6c79b2c049f8097e5b3e888a5add85a114775b424beca0de",
+      "signer": "B5971F2C5C10A9A08C60030F786C63F330D7CB92",
+      "signature_sha256": "809b23cefe3fd1a5e3e6ae129d86e3942901272a0a0652877addd16de00c77a1",
+      "licenses": [
+        "MIT"
+      ],
+      "live": true
+    },
+    {
+      "name": "python-wheel",
+      "version": "0.48.0-1",
+      "base": "python-wheel",
+      "arch": "any",
+      "repo": "extra",
+      "filename": "python-wheel-0.48.0-1-any.pkg.tar.zst",
+      "sha256": "e2ff0c0129c86523b95a8d2adf0feb58309d556eb2360cae11a040fe15b80c12",
+      "signer": "B5971F2C5C10A9A08C60030F786C63F330D7CB92",
+      "signature_sha256": "b2320740b3d3f07d3e749660c4c75d7adb587616959101f54b73e2e5dc909a8f",
+      "licenses": [
+        "MIT"
       ],
       "live": true
     },
@@ -4786,6 +6490,36 @@
       "live": true
     },
     {
+      "name": "robin-map",
+      "version": "1.4.1-1",
+      "base": "robin-map",
+      "arch": "x86_64",
+      "repo": "extra",
+      "filename": "robin-map-1.4.1-1-x86_64.pkg.tar.zst",
+      "sha256": "e4d23dc19b0acf8a8b5117a513454027e22e9b9b1c17ed17d77bcd6dcaf0e103",
+      "signer": "8FC15A064950A99DD1BD14DD39E4B877E62EB915",
+      "signature_sha256": "aab1024e042c4bf180a121b3b57384ca2781c05234d583bc644dd3c21bf0a0bc",
+      "licenses": [
+        "MIT"
+      ],
+      "live": true
+    },
+    {
+      "name": "rocm-core",
+      "version": "10.2-1",
+      "base": "rocm-core",
+      "arch": "x86_64",
+      "repo": "extra",
+      "filename": "rocm-core-10.2-1-x86_64.pkg.tar.zst",
+      "sha256": "b2df769b39e0f8397f2fb35bc2fa943806fa595fd2f6c88e8ebf09edd16a76a7",
+      "signer": "04CF0CD6F6EE93AE1896F58407D06351CA5B31BE",
+      "signature_sha256": "59fd8d73e0ed62ad703471e54d662c419491892bfed6dedcc935e7e8fb987e34",
+      "licenses": [
+        "MIT"
+      ],
+      "live": true
+    },
+    {
       "name": "rubberband",
       "version": "4.0.0-2",
       "base": "rubberband",
@@ -4923,6 +6657,24 @@
       "live": true
     },
     {
+      "name": "shiboken6",
+      "version": "6.12.1-2",
+      "base": "pyside6",
+      "arch": "x86_64",
+      "repo": "extra",
+      "filename": "shiboken6-6.12.1-2-x86_64.pkg.tar.zst",
+      "sha256": "5e324880b6580062817c9f974920aa09d6acc5f024729acc9ba4862292ba81c1",
+      "signer": "1519D5ABA65BF6FC2B73C7567A4E76095D8A52E4",
+      "signature_sha256": "0eebff9391943010b97cfc0a7432dedfa148a7418e3a522d8b9dc4556dd15771",
+      "licenses": [
+        "GPL-3.0-only",
+        "LGPL-3.0-only",
+        "LicenseRef-Qt-Commercial",
+        "Qt-GPL-exception-1.0"
+      ],
+      "live": true
+    },
+    {
       "name": "snappy",
       "version": "1.3.1-1",
       "base": "snappy",
@@ -5054,6 +6806,21 @@
       "signature_sha256": "84e31e58ada28c1d3a7c4933558578e4c4539fc374d32f036918b6e457a7a69e",
       "licenses": [
         "MPL-2.0"
+      ],
+      "live": true
+    },
+    {
+      "name": "suitesparse",
+      "version": "7.14.1-1",
+      "base": "suitesparse",
+      "arch": "x86_64",
+      "repo": "extra",
+      "filename": "suitesparse-7.14.1-1-x86_64.pkg.tar.zst",
+      "sha256": "f5f72345fda7f6b58ae250c984b4037d041877b8f49fcedf1c9c7e0d9eaccb45",
+      "signer": "1519D5ABA65BF6FC2B73C7567A4E76095D8A52E4",
+      "signature_sha256": "835346055e21d92d20494e301e66532aaf4afb253c3d3976c2b6f7f3d974bfdb",
+      "licenses": [
+        "GPL"
       ],
       "live": true
     },
@@ -5225,6 +6992,21 @@
       "signature_sha256": "5c8d49b7878e7f51b9dc3147278b62fc4c6546cdab5775e765916e1605206f15",
       "licenses": [
         "LicenseRef-tz"
+      ],
+      "live": true
+    },
+    {
+      "name": "usd",
+      "version": "26.11.1-4",
+      "base": "usd",
+      "arch": "x86_64",
+      "repo": "extra",
+      "filename": "usd-26.11.1-4-x86_64.pkg.tar.zst",
+      "sha256": "12c3c227f7c504533066f0db7dd3c8c580821f093460cbcab2c63ff21f3a160d",
+      "signer": "8FC15A064950A99DD1BD14DD39E4B877E62EB915",
+      "signature_sha256": "14d50ab89c6bb58e062aa075ae5e9e8042fd39edda5ae6852e3e7bd4fa300319",
+      "licenses": [
+        "Apache-2.0"
       ],
       "live": true
     },
@@ -5577,6 +7359,36 @@
       "live": true
     },
     {
+      "name": "xdg-desktop-portal",
+      "version": "1.22.1-2",
+      "base": "xdg-desktop-portal",
+      "arch": "x86_64",
+      "repo": "extra",
+      "filename": "xdg-desktop-portal-1.22.1-2-x86_64.pkg.tar.zst",
+      "sha256": "7df21ee565cd6f5b42dc374b77cd8a19ab31fb4bc5f76481f06713b5bd40d889",
+      "signer": "14E46FE5FD69F2E287E244DB632C3CC0D1C9CAF6",
+      "signature_sha256": "7e513160e53a1bdc0ff34395fdd06c1596edfab00f4bedcf48e6354a48efe8d2",
+      "licenses": [
+        "LGPL-2.1-or-later"
+      ],
+      "live": true
+    },
+    {
+      "name": "xdg-desktop-portal-gtk",
+      "version": "1.15.3-2",
+      "base": "xdg-desktop-portal-gtk",
+      "arch": "x86_64",
+      "repo": "extra",
+      "filename": "xdg-desktop-portal-gtk-1.15.3-2-x86_64.pkg.tar.zst",
+      "sha256": "9d42f58def4b36629f18268627f23eaf561facd2dbc114379c782d6a9f96ab49",
+      "signer": "83BC8889351B5DEBBB68416EB8AC08600F108CDF",
+      "signature_sha256": "1cd57ef89d5fec04daa35a4a45425d90f1d6608234b7b79e40a201e770ca28f8",
+      "licenses": [
+        "LGPL-2.0-or-later"
+      ],
+      "live": true
+    },
+    {
       "name": "xdg-utils",
       "version": "1.2.1-2",
       "base": "xdg-utils",
@@ -5618,6 +7430,21 @@
       "signature_sha256": "149aa862cc2b690fbbccb61717fc0f4e28197593a8366c20d401dd62a8dd6482",
       "licenses": [
         "MIT-open-group"
+      ],
+      "live": true
+    },
+    {
+      "name": "xorg-xrandr",
+      "version": "1.5.4-1",
+      "base": "xorg-xrandr",
+      "arch": "x86_64",
+      "repo": "extra",
+      "filename": "xorg-xrandr-1.5.4-1-x86_64.pkg.tar.zst",
+      "sha256": "6968da5335edf2dfe8c7c99c23f93404d9c68d15c8c638f701208d608336f209",
+      "signer": "ADC8A1FCC15E01D45310419E94657AB20F2A092B",
+      "signature_sha256": "5a53c1792eac499585a35595b963a97206b32b932577502e005283c926531be1",
+      "licenses": [
+        "HPND-sell-variant"
       ],
       "live": true
     },
@@ -5688,6 +7515,36 @@
       "signature_sha256": "9ef4d06764dd987ad2bdf5df7519cca1a0be7b3b6172e11f5665b1885fc19a4c",
       "licenses": [
         "GPL-2.0-or-later AND 0BSD AND LicenseRef-Public-Domain AND LGPL-2.1-or-later"
+      ],
+      "live": true
+    },
+    {
+      "name": "yaml-cpp",
+      "version": "0.9.0-1",
+      "base": "yaml-cpp",
+      "arch": "x86_64",
+      "repo": "extra",
+      "filename": "yaml-cpp-0.9.0-1-x86_64.pkg.tar.zst",
+      "sha256": "13189b299139396239ddf3ea0a50bc9abc5a51f3d6c21e162716f5be4ad55369",
+      "signer": "EB3D764FF5D87E0818A3E0E5F05E8C12131AEB5E",
+      "signature_sha256": "16a186f9c866a10e4c2dc5c5c3d98b5f4fe372783a6c2375d516263ccfc506f8",
+      "licenses": [
+        "MIT"
+      ],
+      "live": true
+    },
+    {
+      "name": "zenity",
+      "version": "4.2.2-1",
+      "base": "zenity",
+      "arch": "x86_64",
+      "repo": "extra",
+      "filename": "zenity-4.2.2-1-x86_64.pkg.tar.zst",
+      "sha256": "ec6da2e71e54a71e7b9895b1b674bc5c2ed84d3b64a4d3626b65fb282228c18c",
+      "signer": "83BC8889351B5DEBBB68416EB8AC08600F108CDF",
+      "signature_sha256": "e18beb8cdaec35912981b147081b393f5741b92296d142818890aeea3b8cd53a",
+      "licenses": [
+        "LGPL-2.1-or-later"
       ],
       "live": true
     },

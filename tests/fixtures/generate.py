@@ -18,7 +18,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 DIGESTS = {
     "traffic.pcap": "0436ad5b7817063a737e306d95d102a89ec877e22822c5d75851bf47aa45d193",
-    "scene.py": "67d4c8f459b39ccd4bb29c82baf17f9f99a120d707214e39d0faf731e9dd4d15",
+    "scene.py": "0f8a08ff85626a287352337883841e667b9cbe22ccaab2311ff427497e26b4c5",
 }
 
 

@@ -105,7 +105,7 @@
     "title": "Qualify a graphical creation workflow",
     "work": "Qualify a reviewed native creation application with fonts, graphics and input. Blender is the reference example.",
     "acceptance": "Project saves, reopens and renders with verified output. Dialog and renderer evidence recorded. No silent acceleration claim.",
-    "status": "todo"
+    "status": "done"
   },
   {
     "id": "A02",
