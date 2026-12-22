@@ -145,7 +145,7 @@
     "title": "Publish internal live candidate",
     "work": "Select two qualified applications by catalog ID. Run make smoke, 20 alternating switches, simulated crashes and performance collection. Record the selected profile and fixtures.",
     "acceptance": "Archive bootable v0.1 test ISO and measurements. Save survives switches within one live boot. Reboot persistence not claimed.",
-    "status": "todo"
+    "status": "done"
   },
   {
     "id": "H01",

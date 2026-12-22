@@ -42,9 +42,12 @@ Run `make setup` before the first build and after a lockfile change. It fetches 
 | `make vm-hardening` | Run the live security probe and three recovery scenarios in disposable UEFI guests. See [Q02](#q02-live-hardening). |
 | `make vm-blender` | Run A01 in a disposable guest with Blender. Uses the same firmware, ISO and host tools as A02. |
 | `make vm-wireshark` | Run the A02 offline workflow on a Wireshark image with the A02 runner. Uses `ISO`, `ISO_SHA256`, `ACCEL`, `OVMF_CODE` and `OVMF_VARS`. Requires `debugfs`, `mke2fs` and Tesseract English. |
+| `make smoke` | Check 20 switches, one interrupted launch, file preservation and selector measurements in one disposable I01 guest |
 | `make clean` | Clear the local Cargo target directory, keeping image and evidence files under `out/` |
 
-The [Makefile](Makefile) registers pending work. Each pending command fails with its ticket ID. I01 owns `smoke`, D01 owns `image`, R04 owns `upgrade-test` and `recovery-test`, and L01 owns `release-check`. Replace a pending entry and its [negative test](tests/commands.rs) together. Keep image creation, disk operations and release signing out of ordinary checks.
+The [Makefile](Makefile) registers pending work. Each pending command fails with its ticket ID. D01 owns `image`, R04 owns `upgrade-test` and `recovery-test`, and L01 owns `release-check`. Replace a pending entry and its [negative test](tests/commands.rs) together. Keep image creation, disk operations and release signing out of ordinary checks.
+
+The README progress bar counts completed tickets in the dependency tree for L03, including L03 itself. Each ticket counts once, regardless of effort. After changing a dependency or status, run `python3 -B tools/release_progress.py --write`. The checked-in bar also works offline. `make check-plan` verifies it.
 
 ## B01 baseline boot
 
@@ -165,6 +168,30 @@ make vm-hardening ISO="$ISO" ISO_SHA256="$ISO_SHA256"
 Four fresh guests boot the unmodified ISO. The first adds a root [probe](tests/vm/probe.sh) through a disposable Archiso overlay disk. It lists listeners, units, sessions and privileged files, then attempts forbidden actions as the live user. The others request missing media, an initramfs break and emergency mode, send a command and require a restart. Set `ACCEL=kvm` where available. Inspect `out/q02/run-*/`. Run this after builds and benchmarks finish.
 
 When a package change reports an unreviewed unit, find out what it does. Mask it in [the builder](build/image.py) unless the session needs it. Add it to the reviewed list in [the audit](tests/build/audit_live.py) only with a reason in the ticket.
+
+## I01 live integration
+
+Use a locally built, audited image and matching checkout. Run the [A01](#a01-graphical-creation), [A02](#a02-offline-wireshark) and [Q02](#q02-live-hardening) checks first. Use the same ISO variables and host prerequisites. Reserve the machine for one guest at a time.
+
+```sh
+# Licensed under GPL-3.0-or-later
+make smoke ACCEL=kvm ISO="$ISO" ISO_SHA256="$ISO_SHA256"
+```
+
+The default pair comes from the installed IDs in the live profile. For larger menus set `SMOKE_APPS` to two space-separated installed IDs in the intended order. Each needs a [reviewed test adapter](tests/vm/workloads.py). The first must support interruption. Never execute a command or import a module from catalog data.
+
+The runner starts each application, saves work and returns to the selector. The first application is interrupted once after it reloads the project. It must report the failure and recover. The test requires 21 successful alternating launches for 20 switches. The additional interrupted attempt does not count. Every return checks the saved bytes of all projects created so far and the identity of the guest and selector. Each revisit must use a fresh evidence directory.
+
+The disposable overlay adds test fixtures and an ordinary-user observer. It uses ext4 without a journal so host readback can see flushed checkpoints. Keep this disk private and disposable. The observer samples the application scope during its lifetime, waits for its removal and takes one Q01 interval at the selector. Review `out/i01/run-*/report.json`, the per-launch `scope-*.json`, `benchmark.json`, `result.json`, screenshots and recovered files. Workflow durations include automation and validation. Guest measurements support functional review only. Follow the [benchmark protocol](BENCHMARKS.md) for comparisons.
+
+After the run, archive the exact ISO with its adjacent lock and inventory, smoke evidence and matching Q02 report. Use the verified `ISO` and `ISO_SHA256` environment variables and the directories printed by the two runners.
+
+```sh
+# Licensed under GPL-3.0-or-later
+python3 -B tests/vm/candidate.py "$SMOKE_RUN" "$HARDENING_RUN"
+```
+
+This creates a private directory under `out/i01/`. Run `sha256sum -c SHA256SUMS` from inside it. The archive excludes mutable disks and firmware. It may contain local paths, screenshots, process details and generated work. Keep it private. Public media require [release review](docs/RELEASING.md).
 
 ## A01 graphical creation
 

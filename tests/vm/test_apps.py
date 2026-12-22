@@ -117,6 +117,16 @@ class ScreenTests(unittest.TestCase):
 
 
 class DiskTests(unittest.TestCase):
+    def test_only_explicit_long_running_overlays_disable_journaling(self):
+        for journal in (True, False):
+            with (self.subTest(journal=journal), tempfile.TemporaryDirectory() as tmp,
+                  patch.object(subprocess, "run") as run):
+                options = {} if journal else {"journal": False}
+                apps.overlay_disk(Path(tmp), "SOSTEST", {}, **options)
+                args = run.call_args.args[0]
+                self.assertEqual("^has_journal" in args, not journal)
+                self.assertIn("ext4", args)
+
     def test_overlay_queries_require_literal_paths(self):
         for name in ("relative", "/a/../b", "/a/.", "/a b", "/a\nb", "//a"):
             with self.subTest(name=name), self.assertRaises(ValueError):

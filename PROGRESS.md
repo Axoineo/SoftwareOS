@@ -16,9 +16,33 @@ SPDX-License-Identifier: CC-BY-4.0
 - The copy matched SHA-256 `afc590f161daaa12e092aa78f8da61cdd30dd9b147b217214305e07aff6c1e5d` in both processes and on the host. The final frame matched `cf13e2e2536ecec5b44271240c35dc0a5cc30799962faddff3780275b6015caa`.
 - `make vm-hardening ACCEL=kvm` passed the live policy, missing media, initramfs break and emergency scenarios on this same image. The last two scenarios each needed one firmware retry before boot. See `out/q02/run-80zeb2ad/report.json`. Local evidence archive `out/a01/A01-evidence.zip` contains the A01 project, screenshots, renders, checksums and reports. The ISO stays private.
 - Earlier attempts exposed test issues and intermittent OVMF stalls. Commit `0b770eb` directs QEMU screenshots to each launch's evidence folder. The dialog check uses Blender File View, the original scene filename and Cancel because OCR misread the Save As button. QEMU absolute pointer input places focus in the file browser before Enter. Earlier attempts left the pointer outside the window.
-- The [A01 handoff](docs/handoffs/A01.md) records the separate Claude assignment and shared guest helpers. Claude pushed the separate A02 reuse work to `origin/a02/reusable-workflow` through `675082d`. The repeated guest workflow remains unverified.
+- The [A01 handoff](docs/handoffs/A01.md) records the separate Claude assignment and shared guest helpers. Claude pushed the separate A02 reuse work to `origin/a02/reusable-workflow` through `675082d`. Opus subsequently [verified two launches](docs/handoffs/A02-reuse.md#guest-evidence).
 
-I01 is next. The A01 guest exercises two launches of the same application. Alternating applications, crash recovery and performance collection remain open. This development image requires [component and redistribution review](THIRD_PARTY_LICENSES.md#application-packages), including Intel oneAPI. There is no hardware or performance qualification. Roll back with the previous profile, manifest and matching lock as a set. Discard disposable guest overlays after preserving evidence.
+A01 tested two launches of the same application. [I01](#i01--one-boot-live-integration) covers alternating applications, crash recovery and performance collection. This development image requires [component and redistribution review](THIRD_PARTY_LICENSES.md#application-packages), including Intel oneAPI. There is no hardware or performance qualification. Roll back with the previous profile, manifest and matching lock as a set. Discard disposable guest overlays after preserving evidence.
+
+## I01 · One-boot live integration
+
+**Passed on 22 December 2026** · Pulled `origin/main` at `ad1ea75`, including PRs 16 and 17. Work on `i01/live-integration` uses the reviewed A01 ISO from `out/b02/build-z_uxju44/artifacts/`, SHA-256 `e71e54f851ff768412c7f20cb72335eb84bfcb99f7103e94a7a5d544b5d9e8ac`. The live profile, package lock, session binaries and selector are unchanged. See the [Opus handoff](docs/handoffs/I01.md).
+
+- `make smoke ACCEL=kvm` uses a disposable 1,536 MiB, two-vCPU QEMU guest with UEFI, virtual VGA, no network and an unprivileged test observer. The original boot, both saved files, per-launch scopes and selector are checked throughout. See `out/i01/run-ido0yfcf/`.
+- The reviewed Blender and Wireshark examples use the P01 recipe and offline capture. Blender process 706 received SIGKILL after opening its saved copy. The selector reported signal 9 and recovered. The next process reloaded the original project, verified all seven objects and rendered it again with CPU Cycles and an OpenGL llvmpipe viewport. The capture reopened with all three frames and the same timestamps.
+- The guest passed on the first attempt in 641.4 seconds. It completed 21 successful launches for 20 switches, plus one interrupted launch. All 22 observations identified the same boot and selector PID 479 with start tick 2711. The session scope disappeared after every launch. The saved project SHA-256 stayed `41244b31e9e411322cd8923c219cafe0e87bc43cd192ca2ecaf1aaa1c5e6e2f1` and the capture stayed `0436ad5b7817063a737e306d95d102a89ec877e22822c5d75851bf47aa45d193`. The final render is in `22-blender/reopen/render-10.png`.
+- `python3 -B tests/vm/candidate.py out/i01/run-ido0yfcf out/q02/run-80zeb2ad` used the same `ISO` and `ISO_SHA256` as the run. The four Q02 scenarios passed on this exact ISO during A01. All 377 checksums passed in `out/i01/candidate-tmpvj4w6crd/`, including the ISO, raw samples, profile, lock, screenshots and recovered files. The private archive excludes firmware and writable VM disks. No release artifacts were published.
+- `make check` passed 129 Python and 38 Rust test executions. The optional Arch package query was ignored. `make build`, `make resolve`, the independent replacement catalog test (36 Rust executions) and REUSE lint (202 files) passed. See `out/i01/check.log`.
+- I checked all 22 Q01 reports with Opus's separate validator on `i01/benchmark-review` at `1b730b4`. All passed the format checks. Protocol mode correctly rejected the first short sample. See `out/i01/validation.log` and `out/i01/protocol.log`.
+- Git combined `9701618` and Opus's `1b730b4` without conflicts in a temporary checkout. The combined `make check` passed 190 Python and 38 Rust test executions with one optional Arch test ignored. REUSE lint passed for 205 files. See `out/i01/combined.log`. This verification left the branches separate.
+- The [README counter](README.md) follows the dependency tree through L03. It measures closed tickets. It cannot predict remaining effort or a release date.
+
+### Guest measurements
+
+The observer recorded 503 active scope samples and 22 one-second Q01 intervals immediately after closing or interrupting an application. Reported memory is total guest RAM minus available memory. CPU covers the whole guest. The guest exposed no VRAM measurements.
+
+| After return | Count | Mean | Median | Range |
+| --- | ---: | ---: | ---: | ---: |
+| Unavailable memory (MiB) | 22 | 269.4 | 268.9 | 253.9–292.0 |
+| CPU busy (%) | 22 | 3.71 | 0.50 | 0.00–22.61 |
+
+These samples include transition overhead. They have no settling period or matched Arch control. They do not establish steady-state performance, hardware compatibility, reboot persistence or public release readiness. D01 and H01 are now eligible. D01 uses disposable virtual disks. H01 needs a real test machine.
 
 ## Application profile integration
 
