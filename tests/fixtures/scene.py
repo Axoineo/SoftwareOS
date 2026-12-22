@@ -28,7 +28,7 @@ def aim(obj, target):
 
 
 def build():
-    bpy.ops.wm.read_factory_settings(use_empty=True)
+    """Populate an empty scene after the caller has initialized a fresh context."""
     scene = bpy.context.scene
     scene.name = "SoftwareOS P01"
     scene.world = bpy.data.worlds.new("Studio")
@@ -120,6 +120,7 @@ def main():
     frame = directory / "frame.png"
     if project.exists() or frame.exists():
         raise FileExistsError("Use a fresh output directory")
+    bpy.ops.wm.read_factory_settings(use_empty=True)
     build()
     bpy.ops.wm.save_as_mainfile(filepath=str(project), relative_remap=False)
     bpy.ops.wm.open_mainfile(filepath=str(project), load_ui=False, use_scripts=False)

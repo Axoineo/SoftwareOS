@@ -81,7 +81,7 @@ def screen(monitor, folder, label, expected, timeout, reject=()):
     frame = folder / f"{label}.png"
     wanted = [normalize(term) for term in expected]
     while True:
-        selector.request(monitor, "screendump", filename=frame.name, format="png")
+        selector.request(monitor, "screendump", filename=str(frame.resolve()), format="png")
         text = subprocess.check_output(
             ["tesseract", str(frame), "stdout", "-l", "eng", "--psm", "6"],
             text=True, stderr=subprocess.DEVNULL, timeout=15)
@@ -148,17 +148,39 @@ def overlay_disk(folder, label, inputs):
     return disk
 
 
+def overlay_path(guest):
+    """Return one literal absolute path for debugfs's command parser."""
+    if (not re.fullmatch(r"(/[a-zA-Z0-9_.-]+)+", str(guest))
+            or any(part in (".", "..") for part in str(guest).split("/"))):
+        raise ValueError(f"invalid overlay path {guest}")
+    return f"/{UPPER}{guest}"
+
+
+def present(disk, guest):
+    """Check for a previous output. debugfs can exit zero even on a broken disk."""
+    path = overlay_path(guest)
+    result = subprocess.run(["debugfs", "-R", f"stat {path}", str(disk)],
+                            env=dict(os.environ, LC_ALL="C"), capture_output=True,
+                            check=True, text=True, timeout=15)
+    if result.stdout.startswith("Inode:"):
+        return True
+    if result.stderr.rstrip().endswith(f"{path}: File not found by ext2_lookup"):
+        return False
+    raise RuntimeError(f"cannot check {path} on the overlay disk: {result.stderr.strip()}")
+
+
 def read_back(disk, folder, guest, verify, timeout):
     """Copy a file the guest saved out of the overlay disk and return verify(data).
 
     Writeback can lag behind the application, so retry until verify stops raising.
     """
+    path = overlay_path(guest)
     target = folder / Path(guest).name
     deadline = time.monotonic() + timeout
     while True:
         target.unlink(missing_ok=True)
-        subprocess.run(["debugfs", "-R", f"dump /{UPPER}{guest} {target}", str(disk)],
-                       check=True, capture_output=True)
+        subprocess.run(["debugfs", "-R", f"dump {path} {target.name}", str(disk.resolve())],
+                       cwd=folder, check=True, capture_output=True, timeout=15)
         try:
             return verify(target.read_bytes())
         except (OSError, ValueError, IndexError) as error:
@@ -180,10 +202,21 @@ def listed_number(folder, label, name):
 
 def start(monitor, folder, app_id, name):
     """Select and start one catalog entry from the selector on tty1."""
+    handshake(monitor)
+    select(monitor, folder, app_id, name)
+
+
+def handshake(monitor):
+    """Enable QMP exactly once per connected monitor."""
     if "QMP" not in selector.response(monitor):
         raise RuntimeError("invalid QMP greeting")
     selector.request(monitor, "qmp_capabilities")
-    screen(monitor, folder, "ready", ["ready", "uid 1000", name.lower(), "enter starts a session"], 360)
+
+
+def select(monitor, folder, app_id, name, ready_timeout=360):
+    """Start a catalog entry from an already connected guest at the selector."""
+    screen(monitor, folder, "ready",
+           ["ready", "uid 1000", name.lower(), "enter starts a session"], ready_timeout)
     type_text(monitor, listed_number(folder, "ready", name) + "\n")
     screen(monitor, folder, "selected", [f"selected {app_id}", "enter to start"], 15)
     press(monitor, "ret")
