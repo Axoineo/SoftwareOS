@@ -462,6 +462,12 @@ One clean `make check` run took 1.30 seconds with a largest child peak RSS of 18
 
 S01 covered workspace checks only. At its completion B01, C01 and P01 became dependency-ready.
 
+## H01 · Virtual USB boot
+
+**Partial check on 23 December 2026** · At `c324351` the I01 live ISO measured 2,278,014,976 bytes. Its copy matched SHA-256 `e71e54f851ff768412c7f20cb72335eb84bfcb99f7103e94a7a5d544b5d9e8ac` before padding with zeros to 16,000,000,000 bytes. QEMU presented the resulting sparse file as a read-only removable USB drive on an emulated xHCI controller. OVMF booted from USB and the live selector displayed both installed entries. No physical drive was accessed.
+
+The automated run did not pass. Tesseract read “Wireshark” as “Uireshark”. After visually checking the menu, I stopped the guest before the graphics step. See the private `out/h01/usb-llkmb_z2/` directory for `report.json`, `serial.log`, `ready.png`, `ready.txt` and `check.log`. The separate `make check` suite passed with 337 Python tests passing, one optional skip, 40 Rust tests passing and one optional query ignored. H01 remains open for a hardware-ready image and a physical graphics, hotplug and file workflow run.
+
 ## H01 · Hardware evidence report · Opus
 
 **22 December 2026** on `h01/hardware-evidence` from `8185c04`, following the brief in Codex's D01 handoff. [The report](tools/hardware.py) reads PCI IDs, bound and DRM drivers, declared and installed firmware, KMS cards and connectors, EDID and boot options from sysfs and procfs. It also reads the kernel log when that is permitted. `--watch` records DRM uevents and connector changes during a hotplug window. `--renderer` asks Mesa through EGL, in a child process, for each render node's OpenGL ES renderer. Each finding has a fixed severity and a category: unsupported, problem, missing-evidence or note. That keeps evidence the report could not observe separate from unsupported hardware. EDID serial numbers, DMI serials and disk UUIDs are never recorded. No application is named. The [handoff](docs/handoffs/H01.md) gives the interface, every finding code and the requests for Codex.
