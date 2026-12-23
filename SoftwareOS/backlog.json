@@ -193,7 +193,7 @@
     "title": "Persist user state",
     "work": "Configure authenticated login, first-boot identity, preference migration and bounded ephemeral storage.",
     "acceptance": "Two VM installs have distinct IDs. Projects and preferences survive reboot. Read-only or full data partition gives recoverable error.",
-    "status": "active"
+    "status": "done"
   },
   {
     "id": "I02",

@@ -7,7 +7,16 @@ SPDX-License-Identifier: CC-BY-4.0
 
 ## D03 · Installed login and persistence
 
-**In validation on 23 December 2026** · Codex reviewed Opus's `41ef015` in a separate checkout, verified the published `origin/d03/user-state` revision and merged it locally with `origin/main` at `b64e800`. See [the original store evidence](#d03--preference-state--opus), [integration handoff](docs/handoffs/D03.md#integration-response) and [ADR 0010](docs/adr/0010.md). The isolated store review ran 312 Python tests with one skip, passed 38 Rust tests and 36 alternate-catalog tests with the optional Arch query ignored, and passed REUSE for 221 files. See `out/d03/review.log`.
+**Passed on 23 December 2026** · Codex reviewed Opus's `41ef015` in a separate checkout, verified the published `origin/d03/user-state` revision and merged it locally with `origin/main` at `b64e800`. See [the original store evidence](#d03--preference-state--opus), [integration handoff](docs/handoffs/D03.md#integration-response) and [ADR 0010](docs/adr/0010.md). The isolated store review ran 312 Python tests with one skip, passed 38 Rust tests and 36 alternate-catalog tests with the optional Arch query ignored, and passed REUSE for 221 files. See `out/d03/review.log`.
+
+`make vm-state ACCEL=kvm` passed on the implementation in `a8c8ca5`. Both D02 targets matched the source SHA-256 and passed GPT inspection before the first UEFI boot. Each rejected an incorrect password and accepted its own disposable password at first login and again after shutdown. The maintenance guest checked the root-owned 0644 module, UID 1000 preferences and synthetic project, the exact `selector.order` value and a pinned catalog entry.
+
+| Installation | Machine ID digest prefix across both boots | Project and preferences | Full and read-only home |
+| --- | --- | --- | --- |
+| First | `fee0affef95acd39` | Preserved | Both commands returned 4 then 3. Writes recovered. |
+| Second | `3cf7d1a4c18b2a27` | Preserved | Both commands returned 4 then 3. Writes recovered. |
+
+Cross-checked the report against the build digest, separate VM UUIDs, login captures, four power-off logs and each pair of `save.log` and `recover.log` files. See `out/d03/qualification2.log` and `out/d03/run-zua_0rs2/report.json`. Both `ensure` and `set` left saved preferences intact during refusal. After recovery, each guest changed the order, read it back and restored it. These are isolated VM copies with shared partition IDs, one local account each and unencrypted data. Version migrations use synthetic fixtures. H01 still needs real hardware. I02 must verify actual installed application workflows.
 
 The initial installed selector correctly refused D01's symlink at `/var/lib/pacman`. D03 now bind-mounts the matching package database read-only there. The catalog still rejects symlinks. The review also added ownership and write-mode checks to the preference store's open files. The command allowlist test covers only the fixed Python interpreter and preference writer added here.
 
