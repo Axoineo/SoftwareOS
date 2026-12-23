@@ -11,10 +11,10 @@ pending := upgrade-test:R04 recovery-test:R04 release-check:L01
 unavailable := $(foreach pair,$(pending),$(firstword $(subst :, ,$(pair))))
 
 .PHONY: help setup prerequisites check check-plan format lint test build clean vm vm-selector vm-graphics vm-hardening vm-blender vm-wireshark smoke graphics-test resolve iso rebuild-check $(unavailable)
-.PHONY: bench fixtures fixtures-verify image vm-image progress
+.PHONY: bench fixtures fixtures-verify image vm-image installer-preview vm-installer progress
 
 help:
-	@echo "Installed VM: image vm-image"
+	@echo "Installed VM: image vm-image installer-preview vm-installer"
 	@echo "Update README: progress"
 	@echo "Development: bench setup check check-plan format lint test build clean vm vm-selector vm-graphics vm-hardening vm-blender vm-wireshark smoke graphics-test resolve iso rebuild-check"
 	@echo "Application fixtures: fixtures fixtures-verify"
@@ -102,6 +102,12 @@ image:
 
 vm-image:
 	$(PYTHON) tests/vm/installed_boot.py
+
+installer-preview:
+	$(PYTHON) tests/vm/installer.py
+
+vm-installer:
+	$(PYTHON) tests/vm/installer.py --test
 
 rebuild-check:
 	$(PYTHON) build/image.py --compare

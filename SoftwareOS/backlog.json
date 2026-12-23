@@ -181,7 +181,7 @@
     "title": "Implement installer preview",
     "work": "Add disk identity checks, preview, explicit confirmation and identity revalidation. VM-only integration initially.",
     "acceptance": "Wrong disk, changed ID, mounted device, cancellation and interrupted installation tested with disposable disks.",
-    "status": "todo"
+    "status": "done"
   },
   {
     "id": "D03",
@@ -193,7 +193,7 @@
     "title": "Persist user state",
     "work": "Configure authenticated login, first-boot identity, preference migration and bounded ephemeral storage.",
     "acceptance": "Two VM installs have distinct IDs. Projects and preferences survive reboot. Read-only or full data partition gives recoverable error.",
-    "status": "todo"
+    "status": "active"
   },
   {
     "id": "I02",

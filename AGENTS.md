@@ -7,6 +7,8 @@ SPDX-License-Identifier: CC-BY-4.0
 
 Use [ROADMAP.md](ROADMAP.md) for product direction, [ADR 0001](docs/adr/0001.md) for boundaries and [the backlog](SoftwareOS/backlog.json) for ticket dependencies. Check the working tree and preserve changes outside the requested task.
 
+Before starting or resuming work, fetch origin and check for new commits on `origin/main` and the task's upstream branch. Fast-forward where possible and integrate any newer merged work before continuing. Preserve local edits and other contributors' commits. Start new task branches from the updated main.
+
 Run `make check` from the repository root. Record actual results, limitations and evidence in [PROGRESS.md](PROGRESS.md). Follow the [development](DEVELOPMENT.md), [security](SECURITY.md) and [licensing](CONTRIBUTING.md) guides.
 
 Refresh the README release bar with `make progress` whenever ticket status or dependencies change. Commit the bar with the backlog and acceptance evidence. Count a ticket as done only when its acceptance checks pass.
