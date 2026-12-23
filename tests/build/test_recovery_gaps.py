@@ -1,0 +1,244 @@
+# SPDX-FileCopyrightText: Copyright © 2026 Axoineo
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+"""Recovery cases the D01 to D03 tests left uncovered. Temporary files only: no guest, device,
+mount, real account or image write."""
+
+from contextlib import redirect_stdout
+import io
+import os
+from pathlib import Path
+import shutil
+import sys
+import tempfile
+from types import SimpleNamespace
+import unittest
+from unittest.mock import patch
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path[:0] = [str(ROOT / "installer"), str(ROOT / "profiles/installed/state")]
+import identity
+import login
+import preferences
+import preview
+
+UNIT = 16  # Stands in for one MiB, as in the D02 transfer tests
+MACHINE = "0123456789abcdef0123456789abcdef"
+SECRET = "a disposable test value"
+SHADOW = "root:!:20000::::::\nlive:$y$j9T$salt$hash:20000:0:99999:7:::\n"
+
+
+class InterruptedInstall(unittest.TestCase):
+    """D02 discards incomplete disks. The installer itself must never mix two images."""
+
+    def setUp(self):
+        self.target = tempfile.TemporaryFile()
+        self.addCleanup(self.target.close)
+
+    def source(self, content):
+        stream = tempfile.TemporaryFile()
+        self.addCleanup(stream.close)
+        stream.write(content)
+        stream.flush()
+        return stream
+
+    def transfer(self, source, size):
+        with patch.object(preview, "MIB", UNIT), redirect_stdout(io.StringIO()):
+            preview.transfer(source.fileno(), self.target.fileno(), size)
+
+    def interrupt(self, source, size, failing_fsync):
+        calls = []
+
+        def fsync(fd):
+            calls.append(fd)
+            if len(calls) == failing_fsync:
+                raise OSError("power lost")
+
+        self.target.truncate(size)
+        with patch.object(preview.os, "fsync", fsync), self.assertRaises(OSError):
+            self.transfer(source, size)
+
+    def contents(self):
+        self.target.seek(0)
+        return self.target.read()
+
+    def test_retry_with_the_same_image_completes_an_exact_copy(self):
+        content = b"G" * UNIT + b"A" * 128 + bytes(64) + b"B" * 48 + b"T" * UNIT
+        source = self.source(content)
+        self.interrupt(source, len(content), 1)
+        partial = self.contents()
+        self.assertEqual(partial[:UNIT] + partial[-UNIT:], bytes(2 * UNIT))
+        self.assertTrue(any(partial))
+        self.transfer(source, len(content))
+        self.assertEqual(self.contents(), content)
+
+    def test_retry_with_another_image_is_refused_before_any_header(self):
+        size = 2 * UNIT + 256
+        old = self.source(b"G" * UNIT + b"O" * 256 + b"T" * UNIT)
+        self.interrupt(old, size, 1)
+        before = self.contents()
+        new = self.source(b"H" * UNIT + bytes(256) + b"U" * UNIT)
+        with self.assertRaisesRegex(preview.Refused, "readback"):
+            self.transfer(new, size)
+        after = self.contents()
+        self.assertEqual(after[:UNIT] + after[-UNIT:], bytes(2 * UNIT))
+        self.assertEqual(after, before)
+
+    def test_retry_after_a_partial_header_write_is_refused(self):
+        content = b"G" * UNIT + b"A" * 256 + b"T" * UNIT
+        source = self.source(content)
+        # The third flush follows the backup header. The primary header is never written.
+        self.interrupt(source, len(content), 3)
+        partial = self.contents()
+        self.assertEqual(partial[:UNIT], bytes(UNIT))
+        self.assertEqual(partial[-UNIT:], b"T" * UNIT)
+        with self.assertRaisesRegex(preview.Refused, "existing-data"):
+            self.transfer(source, len(content))
+        self.assertEqual(self.contents(), partial)
+
+
+class Enrollment(unittest.TestCase):
+    """First-boot account enrollment on the installed state partition."""
+
+    def setUp(self):
+        self.folder = folder = Path(tempfile.mkdtemp(prefix="enrollment-"))
+        self.addCleanup(shutil.rmtree, folder)
+        self.run_folder = folder / "run"
+        self.run_folder.mkdir()
+        self.state = folder / "var/lib/softwareos/account"
+        self.state.parent.mkdir(parents=True)
+        self.mounts, self.prompts = [], 0
+        self.machine, self.cmdline = MACHINE, "ro softwareos.login"
+        self.euid, self.mounted, self.tty = 0, True, True
+        self.fail_rename = False
+
+    def provision(self):
+        original_read, original_rename = Path.read_text, Path.rename
+        real_temporary = tempfile.TemporaryDirectory
+
+        def read(path, *args, **kwargs):
+            if str(path) == "/proc/cmdline":
+                return self.cmdline
+            if str(path) == "/etc/machine-id":
+                return self.machine + "\n"
+            self.assertTrue(Path(path).is_relative_to(self.folder), path)
+            return original_read(path, *args, **kwargs)
+
+        def rename(path, target):
+            if self.fail_rename and Path(target) == self.state:
+                raise OSError("power lost")
+            return original_rename(path, target)
+
+        def temporary(dir=None):
+            return real_temporary(dir=self.run_folder if dir == "/run" else dir)
+
+        def copyfile(source, target):
+            self.assertIn(str(source), ("/etc/shadow", "/etc/passwd", "/etc/login.defs"))
+            Path(target).write_text("root:!:20000::::::\nlive:!:20000::::::\n"
+                                    if str(source) == "/etc/shadow" else "")
+
+        def run(args, **kwargs):
+            if args[0] == "/usr/bin/chpasswd":
+                self.assertEqual(kwargs["input"], f"live:{SECRET}\n")
+                (Path(args[2]) / "etc/shadow").write_text(SHADOW)
+            else:
+                self.mounts.append(args)
+
+        def password():
+            self.prompts += 1
+            return SECRET
+
+        staging = SimpleNamespace(TemporaryDirectory=temporary)
+        with patch.object(identity, "STATE", self.state), \
+                patch.object(Path, "read_text", read), patch.object(Path, "rename", rename), \
+                patch.object(identity, "tempfile", staging), \
+                patch.object(identity, "shutil", SimpleNamespace(copyfile=copyfile)), \
+                patch.object(identity, "subprocess", SimpleNamespace(run=run)), \
+                patch.object(identity, "password", password), \
+                patch.object(identity.os, "geteuid", return_value=self.euid), \
+                patch.object(identity.os, "isatty", return_value=self.tty), \
+                patch.object(identity.os.path, "ismount", return_value=self.mounted), \
+                patch.object(identity.os, "sync"):
+            identity.provision()
+
+    def bind(self):
+        return ["/usr/bin/mount", "--bind", "-o", "ro", self.state / "shadow", "/etc/shadow"]
+
+    def test_first_boot_enrolls_once(self):
+        self.provision()
+        self.assertEqual(self.prompts, 1)
+        self.assertEqual(sorted(path.name for path in self.state.iterdir()),
+                         ["machine-id", "shadow"])
+        self.assertEqual((self.state / "shadow").read_text(), SHADOW)
+        self.assertEqual((self.state / "machine-id").read_text(), MACHINE + "\n")
+        self.assertEqual(self.mounts, [self.bind()])
+        self.assertEqual(list(self.run_folder.iterdir()), [])
+        self.provision()
+        self.assertEqual(self.prompts, 1)
+
+    def test_crash_before_commit_enrolls_again_on_next_boot(self):
+        """A power cut leaves only a staging folder. The rename is the commit point."""
+        stale = self.state.parent / "tmpstale1"
+        stale.mkdir()
+        (stale / "shadow").write_text("live:$y$stale:20000::::::\n")
+        self.fail_rename = True
+        with self.assertRaisesRegex(OSError, "power lost"):
+            self.provision()
+        self.assertFalse(self.state.exists())
+        self.assertEqual(self.mounts, [])
+        self.fail_rename = False
+        self.provision()
+        self.assertEqual(self.prompts, 2)
+        self.assertEqual((self.state / "shadow").read_text(), SHADOW)
+        self.assertEqual(self.mounts, [self.bind()])
+        # Leftover staging folders are ignored, not removed.
+        self.assertEqual((stale / "shadow").read_text(), "live:$y$stale:20000::::::\n")
+
+    def test_refuses_before_prompting_writing_or_mounting(self):
+        cases = {"euid": [1000], "cmdline": ["ro", "ro softwareos.login=0"],
+                 "mounted": [False], "tty": [False],
+                 "machine": ["", "0" * 32, MACHINE.upper(), MACHINE[:-1], MACHINE + "0",
+                             "uninitialized"]}
+        for name, values in cases.items():
+            for value in values:
+                with self.subTest(name=name, value=value):
+                    self.setUp()
+                    setattr(self, name, value)
+                    with self.assertRaises(RuntimeError):
+                        self.provision()
+                    self.assertEqual((self.prompts, self.mounts), (0, []))
+                    self.assertFalse(self.state.exists())
+
+    def test_damaged_account_state_is_never_reenrolled_or_mounted(self):
+        self.state.mkdir()
+        (self.state / "shadow").write_text(SHADOW)
+        with self.assertRaises(FileNotFoundError):
+            self.provision()
+        self.assertEqual((self.prompts, self.mounts), (0, []))
+        self.assertEqual(sorted(path.name for path in self.state.iterdir()), ["shadow"])
+
+
+class LoginFallback(unittest.TestCase):
+    """A preference folder that cannot be opened must not block the session."""
+
+    def test_store_errors_start_the_selector_with_defaults(self):
+        for code, notice in (("unsafe", login.NOTICES["unsafe"]),
+                             ("failed", "Could not save preferences.")):
+            with self.subTest(code=code), \
+                    patch.object(os, "getuid", return_value=1000), \
+                    patch.object(os, "geteuid", return_value=1000), \
+                    patch.object(os, "ttyname", return_value="/dev/tty1"), \
+                    patch.object(os, "execv") as launch, patch.dict(os.environ, clear=True), \
+                    patch.object(sys, "path", sys.path.copy()), \
+                    patch.object(preferences, "Store",
+                                 side_effect=preferences.StateError(code, "\x1b[2J folder")):
+                login.main()
+                launch.assert_called_once_with("/usr/bin/softwareos-selector",
+                                               ["softwareos-selector"])
+                self.assertEqual(os.environ["SOFTWAREOS_NOTICE"], notice)
+                self.assertEqual(os.environ["SOFTWAREOS_ORDER"], "catalog")
+                self.assertEqual(os.environ["SOFTWAREOS_PINS"], "")
+
+
+if __name__ == "__main__":
+    unittest.main()

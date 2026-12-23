@@ -515,3 +515,13 @@ S01 covered workspace checks only. At its completion B01, C01 and P01 became dep
 `make check` passed 364 Python tests (26 new, with 2 expected failures and the opt-in live EGL test skipped) and 40 Rust tests, with the optional Arch query ignored. `python3 -B tests/build/independent.py` passed 38 Rust tests. REUSE lint passed for 241 files. Rust and REUSE ran from the main checkout's private `out/tooling/` at the lowest CPU and I/O priority with a private `TMPDIR`. Logs are in `out/h01-edge/` in this worktree.
 
 **Gaps** — Synthetic layouts only. The EGL probe and netlink bodies are still covered only by the opt-in live test and a physical run. H01 remains open.
+
+## I02 · Recovery matrix · Opus
+
+**24 December 2026** on `i02/recovery-plan` from `62e2243`, item 3 of the standing Opus assignment on the coordination board and preparation for I02. [The recovery matrix](docs/installation/recovery-matrix.md) maps each credible failure of the D01 disk, the D02 installer and D03 login and state to its evidence, the effect on data, the gaps and a check that repeats on disposable media. It proposes six guest checks for I02 and lists eight gaps for review, led by the lack of any way to reach `/home` after a root verification failure. The [handoff](docs/handoffs/I02-recovery.md) holds the requests for Codex.
+
+**Unit evidence** — 8 new tests cover recovery paths no existing test reached. A retry after an interrupted install completes an exact copy with the same image, and stops before any header with another image or after a partial header write. A first-boot enrollment cut before its commit enrolls again. 11 failed preconditions or damaged account state refuse before any prompt, write or mount. Login falls back to defaults when the preference store cannot open its folder. Each of 11 faults planted in scratch copies of the product code passed the existing D02 and D03 suites and failed the new file.
+
+`make check` passed 421 Python tests (8 new, with 2 expected failures and the opt-in live EGL test skipped) and 40 Rust tests, with the optional Arch query ignored. `python3 -B tests/build/independent.py` passed 38 Rust tests. REUSE lint found 250 of 250 files compliant.
+
+**Gaps** — No guest ran. The proposed guest checks and the product decisions in the handoff are open. I02 stays open until D02, D03 and H01 pass and its own recovery tests run.
