@@ -49,7 +49,7 @@ The review does not rerun `analyse()`, which would tie it to one version of the 
 
 These catch damage, version skew and careless edits. A careful forger can edit a report consistently, so the review is not authentication. The reviewed tool digest and the operator's photographs remain the provenance.
 
-The optional `other_device` flag on kernel log firmware failures, which Codex's uncommitted `h01/live-hardware` work adds, is accepted: such a failure needs no finding and does not block. Older reports raise `firmware-load-failed` for every failure, which blocks, as a test shows.
+The optional `other_device` flag on kernel log firmware failures, which `f5734c8` on Codex's unmerged `h01/live-hardware` adds, is accepted: such a failure needs no finding and does not block. A failure that names no device raises `firmware-load-failed` with or without that change and blocks, as a test shows. In a throwaway merge with that branch at `c1e3968`, a report from the changed tool with another device's firmware failure was reviewed as complete. The first version of this test assumed the older tool and failed there, so a second commit changes its input. The checker did not change.
 
 ## Reasons
 

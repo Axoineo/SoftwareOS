@@ -283,10 +283,11 @@ class Complete(Evidence):
         self.expect(report, "COMPLETE", "kernel-drm-errors")
 
     def test_firmware_failure_of_another_device_does_not_block(self):
-        # tools/hardware.py may mark failures attributed to another PCI function. Older
-        # reports raise firmware-load-failed for every failure, which blocks instead.
-        self.machine.write("dev/kmsg", KMSG + "3,2,2,-;iwlwifi 0000:02:00.0: Direct firmware "
-                           "load for iwlwifi-so-a0-gf-a0-89.ucode failed with error -2\n")
+        # A failure that names no device raises firmware-load-failed and blocks. A report may
+        # instead attribute one to another PCI function, without a finding. The log line names
+        # no device, so this holds with or without that change to tools/hardware.py.
+        self.machine.write("dev/kmsg", KMSG + "3,2,2,-;Direct firmware load for "
+                           "iwlwifi-so-a0-gf-a0-89.ucode failed with error -2\n")
         _, card = self.machine.intel()
         report = self.collect(self.cycle(card / "card1-HDMI-A-1", [kernel_event(95)]))
         self.expect(report, "INCOMPLETE", "firmware-load-failed", "report-not-passed")
