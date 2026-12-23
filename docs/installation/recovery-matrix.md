@@ -15,7 +15,7 @@ SPDX-License-Identifier: CC-BY-4.0
 | `system-a` | 8192 | `/` read-only through `/dev/mapper/root` | The verified root | D01 build |
 | `verity-a` | 128 | — | The dm-verity hash tree. The UKI holds the root hash. | D01 build |
 | `system-b`, `verity-b` | 8192, 128 | — | Empty. No update writes them yet. | Nothing |
-| `state` | 512 | `/var`, `nosuid,nodev` | `/var/lib/softwareos/account` with the password hash and machine ID, the journal | First boot |
+| `state` | 512 | `/var`, `nosuid,nodev` | `/var/lib/softwareos/account` with the password hash and machine ID, login records. No journal, see [gap 8](#gaps-for-review). | First boot |
 | `home` | the rest | `/home`, `nosuid,nodev` | `~/.config/softwareos` preferences and projects | The session account |
 | tmpfs | 256 | `/tmp` | Ephemeral files | Applications |
 
@@ -66,7 +66,7 @@ The minimum disk is 18178 MiB ([`build/disk.py`](../../build/disk.py)). `/var` a
 | Machine ID changes, such as a new VM UUID | Refused with "Restore the original VM UUID". `test_reboot_requires_same_machine_and_does_not_reenroll` | Account and home kept | No guest boots with a changed UUID | Unit. Proposed guest: second boot with another `-uuid` |
 | Account state damaged | A missing machine ID file fails without re-enrolling or mounting. `test_damaged_account_state_is_never_reenrolled_or_mounted`. A missing `shadow` is caught only because the bind mount fails. | Account kept as it is. `/home` untouched. | No repair procedure | Unit. Proposed guest below |
 | Password forgotten | No reset. Root is locked and rescue is masked. | Home intact but unreachable from the installed system | No recovery path | Proposed guest below |
-| `/var` full or its file system damaged | Not tested. Enrollment would fail to write, and login needs the identity service. | Probably kept | No test of first boot with a full or damaged `/var` | Proposed guest: fill a copy's `state` partition before first boot |
+| `/var` full, read-only or its file system damaged | At first boot the identity service fails closed. Nothing is mounted, no password hash is left behind and the next boot after repair enrolls. Getty requires the service, so there is no login meanwhile. A new disk has no `/var/lib/softwareos`, so a read-only `/var`, or one without room for that folder, fails before the password prompt. Any later failure comes after the prompt. `test_full_or_read_only_var_fails_closed_and_enrolls_after_repair`. Once enrolled, the service writes nothing to `/var`. `test_enrolled_account_needs_no_write_to_var` | Kept | The error reaches only the journal, which is lost at power-off. A damaged `/var` file system is untested. | Unit. Proposed guest: fill a copy's `state` partition before first boot |
 
 ## Preferences and projects on `/home` (D03)
 
@@ -107,7 +107,7 @@ These follow the pattern of the D03 maintenance guest: boot the isolated D02 ins
 1. **Forgotten password** — On a copy of an enrolled installation, remove `/var/lib/softwareos/account` from the maintenance guest. Boot alone and expect the first-boot prompt, a new password and the old project and preferences under `/home/live`. This would document the only account recovery the current code allows.
 2. **Interrupted header write** — Stop the installer after the backup header. Expect `sfdisk` to report the state, a retry to fail with `existing-data` and the runner to discard the disk.
 3. **Retry after a body interruption** — Retry on the same target with the same image and expect the full-disk digest to match. With another image expect `readback`.
-4. **Full or damaged `/var` or `/home` at boot** — Fill or damage the partition on a copy, boot alone and record what tty1 and the journal show.
+4. **Full or damaged `/var` or `/home` at boot** — Fill or damage the partition on a copy, boot alone and record what tty1 shows. The installed journal is in memory only, so nothing of it can be read after power-off.
 5. **Damaged hash tree or UKI** — Change one block of `verity-a` or one byte of the UKI on a copy and require a refusal before switch-root.
 6. **Changed VM UUID** — Boot an enrolled copy with another `-uuid` and expect the identity refusal and an intact home.
 
@@ -122,6 +122,6 @@ In order of risk to user data:
 5. **No rollback slot.** Slot B is empty until an update design is accepted.
 6. **Partial header installs.** The runner discards them, but a disk with only the backup header is complete apart from the primary header.
 7. **Leftovers.** Abandoned enrollment folders keep root-only password hashes. Damaged preference copies and build folders accumulate.
-8. **Silent identity failures.** The identity service's errors reach the journal, not tty1.
+8. **Errors that cannot be read.** The identity service's errors reach the journal, not tty1. The journal is lost at power-off, because the installed root keeps the live system's [`Storage=volatile`](../../profiles/live/airootfs/etc/systemd/journald.conf.d/softwareos.conf). After a failed boot or login, nothing on the disk shows why.
 
 Each gap is for Codex or the maintainer to accept, fix or schedule. This document changes no product file.

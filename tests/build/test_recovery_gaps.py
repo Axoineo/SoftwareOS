@@ -5,10 +5,12 @@
 mount, real account or image write."""
 
 from contextlib import redirect_stdout
+import errno
 import io
 import os
 from pathlib import Path
 import shutil
+import stat
 import sys
 import tempfile
 from types import SimpleNamespace
@@ -105,15 +107,20 @@ class Enrollment(unittest.TestCase):
         self.addCleanup(shutil.rmtree, folder)
         self.run_folder = folder / "run"
         self.run_folder.mkdir()
+        # The image does not ship /var/lib/softwareos, so a new disk starts without it.
         self.state = folder / "var/lib/softwareos/account"
-        self.state.parent.mkdir(parents=True)
+        self.state.parent.parent.mkdir(parents=True)
         self.mounts, self.prompts = [], 0
         self.machine, self.cmdline = MACHINE, "ro softwareos.login"
         self.euid, self.mounted, self.tty = 0, True, True
         self.fail_rename = False
+        # Errors for a full or read-only /var: creating the missing folder, creating the
+        # staging folder inside it, and the nth fsync.
+        self.folder_error = self.staging_error = self.full_after = None
 
     def provision(self):
         original_read, original_rename = Path.read_text, Path.rename
+        original_mkdir = Path.mkdir
         real_temporary = tempfile.TemporaryDirectory
 
         def read(path, *args, **kwargs):
@@ -129,8 +136,25 @@ class Enrollment(unittest.TestCase):
                 raise OSError("power lost")
             return original_rename(path, target)
 
+        def mkdir(path, *args, **kwargs):
+            # An existing folder reports EEXIST even on a read-only file system.
+            if self.folder_error and path == self.state.parent and not path.exists():
+                raise OSError(self.folder_error, os.strerror(self.folder_error))
+            return original_mkdir(path, *args, **kwargs)
+
         def temporary(dir=None):
+            if self.staging_error and dir == self.state.parent:
+                raise OSError(self.staging_error, os.strerror(self.staging_error))
             return real_temporary(dir=self.run_folder if dir == "/run" else dir)
+
+        synced = []
+        real_fsync = os.fsync
+
+        def fsync(fd):
+            synced.append(fd)
+            if self.full_after is not None and len(synced) >= self.full_after:
+                raise OSError(errno.ENOSPC, os.strerror(errno.ENOSPC))
+            return real_fsync(fd)
 
         def copyfile(source, target):
             self.assertIn(str(source), ("/etc/shadow", "/etc/passwd", "/etc/login.defs"))
@@ -151,12 +175,14 @@ class Enrollment(unittest.TestCase):
         staging = SimpleNamespace(TemporaryDirectory=temporary)
         with patch.object(identity, "STATE", self.state), \
                 patch.object(Path, "read_text", read), patch.object(Path, "rename", rename), \
+                patch.object(Path, "mkdir", mkdir), \
                 patch.object(identity, "tempfile", staging), \
                 patch.object(identity, "shutil", SimpleNamespace(copyfile=copyfile)), \
                 patch.object(identity, "subprocess", SimpleNamespace(run=run)), \
                 patch.object(identity, "password", password), \
                 patch.object(identity.os, "geteuid", return_value=self.euid), \
                 patch.object(identity.os, "isatty", return_value=self.tty), \
+                patch.object(identity.os, "fsync", fsync), \
                 patch.object(identity.os.path, "ismount", return_value=self.mounted), \
                 patch.object(identity.os, "sync"):
             identity.provision()
@@ -171,6 +197,7 @@ class Enrollment(unittest.TestCase):
                          ["machine-id", "shadow"])
         self.assertEqual((self.state / "shadow").read_text(), SHADOW)
         self.assertEqual((self.state / "machine-id").read_text(), MACHINE + "\n")
+        self.assertEqual(stat.S_IMODE(self.state.parent.stat().st_mode), 0o700)
         self.assertEqual(self.mounts, [self.bind()])
         self.assertEqual(list(self.run_folder.iterdir()), [])
         self.provision()
@@ -179,7 +206,7 @@ class Enrollment(unittest.TestCase):
     def test_crash_before_commit_enrolls_again_on_next_boot(self):
         """A power cut leaves only a staging folder. The rename is the commit point."""
         stale = self.state.parent / "tmpstale1"
-        stale.mkdir()
+        stale.mkdir(parents=True)
         (stale / "shadow").write_text("live:$y$stale:20000::::::\n")
         self.fail_rename = True
         with self.assertRaisesRegex(OSError, "power lost"):
@@ -207,10 +234,49 @@ class Enrollment(unittest.TestCase):
                     with self.assertRaises(RuntimeError):
                         self.provision()
                     self.assertEqual((self.prompts, self.mounts), (0, []))
-                    self.assertFalse(self.state.exists())
+                    self.assertFalse(self.state.parent.exists())
+
+    def test_full_or_read_only_var_fails_closed_and_enrolls_after_repair(self):
+        """On a new disk the folder for the account is the first write, so a full or read-only
+        /var fails before the password prompt. Once the folder exists the prompt comes first.
+        Getty requires this service, so there is no login until /var is repaired."""
+        self.assertNotIn("var/lib/softwareos", (ROOT / "build/installed.py").read_text())
+        cases = (("new disk, read-only", False, "folder_error", errno.EROFS, 0),
+                 ("new disk, full", False, "folder_error", errno.ENOSPC, 0),
+                 ("new disk, room for the folder only", False, "full_after", 1, 1),
+                 ("folder exists, read-only", True, "staging_error", errno.EROFS, 1),
+                 ("folder exists, full", True, "staging_error", errno.ENOSPC, 1),
+                 ("folder exists, full at the hash", True, "full_after", 1, 1),
+                 ("folder exists, full at the machine ID", True, "full_after", 2, 1))
+        for name, exists, fault, value, prompts in cases:
+            with self.subTest(name=name):
+                self.setUp()
+                if exists:
+                    self.state.parent.mkdir()
+                setattr(self, fault, value)
+                with self.assertRaises(OSError) as raised:
+                    self.provision()
+                self.assertIn(raised.exception.errno, (errno.ENOSPC, errno.EROFS))
+                self.assertEqual((self.prompts, self.mounts), (prompts, []))
+                left = [path for path in self.state.parent.parent.rglob("*")
+                        if path != self.state.parent]
+                self.assertEqual((left, list(self.run_folder.iterdir())), ([], []))
+                setattr(self, fault, None)
+                self.provision()
+                self.assertEqual(self.prompts, prompts + 1)
+                self.assertEqual((self.state / "shadow").read_text(), SHADOW)
+                self.assertEqual(self.mounts, [self.bind()])
+
+    def test_enrolled_account_needs_no_write_to_var(self):
+        """After enrollment the service only reads /var, so a full one does not stop it."""
+        self.provision()
+        self.folder_error = self.staging_error = errno.ENOSPC
+        self.full_after = 1
+        self.provision()
+        self.assertEqual((self.prompts, self.mounts), (1, [self.bind(), self.bind()]))
 
     def test_damaged_account_state_is_never_reenrolled_or_mounted(self):
-        self.state.mkdir()
+        self.state.mkdir(parents=True)
         (self.state / "shadow").write_text(SHADOW)
         with self.assertRaises(FileNotFoundError):
             self.provision()
