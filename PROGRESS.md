@@ -515,3 +515,15 @@ S01 covered workspace checks only. At its completion B01, C01 and P01 became dep
 `make check` passed 364 Python tests (26 new, with 2 expected failures and the opt-in live EGL test skipped) and 40 Rust tests, with the optional Arch query ignored. `python3 -B tests/build/independent.py` passed 38 Rust tests. REUSE lint passed for 241 files. Rust and REUSE ran from the main checkout's private `out/tooling/` at the lowest CPU and I/O priority with a private `TMPDIR`. Logs are in `out/h01-edge/` in this worktree.
 
 **Gaps** — Synthetic layouts only. The EGL probe and netlink bodies are still covered only by the opt-in live test and a physical run. H01 remains open.
+
+## I02 · Paired benchmark check · Opus
+
+**24 December 2026** on `i02/benchmark-pairs` from `62e2243`, a self-identified gap after the standing Opus list. I02 compares installed and live performance, and the report validator checks one report at a time. [The paired check](tools/compare_benchmarks.py) validates two groups of Q01 reports with the merged validator. It then requires the same sampler settings, target, hardware, conditions and workload, as [BENCHMARKS.md](BENCHMARKS.md) asks, and one software configuration per group. Report means are compared without thresholds. A metric is marked for investigation only when five or more trials per group separate by over 5 %. The [handoff](docs/handoffs/I02-bench-pairs.md) gives the rules and verdicts.
+
+**Unit evidence** — 37 new tests start from a 120-interval report written by the real sampler on the validator's fake host. They cover each mismatch, gap and note, duplicate and invalid reports, group statistics, escaped hostile text, a single read per report and the command line. All 39 faults planted in a scratch copy of the tool were caught, 4 of them after new tests.
+
+**Saved reports** — The 12 Blender and 10 Wireshark selector reports of the I01 guest run are `UNCONFIRMED` because no control was recorded. The Q01 host run against an I01 guest report is `INCOMPARABLE` on settings, sampler, target and memory. The files were read in place and left unchanged.
+
+`make check` passed 450 Python tests (37 new, with 2 expected failures and the opt-in live EGL test skipped) and 40 Rust tests, with the optional Arch query ignored. `python3 -B tests/build/independent.py` passed 38 Rust tests. REUSE lint found 250 of 250 files compliant.
+
+**Gaps** — No existing report records the controls, so no pair is comparable yet. No guest or timed run took place, and this is not a performance result.
