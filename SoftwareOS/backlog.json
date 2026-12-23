@@ -157,7 +157,7 @@
     "title": "Qualify GPU stacks",
     "work": "Record reference PCI IDs, driver matrices, firmware, KMS behavior and hotplug. Check at least one supported real PC.",
     "acceptance": "A physical machine passes qualified graphics and file workflows on the selected profile. Record unsupported devices and GPU limitations.",
-    "status": "todo"
+    "status": "active"
   },
   {
     "id": "D01",
@@ -169,7 +169,7 @@
     "title": "Build installed root and layout",
     "work": "Implement make image, GPT planner, state mounts, verity and UKI generation with test keys.",
     "acceptance": "Empty disposable VM disk boots read-only root with writable home. Undersized disk rejected. Root modification detected.",
-    "status": "todo"
+    "status": "done"
   },
   {
     "id": "D02",

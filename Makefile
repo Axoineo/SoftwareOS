@@ -7,14 +7,15 @@ export PYTHONDONTWRITEBYTECODE := 1
 CARGO_FLAGS := --workspace --locked --offline
 
 # Replace each entry with a real, tested recipe in its owning ticket.
-pending := image:D01 \
-           upgrade-test:R04 recovery-test:R04 release-check:L01
+pending := upgrade-test:R04 recovery-test:R04 release-check:L01
 unavailable := $(foreach pair,$(pending),$(firstword $(subst :, ,$(pair))))
 
 .PHONY: help setup prerequisites check check-plan format lint test build clean vm vm-selector vm-graphics vm-hardening vm-blender vm-wireshark smoke graphics-test resolve iso rebuild-check $(unavailable)
-.PHONY: bench fixtures fixtures-verify
+.PHONY: bench fixtures fixtures-verify image vm-image progress
 
 help:
+	@echo "Installed VM: image vm-image"
+	@echo "Update README: progress"
 	@echo "Development: bench setup check check-plan format lint test build clean vm vm-selector vm-graphics vm-hardening vm-blender vm-wireshark smoke graphics-test resolve iso rebuild-check"
 	@echo "Application fixtures: fixtures fixtures-verify"
 	@echo "Unavailable (target:ticket): $(pending)"
@@ -30,6 +31,9 @@ prerequisites:
 	@cargo clippy --version
 
 check: prerequisites check-plan lint test
+
+progress:
+	$(PYTHON) tools/release_progress.py --write
 
 check-plan:
 	$(PYTHON) tools/check_licenses.py
@@ -92,6 +96,12 @@ resolve:
 
 iso:
 	$(PYTHON) build/image.py
+
+image:
+	unshare --map-auto --map-root-user --net -- $(PYTHON) build/installed.py
+
+vm-image:
+	$(PYTHON) tests/vm/installed_boot.py
 
 rebuild-check:
 	$(PYTHON) build/image.py --compare
