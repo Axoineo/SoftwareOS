@@ -511,3 +511,13 @@ The automated run did not pass. Tesseract read “Wireshark” as “Uireshark�
 `make check` passed 345 Python tests (7 new, with the opt-in live EGL test skipped) and 40 Rust tests, with the optional Arch query ignored. `python3 -B tests/build/independent.py` passed 38 Rust tests. REUSE lint passed for 242 files. Rust and REUSE ran from the main checkout's private `out/tooling/` at the lowest CPU and I/O priority with a private `TMPDIR`. Logs are in `out/h01-checklist/` in this worktree.
 
 **Gaps** — The procedure has not run on a physical PC. Steps 3 and 4 wait for a way to run the report in the live session, which Codex is integrating. H01 remains open until a documented physical PC passes the graphics and file workflows on the selected profile.
+
+## H01 · Report coverage gaps · Opus
+
+**23 December 2026** on `h01/edge-cases` from `c324351`, item 3 of the [standing Opus queue](docs/handoffs/README.md#standing-queue-for-opus). A line-coverage trace, the findings table and planted faults showed report paths the main tests never ran: 12 of the 21 drivers in the support table, `gpu-basic`, `no-pci-display-controller`, reported firmware versions, an unknown kernel release, kernel log read errors, dropped hotplug events, parts of the summary text and the `--output` folder check. [26 new tests](tests/build/test_hardware_edge_cases.py) cover them with synthetic inputs and check the H01 findings table and driver lists against the code. The report is unchanged. The [handoff](docs/handoffs/H01-edge-cases.md) proposes two report changes, held as expected failures: Wi-Fi and other non-GPU firmware failures should not fail the GPU report, and USB display adapters should not be attributed to the USB controller.
+
+**Unit evidence** — The new file passes with the 2 expected failures. Of 26 faults planted in a copy of the report, the new file caught all 26 and the main suite missed 24. A wrong severity in the findings table was caught by the new file and missed by the main suite.
+
+`make check` passed 364 Python tests (26 new, with 2 expected failures and the opt-in live EGL test skipped) and 40 Rust tests, with the optional Arch query ignored. `python3 -B tests/build/independent.py` passed 38 Rust tests. REUSE lint passed for 241 files. Rust and REUSE ran from the main checkout's private `out/tooling/` at the lowest CPU and I/O priority with a private `TMPDIR`. Logs are in `out/h01-edge/` in this worktree.
+
+**Gaps** — Synthetic layouts only. The EGL probe and netlink bodies are still covered only by the opt-in live test and a physical run. H01 remains open.
