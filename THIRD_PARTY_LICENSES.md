@@ -58,6 +58,10 @@ No crate source is vendored. Before shipping a linked runtime, collect the selec
 | [Wireshark](https://www.wireshark.org/docs/wsug_html_chunked/ChIntroLicense.html) | A02 offline analysis | GPL-2.0-or-later, review bundled libraries separately |
 | TShark from Arch wireshark-cli | Optional offline P01 verification | TShark 5.0.0 reports GPL-2.0-or-later. The Arch 5.0.0-1 package declares GPL-2.0-only. Reconcile the package and component notices before redistribution. |
 | [Archiso](https://gitlab.archlinux.org/archlinux/archiso) | Stock baseline builder and profile | GPL-3.0-or-later |
+| Bubblewrap, erofs-utils and mkinitcpio | D01 isolated initramfs and root extraction | LGPL-2.1-or-later for Bubblewrap, Apache-2.0 and GPL-2.0-or-later for erofs-utils, GPL-2.0-only for mkinitcpio |
+| util-linux, e2fsprogs, cryptsetup and mtools | GPT, ext4, dm-verity and EFI filesystem tools | util-linux carries component-specific GPL, LGPL, BSD, ISC and public domain terms. e2fsprogs carries GPL, LGPL and MIT terms. Arch declares GPL-2.0-or-later for cryptsetup and GPL-3.0-or-later for mtools. |
+| systemd-ukify, OpenSSL and sbsigntools | Worker-only UKI assembly and disposable test signatures | LGPL-2.1-or-later, Apache-2.0 and GPL-3.0-or-later respectively |
+| systemd-boot, EFI stub and systemd initramfs components | D01 development disk | From the [locked systemd package](locks/arch-x86_64.json). It declares LGPL-2.1-or-later, CC0-1.0, GPL-2.0-or-later and MIT-0. Retain component-specific notices and account for all copies on the EFI partition and in the initramfs. |
 | [Tesseract](https://github.com/tesseract-ocr/tesseract) and [English model](https://github.com/tesseract-ocr/tessdata) | Host-only recognition of VM screenshots | Arch packages report Apache. Preserve model and tool notices if redistributed. |
 | [QEMU](https://www.qemu.org/) | Disposable VM tests | GPL-2.0-only and component-specific licenses, including GPL-2.0-or-later, LGPL, BSD and MIT |
 | [EDK II OVMF](https://github.com/tianocore/edk2) | UEFI firmware and variable template | Arch package lists BSD-2-Clause-Patent, Apache-2.0 and MIT |

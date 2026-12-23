@@ -52,22 +52,27 @@ def verify_iso(iso, expected):
     return actual
 
 
-def qemu_command(iso, rom, variables, accel):
+def qemu_command(media, rom, variables, accel, *, installed=False):
     if accel not in ("tcg", "kvm"):
         raise ValueError("ACCEL must be tcg or kvm")
     # QEMU parses commas as option separators, even without a shell.
     def drive(path):
         return str(path).replace(",", ",,")
 
+    if installed:
+        target = f"if=virtio,format=raw,snapshot=on,file={drive(media)}"
+    else:
+        target = f"if=ide,media=cdrom,format=raw,readonly=on,file={drive(media)}"
     return [
         "qemu-system-x86_64", "-no-user-config", "-nodefaults", "-no-reboot",
         "-machine", "q35", "-accel", accel, "-cpu", "host" if accel == "kvm" else "max",
         "-m", "1536", "-smp", "2", "-nic", "none", "-monitor", "none",
-        "-device", "VGA", "-display", "none", "-serial", "stdio", "-boot", "order=d,strict=on",
+        "-device", "VGA", "-display", "none", "-serial", "stdio",
+        "-boot", "order=c,strict=on" if installed else "order=d,strict=on",
         "-sandbox", "on,obsolete=deny,elevateprivileges=deny,spawn=deny,resourcecontrol=deny",
         "-drive", f"if=pflash,unit=0,format=raw,readonly=on,file={drive(rom)}",
         "-drive", f"if=pflash,unit=1,format=raw,file={drive(variables)}",
-        "-drive", f"if=ide,media=cdrom,format=raw,readonly=on,file={drive(iso)}",
+        "-drive", target,
     ]
 
 

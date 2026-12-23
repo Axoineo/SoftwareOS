@@ -1,0 +1,18 @@
+# SPDX-FileCopyrightText: Copyright © 2026 Axoineo
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+[Unit]
+Description=Verify SoftwareOS development storage
+ConditionKernelCommandLine=softwareos.storage-check
+RequiresMountsFor=/home /var
+After=local-fs.target
+SuccessAction=poweroff
+FailureAction=poweroff
+
+[Service]
+Type=oneshot
+User=live
+NoNewPrivileges=yes
+StandardOutput=journal+console
+StandardError=journal+console
+ExecStart=/usr/bin/bash /usr/lib/softwareos/storage-check.sh

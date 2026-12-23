@@ -43,11 +43,14 @@ Run `make setup` before the first build and after a lockfile change. It fetches 
 | `make vm-blender` | Run A01 in a disposable guest with Blender. Uses the same firmware, ISO and host tools as A02. |
 | `make vm-wireshark` | Run the A02 offline workflow on a Wireshark image with the A02 runner. Uses `ISO`, `ISO_SHA256`, `ACCEL`, `OVMF_CODE` and `OVMF_VARS`. Requires `debugfs`, `mke2fs` and Tesseract English. |
 | `make smoke` | Check 20 switches, one interrupted launch, file preservation and selector measurements in one disposable I01 guest |
+| `make image` | Create a new private UEFI test disk from an audited ISO. See [D01](#d01-installed-disk). |
+| `make vm-image` | Test a clean boot and rejection of a corrupted copy |
+| `make progress` | Refresh the README bar from the release dependencies |
 | `make clean` | Clear the local Cargo target directory, keeping image and evidence files under `out/` |
 
-The [Makefile](Makefile) registers pending work. Each pending command fails with its ticket ID. D01 owns `image`, R04 owns `upgrade-test` and `recovery-test`, and L01 owns `release-check`. Replace a pending entry and its [negative test](tests/commands.rs) together. Keep image creation, disk operations and release signing out of ordinary checks.
+The [Makefile](Makefile) registers pending work. Each pending command fails with its ticket ID. R04 owns `upgrade-test` and `recovery-test`, and L01 owns `release-check`. Replace a pending entry and its [negative test](tests/commands.rs) together. Keep image creation, disk operations and release signing out of ordinary checks.
 
-The README progress bar counts completed tickets in the dependency tree for L03, including L03 itself. Each ticket counts once, regardless of effort. After changing a dependency or status, run `python3 -B tools/release_progress.py --write`. The checked-in bar also works offline. `make check-plan` verifies it.
+The README progress bar counts completed tickets in the dependency tree for L03, including L03 itself. Each ticket counts once, regardless of effort. After changing a dependency or status, run `make progress` and commit the README with the backlog and evidence. Only mark a ticket done after its acceptance checks pass. The checked-in bar also works offline. `make check-plan` verifies it.
 
 ## B01 baseline boot
 
@@ -192,6 +195,20 @@ python3 -B tests/vm/candidate.py "$SMOKE_RUN" "$HARDENING_RUN"
 ```
 
 This creates a private directory under `out/i01/`. Run `sha256sum -c SHA256SUMS` from inside it. The archive excludes mutable disks and firmware. It may contain local paths, screenshots, process details and generated work. Keep it private. Public media require [release review](docs/RELEASING.md).
+
+## D01 installed disk
+
+Use a disconnected [B02 worker](#b02-locked-live-image) with working subordinate IDs. Install Bubblewrap, erofs-utils, e2fsprogs, cryptsetup, mtools, systemd-ukify with its Python dependencies, OpenSSL and sbsigntools in the worker. Keep at least 30 GiB free for scratch files. Use a filesystem supporting sparse files and extended attributes. Follow the B02 inspection procedure first. Supply the audited local ISO and its trusted SHA-256. The builder checks the digest, package inventory and selected catalog. Never process an untrusted ISO.
+
+```sh
+# Licensed under GPL-3.0-or-later
+make image ISO="$ISO" ISO_SHA256="$ISO_SHA256"
+make vm-image DISK="$DISK" DISK_SHA256="$DISK_SHA256" ACCEL=tcg
+```
+
+Set `DISK` and `DISK_SHA256` from the first command's output before running the second. The builder creates a new 20 GiB sparse regular file in a private `out/d01/build-*/` directory. It accepts a size in whole MiB through `DISK_MIB` (18178–65536). It has no destination argument. No sudo, host mounts, loop devices or host EFI updates are needed. Keep the build report, GPT readback and public test certificate with the disk. The test signing key is temporary. See [ADR 0008](docs/adr/0008.md) for the trust boundary and state layout.
+
+Use the [B01 OVMF pair](#boot-as-an-ordinary-user) and optionally `ACCEL=kvm`. The runner hashes a private copy and checks its GPT. The first guest must demonstrate a verified read-only root and write a file as UID 1000 on the separate home filesystem. After shutdown the runner flips one bit in the copy, starts with fresh variables and requires an explicit dm-verity corruption report for data block zero and a kernel panic. A timeout or a generic boot failure fails the test. The original stays unchanged. Retain the serial logs, QEMU diagnostics and successful report in `out/d01/run-*/`. Discard failed builds and temporary media with the worker. No login, installer, rollback or physical hardware qualification is part of this check.
 
 ## A01 graphical creation
 

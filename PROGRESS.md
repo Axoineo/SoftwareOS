@@ -5,6 +5,22 @@ SPDX-License-Identifier: CC-BY-4.0
 
 # SoftwareOS progress
 
+## D01 · Installed disk
+
+**Passed on 23 December 2026** on `d01/installed-image` from `8185c04`. The builder used the [I01](#i01--one-boot-live-integration) private ISO and the same reviewed inventory of 484 live packages. ISO SHA-256 was `e71e54f851ff768412c7f20cb72335eb84bfcb99f7103e94a7a5d544b5d9e8ac`. The profile, application manifests and lock are unchanged. [ADR 0008](docs/adr/0008.md) records the layout and test key policy. See the [build and VM commands](DEVELOPMENT.md#d01-installed-disk).
+
+- `make image DISK_MIB=18177` rejected the disk before allocation. The minimum is 18178 MiB. See `out/d01/undersized.log`.
+- The 20 GiB trial disk in `out/d01/trial/` has SHA-256 `9069d288f2702c0f6fbd7b056dec1e36757eec68e4b070d44ea454109c7d243e`. Both EFI signatures passed verification. The initial log reader expected a suppressed kernel banner. It now checks the initramfs, integrity setup, mount and shutdown messages.
+- `make vm-image ACCEL=kvm` passed on a new copy in `out/d01/run-bkgaf93e/`. QEMU booted the disk alone with private OVMF variables and no network. The guest reported `/dev/mapper/root` mounted read-only, separate writable ext4 state and home, and a synced file read back by UID 1000. Changing one bit at byte 537920512 in the copy triggered a dm-verity error for data block 0 and a corruption panic before switch-root. The directory holds both serial logs, QEMU logs and the report.
+- After an interrupted build, `make image` completed from the verified ISO in a fresh offline namespace. The disk in `out/d01/build-myx_miw5/` has SHA-256 `1ffbc6864050140bd56b8fed96df4c3aca70e0bd3f73c55535ed32693d8b5b9b`. Its 20 GiB sparse file used 5.8 GiB on this worker. `sfdisk --verify` passed. Geometry matched the trial disk, both B partitions were empty and the development certificate and partition IDs were fresh. On both disks I extracted both EFI files with mtools, verified their signatures with sbverify and compared the embedded UKI command line with the build report and partition IDs.
+- The final `make vm-image ACCEL=kvm` run on the rebuilt disk passed both the clean guest and the damaged copy. The serial logs in `out/d01/run-5ewvmgws/` show the read-only mapper root, writable state and home and the specific dm-verity panic on the damaged copy. See `out/d01/rebuild.log` and `out/d01/qualification.log`.
+
+`make check` passed 203 Python and 38 Rust tests, with one optional Arch package query ignored. `make build` passed. `make resolve` verified all 494 packages, including the build tools. `python3 -B tests/build/independent.py` passed 36 Rust tests with a replacement editor catalog. REUSE lint passed for all 215 files it checked. Logs are in `out/d01/check.log` and `out/d01/final-check.log`. The final run includes a test proving the runner preserves a read-only original and alters only the private copy.
+
+The progress bar now counts 13 of 26 tickets for the first public release. D02 installer preview and D03 authenticated identity and persistence can start. [H01](docs/handoffs/D01.md#review-of-opus-commit-83f93fb) remains active. The hardware report passed 43 tests in a separate archive with the optional live renderer test skipped. Two additional review cases need corrections.
+
+The test uses development keys and ordinary OVMF. Firmware signature enforcement, encrypted storage, inactive-slot upgrades, physical workflows and recovery remain unqualified. No machine disks, boot settings, production credentials or publication were involved. Discard the VM media to roll back. Retain the previous audited live ISO.
+
 ## I01 · Benchmark report review · Opus
 
 **22 December 2026** on `i01/benchmark-review` from `ad1ea75`. [The validator](tools/check_benchmark.py) reads Q01 schema 1 reports and changes nothing. It recalculates CPU percentages from raw ticks, the six counter deltas and all 22 summaries. It also checks sample counts, sampling deadlines, missing counters, controls and sampler overhead. Failed, incomplete and inconsistent runs fail with exit status 1. Workload text is treated as opaque, so the checks are independent of the application. The [handoff](docs/handoffs/I01-bench.md) gives the interface and requests for Codex.
@@ -17,7 +33,7 @@ SPDX-License-Identifier: CC-BY-4.0
 
 `make check` passed 177 Python tests (61 new) and 38 Rust tests, with the optional Arch query ignored. `python3 -B tests/build/independent.py` passed 36 Rust tests. REUSE lint passed for 196 files. Rust and REUSE ran from the main checkout's private `out/tooling/`. Logs are under `out/i01-bench/` in the review worktree.
 
-A passing report is complete and internally consistent. That does not make it authentic, and it is not a performance result. All 13 controls are self-reported and unverified. Gauges are range-checked only. The report lacks the CPU count, USER_HZ and a settling timestamp, and paired reports are not compared. See the [limitations](docs/handoffs/I01-bench.md#limitations). No guest or timed run took place. The sampler, VM tests, README, profile, lock, commands and backlog are unchanged. I01 remains open.
+A passing report is complete and internally consistent. That does not make it authentic, and it is not a performance result. All 13 controls are self-reported and unverified. Gauges are range-checked only. The report lacks the CPU count, USER_HZ and a settling timestamp, and paired reports are not compared. See the [limitations](docs/handoffs/I01-bench.md#limitations). No guest or timed run took place. The sampler, VM tests, README, profile, lock, commands and backlog are unchanged. See the [separate I01 result](#i01--one-boot-live-integration).
 
 ## A01 · Graphical creation workflow
 

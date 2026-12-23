@@ -12,7 +12,7 @@ SPDX-License-Identifier: CC-BY-4.0
 
 # SoftwareOS
 
-**First public ISO · v1.0** `████████████░░░░░░░░░░░░░░` **46%** · 12 of 26 tickets complete
+**First public ISO · v1.0** `█████████████░░░░░░░░░░░░░` **50%** · 13 of 26 tickets complete
 
 **Maximum performance. Minimum overhead.**
 
@@ -21,6 +21,8 @@ SoftwareOS is an Arch Linux distribution in development for x86-64 UEFI PCs. Its
 Users choose an application from a reviewed catalog. Image builders can [choose which applications to install and list](DEVELOPMENT.md#c01-trusted-catalog) in one profile. End users can select installed entries. Installing new applications from the live selector is planned for a later release. Blender and Wireshark are example workloads for testing graphics, file handling and application switching.
 
 **v0.1 internal demo** · The live ISO boots in a UEFI virtual machine. In [one boot](PROGRESS.md#i01--one-boot-live-integration), the selector completed 20 switches between two applications and recovered from a forced crash. The saved project and capture stayed intact. Rebooting discards the live session.
+
+**Installed disk test** · A [private VM image](DEVELOPMENT.md#d01-installed-disk) now boots with a verified read-only system and separate writable storage for home and system state. It detected a one-bit change to the system partition and stopped booting. The installer preview and authenticated login are next.
 
 **Public release** · No public ISO is available yet. Hardware support, installation, updates and distribution review remain open. See the [release milestones](ROADMAP.md#when-can-we-share-an-image) and [development build instructions](DEVELOPMENT.md#b02-locked-live-image).
 
