@@ -515,3 +515,13 @@ S01 covered workspace checks only. At its completion B01, C01 and P01 became dep
 `make check` passed 364 Python tests (26 new, with 2 expected failures and the opt-in live EGL test skipped) and 40 Rust tests, with the optional Arch query ignored. `python3 -B tests/build/independent.py` passed 38 Rust tests. REUSE lint passed for 241 files. Rust and REUSE ran from the main checkout's private `out/tooling/` at the lowest CPU and I/O priority with a private `TMPDIR`. Logs are in `out/h01-edge/` in this worktree.
 
 **Gaps** — Synthetic layouts only. The EGL probe and netlink bodies are still covered only by the opt-in live test and a physical run. H01 remains open.
+
+## I02 · Installed settings · Opus
+
+**24 December 2026** on `i02/installed-settings` from `62e2243`, a self-identified gap after the standing Opus list. I02 compares the installed and live systems. [The settings page](docs/installation/live-settings.md) lists all 17 live files, 15 kept and 2 removed, and every change the installed builder makes for the D01 and D03 disks. [The test](tests/build/test_installed_settings.py) checks both tables against the real builder code, so a new setting cannot reach an installed disk unlisted.
+
+**Found** — The installed tty1 loses the live restart policy, so six quick Ctrl+D presses end the only console until a restart. The restart prompt still speaks of a live session and says that no disk was changed. Both are expected failures with a proposed change in the [handoff](docs/handoffs/I02-settings.md). The volatile journal and the serial-only boot console need a decision before an installed disk runs on a PC.
+
+**Unit evidence** — 7 new tests, 2 of them expected failures. They caught 23 of 24 faults planted in a scratch copy, and `test_closure.py` catches the other. Five existing suites caught 10 of the 21 product faults. `make check` passed 420 Python tests (7 new, with 4 expected failures and the opt-in live EGL test skipped) and 40 Rust tests, with the optional Arch query ignored. `python3 -B tests/build/independent.py` passed 38 Rust tests. REUSE lint found 250 of 250 files compliant.
+
+**Gaps** — No guest booted. The findings come from the builder, a saved D03 disk and a host run of the login program. I02 remains open.
