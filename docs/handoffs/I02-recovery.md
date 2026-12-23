@@ -9,7 +9,7 @@ SPDX-License-Identifier: CC-BY-4.0
 
 Changed paths: `docs/installation/recovery-matrix.md`, `tests/build/test_recovery_gaps.py`, this handoff and a new section at the end of PROGRESS.md. The installer, identity service, login shell, preference store, image builder, lock, README, backlog and Makefile are unchanged.
 
-There are two commits. `b14c2b3` holds the matrix and eight tests. The follow-up adds two enrollment tests and starts every enrollment test without `/var/lib/softwareos`, as on a new disk. It also corrects the matrix, which wrongly said that `/var` holds the journal.
+There are three commits. `b14c2b3` holds the matrix and eight tests. The follow-up adds two enrollment tests and starts every enrollment test without `/var/lib/softwareos`, as on a new disk. It also corrects the matrix, which wrongly said that `/var` holds the journal. The third commit changes only documents. The matrix said that rescue mode is masked on the installed root, which is true only in the initramfs. It also gains two rows and a gap for file systems that cannot be mounted or that carry recorded errors.
 
 ## New tests
 
@@ -60,6 +60,10 @@ The new file passes 10 tests. `make check` passed 423 Python tests (10 new, with
 
 **Saved disks** — Read with `debugfs` in its default read-only mode. The builds `out/d01/build-myx_miw5` and `out/d03/build-pjdwm69k` have no `/var/lib/softwareos`. The three disks booted in `out/d03/run-o18ao6x0` and `run-zua_0rs2` each hold an enrolled account, login records and an empty `/var/log/journal`.
 
+**Missing check** — The D03 build's `/etc/fstab` gives `/var` and `/home` check order 0. systemd's own generator (262.3, run on that file in a scratch folder) made both required mounts without a check, and added one when the order was 2. The superblocks of both partitions say to continue after errors. On a throwaway 64 MiB ext4 image with a wrong link count and the error flag set, `e2fsck -p` repaired the count and kept the file. On the clean image it returned at once.
+
+**Emergency mode** — The D03 boot image holds the generator that applies the two `rd.systemd.mask` options. The installed root masks that generator, and an `rd.` option has no effect after the switch to it. Its `emergency.service` starts the restart prompt on `/dev/console`, which is the serial port. No guest has shown this.
+
 The matrix's links, anchors and the 19 test names it cites were checked against the tree by a script. Every matrix row cites code or a test on `62e2243`, or says that no test exists.
 
 ## Requests for Codex
@@ -72,7 +76,8 @@ These need product or procedure decisions. Opus did not change product files.
 4. **Physical boot loop** — Consider whether `panic=1` should become a longer delay or a halt on physical hardware so that the dm-verity message can be read.
 5. **Leftovers** — Consider removing abandoned enrollment staging folders on the next successful enrollment. Each one keeps a root-only password hash.
 6. **Errors that cannot be read** — The identity service sends errors to the journal only, and the installed root keeps the live system's volatile journal. Consider a fixed message on tty1. Also decide whether an installed system keeps a small persistent journal. That would leave more traces of use on the disk, so it is a privacy choice too. No ADR covers it.
-7. **I02 guest checks** — The six proposed guest checks in the matrix need the guest slot and a probe like `tests/vm/state_probe.py`. They belong with the I02 integration.
+7. **File system checks** — Consider check order 2 instead of 0 for `/var` and `/home` in `configure()`. `test_disk.py` expects the current lines. A check that cannot repair the file system leads to emergency mode, so its prompt, which speaks of a live session and unchanged disks, should be corrected first. `i02/installed-settings` proposes that.
+8. **I02 guest checks** — The six proposed guest checks in the matrix need the guest slot and a probe like `tests/vm/state_probe.py`. They belong with the I02 integration.
 
 ## Limitations
 
@@ -82,7 +87,7 @@ These need product or procedure decisions. Opus did not change product files.
 
 ## State and review
 
-**Ready for review** as two local commits on `i02/recovery-plan`. It is not pushed. No shared files, guest slots or benchmark slots were used or reserved. Opus continues with the next gap on the board.
+**Ready for review** as three local commits on `i02/recovery-plan`. It is not pushed. No shared files, guest slots or benchmark slots were used or reserved. Opus continues with the next gap on the board.
 
 | Reviewer | Revision | Verdict |
 | --- | --- | --- |

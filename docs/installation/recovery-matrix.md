@@ -15,11 +15,11 @@ SPDX-License-Identifier: CC-BY-4.0
 | `system-a` | 8192 | `/` read-only through `/dev/mapper/root` | The verified root | D01 build |
 | `verity-a` | 128 | — | The dm-verity hash tree. The UKI holds the root hash. | D01 build |
 | `system-b`, `verity-b` | 8192, 128 | — | Empty. No update writes them yet. | Nothing |
-| `state` | 512 | `/var`, `nosuid,nodev` | `/var/lib/softwareos/account` with the password hash and machine ID, login records. No journal, see [gap 8](#gaps-for-review). | First boot |
+| `state` | 512 | `/var`, `nosuid,nodev` | `/var/lib/softwareos/account` with the password hash and machine ID, login records. No journal, see [gap 9](#gaps-for-review). | First boot |
 | `home` | the rest | `/home`, `nosuid,nodev` | `~/.config/softwareos` preferences and projects | The session account |
 | tmpfs | 256 | `/tmp` | Ephemeral files | Applications |
 
-The minimum disk is 18178 MiB ([`build/disk.py`](../../build/disk.py)). `/var` and `/home` are found by partition UUID. D02 copies the whole image, so every installation from one image has the same partition UUIDs. The kernel command line sets `panic-on-corruption` and `panic=1` and masks the emergency and rescue targets. Login starts only after the identity service succeeds.
+The minimum disk is 18178 MiB ([`build/disk.py`](../../build/disk.py)). `/var` and `/home` are found by partition UUID. D02 copies the whole image, so every installation from one image has the same partition UUIDs. The kernel command line sets `panic-on-corruption` and `panic=1`. It masks emergency and rescue mode only until the switch to the installed root. After that both show the live system's [restart prompt](../../profiles/live/airootfs/usr/lib/softwareos/recovery) and no shell. The command line names only the serial console, so the prompt and kernel messages do not reach the screen. Login starts only after the identity service succeeds.
 
 ## Reading the matrix
 
@@ -65,7 +65,7 @@ The minimum disk is 18178 MiB ([`build/disk.py`](../../build/disk.py)). `/var` a
 | Preconditions fail | Not root, no `softwareos.login`, `/var` not mounted, no console, or an empty, zero, malformed or uppercase machine ID: refused before prompting, writing or mounting. `test_refuses_before_prompting_writing_or_mounting` | Nothing written | The identity service sends its error to the journal, not tty1. No test shows what the screen displays. | Unit |
 | Machine ID changes, such as a new VM UUID | Refused with "Restore the original VM UUID". `test_reboot_requires_same_machine_and_does_not_reenroll` | Account and home kept | No guest boots with a changed UUID | Unit. Proposed guest: second boot with another `-uuid` |
 | Account state damaged | A missing machine ID file fails without re-enrolling or mounting. `test_damaged_account_state_is_never_reenrolled_or_mounted`. A missing `shadow` is caught only because the bind mount fails. | Account kept as it is. `/home` untouched. | No repair procedure | Unit. Proposed guest below |
-| Password forgotten | No reset. Root is locked and rescue is masked. | Home intact but unreachable from the installed system | No recovery path | Proposed guest below |
+| Password forgotten | No reset. Root is locked, the boot entry cannot be edited and rescue mode opens no shell. | Home intact but unreachable from the installed system | No recovery path | Proposed guest below |
 | `/var` full, read-only or its file system damaged | At first boot the identity service fails closed. Nothing is mounted, no password hash is left behind and the next boot after repair enrolls. Getty requires the service, so there is no login meanwhile. A new disk has no `/var/lib/softwareos`, so a read-only `/var`, or one without room for that folder, fails before the password prompt. Any later failure comes after the prompt. `test_full_or_read_only_var_fails_closed_and_enrolls_after_repair`. Once enrolled, the service writes nothing to `/var`. `test_enrolled_account_needs_no_write_to_var` | Kept | The error reaches only the journal, which is lost at power-off. A damaged `/var` file system is untested. | Unit. Proposed guest: fill a copy's `state` partition before first boot |
 
 ## Preferences and projects on `/home` (D03)
@@ -79,7 +79,8 @@ The minimum disk is 18178 MiB ([`build/disk.py`](../../build/disk.py)). `/var` a
 | Newer schema after a rollback | Never modified. Shown read-only when `readable_by` allows. | Unchanged | Migrations use synthetic steps only | Unit |
 | Unsafe or unusable preference folder | `ensure` returns `unsafe`. If the store cannot open the folder at all, login still starts the selector with defaults and a fixed notice. `test_lock_or_document_writable_by_others_is_refused`, `test_store_errors_start_the_selector_with_defaults` | Unchanged | None | Unit |
 | Projects across reboot | Preserved on both D03 installations. `state_probe.py` | Preserved | No backup or export exists | Guest: `make vm-state` |
-| Home file system damaged | Not tested. Login needs `/home` mounted. | Unknown | No test | Proposed guest: damage a copy's `home` superblock |
+| `/var` or `/home` cannot be mounted | Not tested. Both are required mounts, so systemd should enter emergency mode and wait at the restart prompt on the serial port. Login does not start. | Probably kept, unreachable from the installed system | No test. The prompt says that no disk was changed, which nothing has checked. | Proposed guest: damage a copy's `home` superblock |
+| ext4 records errors on `/var` or `/home` | Mounted and written as usual. [`installed.py`](../../build/installed.py) gives both the check order 0 in `/etc/fstab`, so systemd never checks them, and ext4 is set to continue after errors. | Damage can spread with every write | No check at boot and no message on the screen, see [gap 4](#gaps-for-review) | Proposed guest check 4 |
 
 ## Repeatable checks
 
@@ -107,7 +108,7 @@ These follow the pattern of the D03 maintenance guest: boot the isolated D02 ins
 1. **Forgotten password** — On a copy of an enrolled installation, remove `/var/lib/softwareos/account` from the maintenance guest. Boot alone and expect the first-boot prompt, a new password and the old project and preferences under `/home/live`. This would document the only account recovery the current code allows.
 2. **Interrupted header write** — Stop the installer after the backup header. Expect `sfdisk` to report the state, a retry to fail with `existing-data` and the runner to discard the disk.
 3. **Retry after a body interruption** — Retry on the same target with the same image and expect the full-disk digest to match. With another image expect `readback`.
-4. **Full or damaged `/var` or `/home` at boot** — Fill or damage the partition on a copy, boot alone and record what tty1 shows. The installed journal is in memory only, so nothing of it can be read after power-off.
+4. **Full or damaged `/var` or `/home` at boot** — Fill or damage the partition on a copy, or mark it as having errors, boot alone and record what tty1 and the serial port show. The installed journal is in memory only, so nothing of it can be read after power-off.
 5. **Damaged hash tree or UKI** — Change one block of `verity-a` or one byte of the UKI on a copy and require a refusal before switch-root.
 6. **Changed VM UUID** — Boot an enrolled copy with another `-uuid` and expect the identity refusal and an intact home.
 
@@ -118,10 +119,11 @@ In order of risk to user data:
 1. **No home recovery after a root failure.** A changed root block stops every boot, reinstalling needs a blank disk and nothing exports `/home`. The only way to the files is attaching the disk to another system, which hits the shared partition UUIDs in item 3.
 2. **No account recovery.** A forgotten password leaves the home unreachable from the installed system. Proposed check 1 would show whether removing the account state is a safe procedure.
 3. **Shared partition UUIDs.** Two disks from one image in one PC can mix `/var` and `/home`. Only the instructions prevent it.
-4. **Boot loop on physical hardware.** `panic=1` restarts at once, so the dm-verity message cannot be read and no log survives.
-5. **No rollback slot.** Slot B is empty until an update design is accepted.
-6. **Partial header installs.** The runner discards them, but a disk with only the backup header is complete apart from the primary header.
-7. **Leftovers.** Abandoned enrollment folders keep root-only password hashes. Damaged preference copies and build folders accumulate.
-8. **Errors that cannot be read.** The identity service's errors reach the journal, not tty1. The journal is lost at power-off, because the installed root keeps the live system's [`Storage=volatile`](../../profiles/live/airootfs/etc/systemd/journald.conf.d/softwareos.conf). After a failed boot or login, nothing on the disk shows why.
+4. **No file system check at boot.** Nothing checks `/var` or `/home`, even after ext4 has recorded errors. `e2fsck` is on the installed root. Check order 2 in `/etc/fstab` would make systemd run it before mounting. It returns at once on a clean file system.
+5. **Boot loop on physical hardware.** `panic=1` restarts at once, so the dm-verity message cannot be read and no log survives.
+6. **No rollback slot.** Slot B is empty until an update design is accepted.
+7. **Partial header installs.** The runner discards them, but a disk with only the backup header is complete apart from the primary header.
+8. **Leftovers.** Abandoned enrollment folders keep root-only password hashes. Damaged preference copies and build folders accumulate.
+9. **Errors that cannot be read.** The identity service's errors reach the journal, not tty1. The journal is lost at power-off, because the installed root keeps the live system's [`Storage=volatile`](../../profiles/live/airootfs/etc/systemd/journald.conf.d/softwareos.conf). After a failed boot or login, nothing on the disk shows why.
 
 Each gap is for Codex or the maintainer to accept, fix or schedule. This document changes no product file.
