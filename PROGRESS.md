@@ -515,3 +515,13 @@ S01 covered workspace checks only. At its completion B01, C01 and P01 became dep
 `make check` passed 364 Python tests (26 new, with 2 expected failures and the opt-in live EGL test skipped) and 40 Rust tests, with the optional Arch query ignored. `python3 -B tests/build/independent.py` passed 38 Rust tests. REUSE lint passed for 241 files. Rust and REUSE ran from the main checkout's private `out/tooling/` at the lowest CPU and I/O priority with a private `TMPDIR`. Logs are in `out/h01-edge/` in this worktree.
 
 **Gaps** — Synthetic layouts only. The EGL probe and netlink bodies are still covered only by the opt-in live test and a physical run. H01 remains open.
+
+## I02 · Inventory comparison · Opus
+
+**24 December 2026** on `i02/inventory-compare` from `62e2243`, item 2 of the standing Opus assignment on the coordination board and preparation for I02. [The comparison](tools/compare_inventory.py) reads saved B02 package lists, saved pacman databases in D01's installed layout and the lock offline. It reports missing, extra, drifted, duplicate, build-only and malformed entries, and links a D01 or D03 `build.json` and B02's `SHA256SUMS` to the lock, ISO and files. It mounts, extracts, builds and boots nothing. The [handoff](docs/handoffs/I02-inventory.md) documents the expected differences and the procedure for I02 qualification.
+
+**Unit evidence** — 66 new tests use synthetic lists, databases, locks, build records and checksum files. They include symbolic links, pipes and paths swapped between check and open, untrusted text with terminal escapes and contract tests against the checked-in lock and the B02 and D01 source. Of 50 faults planted in a scratch copy of the tool, the tests caught 49. The remaining one is equivalent. Read-only runs on saved files matched B02 build `z_uxju44` and the D01 build made from it, and reported the five firmware packages a newer lock adds.
+
+`make check` passed 479 Python tests (66 new, with 2 expected failures and the opt-in live EGL test skipped) and 40 Rust tests, with the optional Arch query ignored. `python3 -B tests/build/independent.py` passed 38 Rust tests. REUSE lint found 250 of 250 files compliant.
+
+**Gaps** — No installed root has been read, because D01 keeps only the raw disk and mounting is out of scope. I02 stays open until D02, D03 and H01 pass and a candidate is qualified.
