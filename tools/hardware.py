@@ -401,14 +401,16 @@ def drm(root):
 # Firmware
 
 
-def declared_firmware(module, release, root):
-    """Ask kmod which firmware files a module may request. None means unknown."""
+def declared_firmware(module, release):
+    """Ask the running system's kmod which firmware files a module may request.
+
+    Host mode only. None means unknown.
+    """
     tool = shutil.which("modinfo", path=TOOL_DIRS)
     if not module or not MODULE.fullmatch(module) or not tool:
         return None
     command = [tool, "-F", "firmware"]
     command += ["-k", release] if release else []
-    command += ["-b", str(root)] if Path(root) != Path("/") else []
     try:
         result = subprocess.run(command + [module], capture_output=True, text=True, timeout=20,
                                 check=False, env={"LC_ALL": "C", "PATH": TOOL_DIRS})
@@ -1012,14 +1014,28 @@ def analyse(report):
 # Report
 
 
+def host_root(root):
+    return os.path.realpath(root) == "/"
+
+
 def collect(root=Path("/"), declared=None, watch_s=0, interval_s=0.5, monitor=None,
             monitor_reason=None, strict=False, clock=time.monotonic, wait=time.sleep,
             probe=None):
+    """Build a report from root.
+
+    Below any root other than /, the tree is untrusted fixture data. Only this module's own
+    bounded readers parse it. modinfo, the netlink monitor and the EGL probe describe the
+    running machine, so they never run for a fixture. Tests supply fixture-only sources
+    through declared, monitor and probe instead.
+    """
     root = Path(root)
+    host = host_root(root)
+    if not host and (probe is renderer or isinstance(monitor, UeventMonitor)):
+        raise ValueError("host probes cannot describe a fixture root")
     release = text(root / "proc/sys/kernel/osrelease")
     if declared is None:
         def declared(module):
-            return declared_firmware(module, release, root)
+            return declared_firmware(module, release) if host else None
     hotplug = {"watched_s": 0}
     if watch_s:  # Watch first so the report describes the state after any hotplug.
         hotplug = watch(root, watch_s, interval_s, monitor, monitor_reason, clock, wait)
@@ -1037,6 +1053,7 @@ def collect(root=Path("/"), declared=None, watch_s=0, interval_s=0.5, monitor=No
             if rendering["status"] == "read" else None
     report = {
         "schema": SCHEMA, "status": None, "strict": strict,
+        "source": "host" if host else "fixture",
         "collected_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "tool": {"path": "tools/hardware.py",
                  "sha256": hashlib.sha256(Path(__file__).read_bytes()).hexdigest()},
@@ -1190,7 +1207,8 @@ def main(argv=None, declared=None):
                         help="fail on warnings as well as errors")
     parser.add_argument("--egl-probe", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--root", type=Path, default=Path("/"), metavar="DIR",
-                        help="read sys, proc, dev and lib below DIR, for fixture trees")
+                        help="read an untrusted fixture tree below DIR instead of this machine. "
+                        "Cannot be combined with --watch or --renderer.")
     args = parser.parse_args(argv)
     if args.egl_probe:  # Child mode used by renderer()
         try:
@@ -1202,6 +1220,10 @@ def main(argv=None, declared=None):
         parser.error("--watch must be between 0 and 3600 seconds")
     if not math.isfinite(args.interval) or not 0.05 <= args.interval <= 10:
         parser.error("--interval must be between 0.05 and 10 seconds")
+    if not host_root(args.root) and args.watch:
+        parser.error("--watch observes this machine and cannot be combined with --root")
+    if not host_root(args.root) and args.renderer:
+        parser.error("--renderer probes this machine and cannot be combined with --root")
     if args.output and os.path.lexists(args.output):
         parser.error(f"--output {args.output} already exists")
     if args.output and not args.output.resolve().parent.is_dir():

@@ -10,6 +10,7 @@ import json
 import os
 from pathlib import Path
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -19,6 +20,8 @@ from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools"))
+sys.path.insert(0, str(ROOT / "SoftwareOS/tools"))
+import applications
 import hardware
 
 RELEASE = "7.3.8-arch1-1"
@@ -37,11 +40,15 @@ MODIFYING = {"os.remove", "os.rename", "os.rmdir", "os.mkdir", "os.chmod", "os.c
 
 
 class Audit:
-    """Record writes and process launches while a report is collected."""
+    """Record writes and process launches, or every path opened, while a report is collected."""
     events = None
+    paths = None
 
     @classmethod
     def hook(cls, event, args):
+        if cls.paths is not None and event in ("open", "os.listdir", "os.scandir") and args \
+                and isinstance(args[0], (str, bytes, os.PathLike)):
+            cls.paths.append(os.fsdecode(args[0]))
         if cls.events is None:
             return
         if event == "open":
@@ -893,26 +900,24 @@ class ReadOnly(Fixture):
 
         with patch.object(hardware.shutil, "which", return_value="/usr/bin/modinfo"), \
                 patch.object(hardware.subprocess, "run", run):
-            self.assertEqual(hardware.declared_firmware("amdgpu", RELEASE, Path("/")),
+            self.assertEqual(hardware.declared_firmware("amdgpu", RELEASE),
                              ["amdgpu/a.bin", "amdgpu/b.bin"])
-            hardware.declared_firmware("amdgpu", RELEASE, self.root)
             for bad in ("../amdgpu", "amdgpu;id", "", None):
-                self.assertIsNone(hardware.declared_firmware(bad, RELEASE, Path("/")))
+                self.assertIsNone(hardware.declared_firmware(bad, RELEASE))
         self.assertEqual(calls[0][0], ["/usr/bin/modinfo", "-F", "firmware", "-k", RELEASE,
                                        "amdgpu"])
-        self.assertEqual(calls[1][0][-3:], ["-b", str(self.root), "amdgpu"])
-        self.assertEqual(len(calls), 2)
+        self.assertEqual(len(calls), 1)
         self.assertNotIn("HOME", calls[0][1])
         failed = subprocess.CompletedProcess([], 1, "", "not found")
         with patch.object(hardware.shutil, "which", return_value="/usr/bin/modinfo"), \
                 patch.object(hardware.subprocess, "run", return_value=failed):
-            self.assertIsNone(hardware.declared_firmware("amdgpu", RELEASE, Path("/")))
+            self.assertIsNone(hardware.declared_firmware("amdgpu", RELEASE))
         with patch.object(hardware.shutil, "which", return_value=None):
-            self.assertIsNone(hardware.declared_firmware("amdgpu", RELEASE, Path("/")))
+            self.assertIsNone(hardware.declared_firmware("amdgpu", RELEASE))
         timeout = subprocess.TimeoutExpired(["modinfo"], 20)
         with patch.object(hardware.shutil, "which", return_value="/usr/bin/modinfo"), \
                 patch.object(hardware.subprocess, "run", side_effect=timeout):
-            self.assertIsNone(hardware.declared_firmware("amdgpu", RELEASE, Path("/")))
+            self.assertIsNone(hardware.declared_firmware("amdgpu", RELEASE))
 
     def test_json_output_file_is_new_and_matches_stdout(self):
         self.machine.intel()
@@ -933,16 +938,155 @@ class ReadOnly(Fixture):
         self.assertTrue(hardware.summary(report))
 
 
-class Independence(unittest.TestCase):
-    def test_report_names_no_catalog_application(self):
-        source = (ROOT / "tools/hardware.py").read_text().lower()
-        for manifest in sorted((ROOT / "SoftwareOS/catalog").glob("*.toml")):
-            data = tomllib.loads(manifest.read_text())
-            for word in {manifest.stem, data["id"], data["name"], *data["packages"]}:
-                with self.subTest(word=word):
-                    self.assertNotIn(word.lower(), source)
-        for word in ("catalog", "applications.toml", "profiles/"):
-            self.assertNotIn(word, source)
+class FixtureBoundary(Fixture):
+    """A fixture root is untrusted data. Host probes must never run for it."""
+
+    def host_entry_points(self):
+        calls = []
+
+        def entry(name, result):
+            def record(*args, **kwargs):
+                calls.append(name)
+                return result
+            return record
+
+        stack = contextlib.ExitStack()
+        self.addCleanup(stack.close)
+        for target, name, result in (
+                (hardware, "open_monitor", (None, "stubbed")),
+                (hardware, "renderer", {"status": "unavailable", "reason": "stubbed"}),
+                (hardware, "egl_devices", []),
+                (hardware, "declared_firmware", []),
+                (hardware.subprocess, "run", None),
+                (hardware.socket, "socket", None)):
+            stack.enter_context(patch.object(target, name, entry(name, result)))
+        return calls
+
+    def test_watch_and_renderer_are_refused_before_anything_opens(self):
+        self.machine.intel()
+        calls = self.host_entry_points()
+        for args, option in ((["--watch", "0.05"], "--watch"), (["--renderer"], "--renderer"),
+                             (["--watch", "0.05", "--renderer"], "--watch")):
+            with self.subTest(args=args):
+                err = io.StringIO()
+                with self.assertRaises(SystemExit) as raised, contextlib.redirect_stderr(err):
+                    hardware.main(["--root", str(self.root), *args])
+                self.assertEqual(raised.exception.code, 2)
+                self.assertIn(f"{option} ", err.getvalue())
+                self.assertIn("cannot be combined with --root", err.getvalue())
+        self.assertEqual(calls, [])
+
+    def test_fixture_report_runs_no_host_probe(self):
+        self.machine.intel()
+        calls = self.host_entry_points()
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(hardware.main(["--root", str(self.root), "--json"]), 0)
+        report = json.loads(out.getvalue())
+        self.assertEqual(calls, [])
+        self.assertEqual(report["source"], "fixture")
+        self.assertEqual((report["gpus"][0]["firmware"][0]["declared"], report["renderer"]),
+                         (None, {"status": "not requested"}))
+        finding, = [f for f in report["findings"] if f["code"] == "firmware-unknown"]
+        self.assertEqual(finding["category"], "missing-evidence")
+
+    def test_collect_refuses_host_probes_for_a_fixture(self):
+        self.machine.intel()
+        monitor = object.__new__(hardware.UeventMonitor)  # No socket is opened.
+        for options in ({"probe": hardware.renderer}, {"monitor": monitor, "watch_s": 1}):
+            with self.subTest(options=sorted(options)), self.assertRaises(ValueError):
+                hardware.collect(self.root, declared=declared, **options)
+
+    def test_host_mode_alone_wires_host_probes(self):
+        self.machine.intel()
+        real_collect, seen = hardware.collect, []
+
+        def collect(root, **options):
+            seen.append((root, options))
+            return real_collect(self.root, declared=declared)
+
+        calls = self.host_entry_points()
+        quiet = contextlib.ExitStack()
+        quiet.enter_context(contextlib.redirect_stdout(io.StringIO()))
+        quiet.enter_context(contextlib.redirect_stderr(io.StringIO()))
+        with patch.object(hardware, "collect", collect), quiet:
+            hardware.main(["--watch", "0.05", "--renderer"])
+            hardware.main([])
+        (root, watched), (_, plain) = seen
+        self.assertEqual((root, calls), (Path("/"), ["open_monitor"]))
+        self.assertIs(watched["probe"], hardware.renderer)
+        self.assertEqual((watched["watch_s"], watched["monitor_reason"]), (0.05, "stubbed"))
+        self.assertEqual((plain["probe"], plain["watch_s"], plain["monitor"]), (None, 0, None))
+
+
+CODE_EDITOR = """schema = 1
+id = "code"
+name = "Code"
+packages = ["code"]
+executable = "/usr/bin/code"
+args = []
+display = "wayland"
+profile = "documents"
+"""
+SAMPLE_EDITOR = CODE_EDITOR.replace('"code"', '"sample-editor"').replace(
+    'name = "Code"', 'name = "Sample Editor"').replace("/usr/bin/code", "/usr/bin/sample-editor")
+
+
+class Independence(Fixture):
+    """The report must not depend on any application catalog, or even look at one."""
+    CATALOGS = ("usr/share/softwareos/catalog", "SoftwareOS/catalog")
+    HARDWARE = ("sys/", "proc/", "dev/", "lib/", "usr/lib/", "usr/share/hwdata/",
+                "usr/share/vulkan/", "etc/vulkan/")
+
+    def install(self, manifests):
+        for folder in self.CATALOGS:
+            shutil.rmtree(self.root / folder, ignore_errors=True)
+            for name, content in manifests.items():
+                self.machine.write(f"{folder}/{name}", content)
+        ids = sorted(name.removesuffix(".toml") for name in manifests)
+        self.machine.write("profiles/live/applications.toml",
+                           f"applications = {json.dumps(ids)}\n")
+        # Outside the audited window: the catalog must be one the platform accepts.
+        self.assertEqual(sorted(applications.reviewed(self.root / self.CATALOGS[0])), ids)
+
+    def observe(self):
+        Audit.paths = []
+        try:
+            report = self.report()
+            paths = Audit.paths
+        finally:
+            Audit.paths = None
+        del report["collected_utc"]
+        return report, paths
+
+    def test_catalog_changes_nothing_and_is_never_read(self):
+        device = self.machine.pci("0000:03:00.0", 0x1002, 0x73FF)  # Also reads modules.alias
+        self.machine.write(f"lib/modules/{RELEASE}/modules.alias",
+                           "alias pci:v00001002d000073FFsv*sd*bc*sc*i* amdgpu\n")
+        self.machine.intel(boot_vga=False)
+        baseline, paths = self.observe()
+        amd = next(gpu for gpu in baseline["gpus"] if gpu["address"] == device.name)
+        self.assertEqual(amd["candidate_modules"], ["amdgpu"])
+        project = {path.name: path.read_text()
+                   for path in sorted((ROOT / "SoftwareOS/catalog").glob("*.toml"))}
+        for name, manifests in (("code editor regression", {"code.toml": CODE_EDITOR}),
+                                ("replacement", {"code.toml": CODE_EDITOR,
+                                                 "sample-editor.toml": SAMPLE_EDITOR}),
+                                ("project", project)):
+            with self.subTest(name):
+                self.install(manifests)
+                report, seen = self.observe()
+                self.assertEqual(report, baseline)
+                paths += seen
+        root, tool = os.path.realpath(self.root), os.path.realpath(hardware.__file__)
+        self.assertIn(tool, map(os.path.realpath, paths))
+        for path in map(os.path.abspath, paths):
+            if os.path.realpath(path) == tool:
+                continue
+            relative = os.path.relpath(path, root)
+            with self.subTest(path=relative):
+                self.assertFalse(relative.startswith(".."))
+                self.assertTrue((relative + "/").startswith(self.HARDWARE))
 
 
 if __name__ == "__main__":
