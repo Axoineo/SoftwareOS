@@ -5,6 +5,16 @@ SPDX-License-Identifier: CC-BY-4.0
 
 # SoftwareOS progress
 
+## H01 · Live hardware preparation
+
+**In progress on 23 December 2026** · Codex integrated the three [Opus handoffs](docs/handoffs/H01-live.md#opus-review) on `h01/live-hardware` from `c324351`. The reviewed remote commits are `eb5ab58`, `7adf411` and `7b1ca8c`. The two expected failures in the edge-case branch are resolved in the integration. All 27 focused tests passed, including peripheral firmware fallback, a shared filename across devices and a USB display behind a PCI controller.
+
+The lock contains 499 verified packages with 489 live, SHA-256 `0f1ef82bf3da8d85a8730acc74b239477fa05786389a50cfa93c3a63e47c0919`. The additional firmware packages and WHENCE use the existing snapshot. See [ADR 0011](docs/adr/0011.md) and the [physical test sheet](docs/hardware/qualification.md). No physical test has been performed.
+
+**Alternate application** · In the isolated `out/h01/alternate-sicTte/` checkout the single-entry calculator catalog used 270 packages, 259 live. The ISO with SHA-256 `add2a1e27ef2c16e5d4f4504550244f57495a35e6879ed4ca8e0b852fe72bb15` passed inspection. Two launches calculated 123 + 456 = 579 and returned to the selector. The virtual USB graphics and report run passed in `out/h01/run-fuy4vyt8/` within that checkout. It used the earlier formatter draft and checks the shared lifecycle only.
+
+**Private inputs** · The first P01 attempt couldn't locate the unpacked Blender modules. Setting the extracted resource directory fixed the reader setup. TShark checked all three frames and filter matches 1 and 3. Blender reopened the seven-object project and rendered the three expected colors. See `out/p01/run-er__e5sb/`. Only the project and synthetic capture go into the private hardware image.
+
 ## D03 · Installed login and persistence
 
 **Passed on 23 December 2026** · Codex reviewed Opus's `41ef015` in a separate checkout, verified the published `origin/d03/user-state` revision and merged it locally with `origin/main` at `b64e800`. See [the original store evidence](#d03--preference-state--opus), [integration handoff](docs/handoffs/D03.md#integration-response) and [ADR 0010](docs/adr/0010.md). The isolated store review ran 312 Python tests with one skip, passed 38 Rust tests and 36 alternate-catalog tests with the optional Arch query ignored, and passed REUSE for 221 files. See `out/d03/review.log`.

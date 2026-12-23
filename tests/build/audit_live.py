@@ -228,10 +228,51 @@ def catalog_matches(root, expected):
             and all(p.is_file() and not p.is_symlink() for p in catalog.iterdir()))
 
 
+def firmware_notices(root):
+    """Require all notices listed by the installed firmware packages."""
+    for family in ("amdgpu", "intel", "nvidia", "radeon", "whence"):
+        package = f"linux-firmware-{family}"
+        records = list((root / "var/lib/pacman/local").glob(f"{package}-[0-9]*/files"))
+        if len(records) != 1:
+            yield f"missing or ambiguous package record for {package}"
+            continue
+        prefix = f"usr/share/licenses/{package}/"
+        names = [line for line in records[0].read_text().splitlines()
+                 if line.startswith(prefix) and not line.endswith("/")]
+        if not names:
+            yield f"no notices listed for {package}"
+        for name in names:
+            path = root / name
+            if (".." in Path(name).parts or path.is_symlink()
+                    or not path.is_file() or not path.stat().st_size):
+                yield f"missing firmware notice {name}"
+
+
+def test_data_matches(root, inventory, uid=0):
+    """Check the exact data set in private images and its absence in ordinary builds."""
+    folder = root / "usr/share/softwareos/fixtures"
+    if inventory is None:
+        return not os.path.lexists(folder)
+    if folder.is_symlink() or not folder.is_dir():
+        return False
+    entries = []
+    for path in sorted(folder.iterdir()):
+        info = path.lstat()
+        if (not stat.S_ISREG(info.st_mode) or info.st_uid != uid or not info.st_size
+                or stat.S_IMODE(info.st_mode) != 0o644):
+            return False
+        with path.open("rb") as stream:
+            checksum = hashlib.file_digest(stream, "sha256").hexdigest()
+        entries.append(f"{checksum}  {path.name}\n")
+    return bool(entries) and "".join(entries) == inventory.read_text()
+
+
 if __name__ == "__main__":
     live, early = map(Path, sys.argv[1:3])
-    problems = audit(live) + sorted(set(initramfs(early)))
-    if not catalog_matches(live, sys.argv[3:]):
+    problems = audit(live) + sorted(set(initramfs(early))) + list(firmware_notices(live))
+    if not test_data_matches(live, None if sys.argv[3] == "-" else Path(sys.argv[3])):
+        problems.append("unexpected or altered test data")
+    if not catalog_matches(live, sys.argv[4:]):
         problems.append("installed catalog differs from selected applications")
     if problems:
         sys.exit("\n".join(problems))

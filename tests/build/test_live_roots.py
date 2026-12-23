@@ -3,6 +3,7 @@
 
 """Keep Q01 available on the offline live profile without adding capture privileges."""
 
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -17,6 +18,50 @@ import audit_live
 
 
 class LiveRootTests(unittest.TestCase):
+    def test_private_data_must_match_the_entire_manifest(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            inventory = root / "fixtures.sha256"
+            inventory.write_text(f"{hashlib.sha256(b'test').hexdigest()}  input\n")
+            def valid():
+                return audit_live.test_data_matches(root, inventory, os.getuid())
+            self.assertTrue(audit_live.test_data_matches(root, None))
+            self.assertFalse(valid())
+            folder = root / "usr/share/softwareos/fixtures"
+            folder.mkdir(parents=True)
+            data = folder / "input"
+            data.write_bytes(b"test")
+            data.chmod(0o644)
+            self.assertTrue(valid())
+            self.assertFalse(audit_live.test_data_matches(root, None))
+            self.assertFalse(audit_live.test_data_matches(root, inventory, os.getuid() + 1))
+            data.chmod(0o755)
+            self.assertFalse(valid())
+            data.chmod(0o644)
+            data.write_bytes(b"changed")
+            self.assertFalse(valid())
+            data.write_bytes(b"test")
+            (folder / "extra").symlink_to(data)
+            self.assertFalse(valid())
+
+    def test_firmware_notices_include_every_recorded_file(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self.assertEqual(len(list(audit_live.firmware_notices(root))), 5)
+            for name in ("amdgpu", "intel", "nvidia", "radeon", "whence"):
+                package = f"linux-firmware-{name}"
+                path = root / "var/lib/pacman/local" / f"{package}-1-1/files"
+                path.parent.mkdir(parents=True)
+                prefix = f"usr/share/licenses/{package}/"
+                path.write_text(f"%FILES%\n{prefix}\n{prefix}notice\n{prefix}second\n")
+                (root / prefix).mkdir(parents=True)
+                for file in ("notice", "second"):
+                    (root / prefix / file).write_text("terms")
+            self.assertFalse(list(audit_live.firmware_notices(root)))
+            (root / prefix / "second").write_text("")
+            self.assertEqual(list(audit_live.firmware_notices(root)),
+                             [f"missing firmware notice {prefix}second"])
+
     def test_minimal_live_inputs(self):
         lock = json.loads((ROOT / "locks/arch-x86_64.json").read_text())
         removed = {"cloud-init", "hyperv", "openssh", "open-vm-tools",

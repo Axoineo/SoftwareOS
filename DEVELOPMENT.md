@@ -49,6 +49,8 @@ Run `make setup` before the first build and after a lockfile change. It fetches 
 | `make vm-installer` | Exercise five refusal or interruption cases and a complete VM installation |
 | `make login-image` | Build a private D03 disk with authenticated login from the audited ISO |
 | `make vm-state` | Check two independent installs, authenticated reboots and home storage recovery |
+| `make hardware-iso` | Build a private reference test image with verified read-only workflow inputs |
+| `make vm-hardware` | Boot the live ISO on a simulated 16 GB USB stick, exercise graphics and check both reports through their final page |
 | `make progress` | Refresh the README bar from the release dependencies |
 | `make clean` | Clear the local Cargo target directory, keeping image and evidence files under `out/` |
 
@@ -199,6 +201,33 @@ python3 -B tests/vm/candidate.py "$SMOKE_RUN" "$HARDENING_RUN"
 ```
 
 This creates a private directory under `out/i01/`. Run `sha256sum -c SHA256SUMS` from inside it. The archive excludes mutable disks and firmware. It may contain local paths, screenshots, process details and generated work. Keep it private. Public media require [release review](docs/RELEASING.md).
+
+## H01 live hardware checks
+
+Use a private ISO built with the [locked profile](#b02-locked-live-image). For a full physical test of the reference workflows, use a disconnected disposable build worker with the trusted [P01 readers](tests/fixtures/README.md#generate-and-verify) on PATH. Run `make hardware-iso` as the ordinary builder. It regenerates the P01 inputs, verifies the capture, renders and reopens the project and packs only the two data files. Temporary homes isolate the readers' settings. The generated project can contain build paths. Keep the output private.
+
+The `softwareos-hardware-test-*` image uses LZ4 for faster test builds. Its fixture inventory is `fixtures.sha256` beside the ISO. The public build path `make iso` retains the upstream compression settings and omits these inputs. A different catalog may use its own workflow data. The selector and hardware probes do not depend on the reference readers.
+
+Verify `SHA256SUMS` and run `python3 -B tests/build/inspect_iso.py "$ARTIFACTS"` against the trusted local artifacts directory before the VM check. Inspection compares the exact test files, hashes, owner and permissions and rejects test data on ordinary images. Use the [U01 tools](#u01-live-selector), space for a sparse 16,000,000,000-byte file and a fresh OVMF variable store.
+
+```sh
+# Licensed under GPL-3.0-or-later
+make vm-hardware ISO="$ISO" ISO_SHA256="$ISO_SHA256" ACCEL=kvm
+```
+
+The runner verifies the copied payload before extending the file and attaches it read-only on an emulated USB controller. It accepts no destination argument. Under `out/h01/run-*/` retain the command, serial log, report and screen captures. The test exercises the catalog, the graphics lifecycle, opening both reports and returning to the menu. A VM without accelerated graphics can legitimately show failed hardware findings. Only a physical machine can qualify H01.
+
+On the live tty1 selector, type a letter and press Enter.
+
+| Key | Action |
+| --- | --- |
+| H | Show the hardware report and per-device renderer probes. Photograph the report pages for the test record. |
+| D | Watch displays for 60 seconds. Disconnect and reconnect an external display once during that interval, allowing time for detection between changes. Wait for the report. |
+| G | Check the compositor and test window. Returning to the selector tests cleanup. This alone cannot verify GPU acceleration. |
+
+Use Enter for the next page and Q followed by Enter to leave the report early. The latest JSON for each action is private to the live account at `/run/user/1000/softwareos-hardware.json` and `/run/user/1000/softwareos-display.json`. These files disappear when the session runtime is removed. The console does not export files to another disk. Record the ISO digest and photograph the necessary pages before shutting down. Keep raw hardware evidence private.
+
+Use the [physical checklist and result sheet](docs/hardware/qualification.md) to record hardware, monitor and application evidence. Confirm the active display and accelerated application renderer refer to the GPU under test. A spare GPU with a working render node does not establish that the display used it. If a connector cannot report a hotplug event, record that limitation and arrange a second test on a suitable port. Keep the ticket open while required evidence is missing.
 
 ## D01 installed disk
 

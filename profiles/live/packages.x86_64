@@ -6,6 +6,11 @@ base
 gtk3
 labwc
 linux
+# Native graphics firmware for the physical test profile. WHENCE follows as a dependency.
+linux-firmware-amdgpu
+linux-firmware-intel
+linux-firmware-nvidia
+linux-firmware-radeon
 mkinitcpio
 mkinitcpio-archiso
 pv

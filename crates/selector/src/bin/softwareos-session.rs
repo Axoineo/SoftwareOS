@@ -29,15 +29,7 @@ fn main() -> Result<()> {
         return Err(Error::other("application packages are missing"));
     }
     let app = entry.application();
-    let mut labwc = Command::new("/usr/bin/labwc");
-    labwc
-        .env_clear()
-        .env("XDG_SESSION_ID", &session)
-        .env("XDG_SEAT", "seat0")
-        .env("XDG_VTNR", "1")
-        .env("LIBSEAT_BACKEND", "logind")
-        .env("WLR_BACKENDS", "drm,libinput")
-        .env("WLR_NO_HARDWARE_CURSORS", "1");
+    let labwc = graphics::live_compositor(&session);
     // Schema 1 fixes this to /usr/bin/<id> with no arguments. The loader has just
     // verified the file is root-owned, not writable by others and owned by its package.
     let mut program = Command::new(app.executable);

@@ -96,6 +96,10 @@ class ClosureTests(unittest.TestCase):
             for name in image.SESSION_PROGRAMS:
                 (worker / name).write_bytes(name.encode())
             image.install_session(live, worker)
+            for name in ("hardware.py", "hardware_summary.py", "hardware_console.py"):
+                helper = live / "airootfs/usr/lib/softwareos" / name
+                self.assertEqual(helper.read_bytes(), (image.ROOT / "tools" / name).read_bytes())
+                self.assertEqual(helper.stat().st_mode & 0o777, 0o644)
             self.assertIn("live:x:1000:1000:SoftwareOS Live:/home/live:/usr/bin/softwareos-selector",
                           (etc / "passwd").read_text().splitlines())
             self.assertEqual((etc / "shadow").read_text().splitlines(),
@@ -111,6 +115,22 @@ class ClosureTests(unittest.TestCase):
                               (live / "profiledef.sh").read_text())
             catalog = live / "airootfs/usr/share/softwareos/catalog"
             self.assertEqual(sorted(p.name for p in catalog.iterdir()), [p.name for p in image.live_manifests()])
+
+    def test_private_test_data_is_separate_and_checksummed(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            profile = Path(tmp)
+            output = image.install_test_inputs(profile, {"sample.data": b"reviewed"})
+            path = profile / "airootfs/usr/share/softwareos/fixtures/sample.data"
+            self.assertEqual(path.read_bytes(), b"reviewed")
+            self.assertEqual(path.stat().st_mode & 0o777, 0o644)
+            self.assertEqual(output, f"{resolve.digest(path)}  sample.data\n")
+            self.assertIn('iso_name="softwareos-hardware-test"', (profile / "profiledef.sh").read_text())
+
+    def test_private_test_data_rejects_paths_and_empty_files(self):
+        for files in ({}, {"a": b""}, {"../x": b"1"}, {"/x": b"1"}, {"x\ny": b"2"}):
+            with self.subTest(files=files), tempfile.TemporaryDirectory() as tmp:
+                with self.assertRaises(ValueError):
+                    image.install_test_inputs(Path(tmp), files)
 
     def test_install_alternate_menu(self):
         with tempfile.TemporaryDirectory() as tmp:

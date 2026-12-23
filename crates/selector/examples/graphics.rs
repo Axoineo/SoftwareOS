@@ -20,6 +20,7 @@ fn main() -> Result<()> {
         labwc
             .env_clear()
             .env("WLR_BACKENDS", "headless")
+            .env("WLR_RENDERER", "pixman")
             .env("WLR_HEADLESS_OUTPUTS", "1");
         if let Some(libs) = std::env::var_os("G01_LIBDIR") {
             labwc.env("LD_LIBRARY_PATH", libs);

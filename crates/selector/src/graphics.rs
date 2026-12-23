@@ -11,6 +11,36 @@ use std::path::{Path, PathBuf};
 use std::process::{Child, Command, ExitStatus, Stdio};
 use std::time::{Duration, Instant};
 
+// Let labwc choose a renderer for the DRM backend. The basic VGA VM has no
+// render node, so keep its known software path independent of the host GPU.
+pub fn live_compositor(session: &std::ffi::OsStr) -> Command {
+    let has_render_node = fs::read_dir("/dev/dri").is_ok_and(|mut entries| {
+        entries.any(|entry| {
+            entry.is_ok_and(|node| {
+                node.file_name().as_encoded_bytes().starts_with(b"renderD")
+                    && node.file_type().is_ok_and(|kind| kind.is_char_device())
+            })
+        })
+    });
+    compositor(session, has_render_node)
+}
+
+fn compositor(session: &std::ffi::OsStr, has_render_node: bool) -> Command {
+    let mut labwc = Command::new("/usr/bin/labwc");
+    labwc
+        .env_clear()
+        .env("XDG_SESSION_ID", session)
+        .env("XDG_SEAT", "seat0")
+        .env("XDG_VTNR", "1")
+        .env("LIBSEAT_BACKEND", "logind")
+        .env("WLR_BACKENDS", "drm,libinput")
+        .env("WLR_NO_HARDWARE_CURSORS", "1");
+    if !has_render_node {
+        labwc.env("WLR_RENDERER", "pixman");
+    }
+    labwc
+}
+
 struct Owned(Child);
 
 impl Owned {
@@ -94,7 +124,7 @@ fn trial(
         dir.join("rc.xml"),
         include_str!("../../../tests/graphics/rc.xml"),
     )?;
-    labwc.arg("-C").arg(dir).env("WLR_RENDERER", "pixman");
+    labwc.arg("-C").arg(dir);
     let mut compositor = Owned::start(&mut labwc, dir)?;
     until(|| {
         compositor.running()?;
@@ -230,7 +260,7 @@ fn session_in(
             dir.join("rc.xml"),
             include_str!("../../../tests/graphics/rc.xml"),
         )?;
-        labwc.arg("-C").arg(&dir).env("WLR_RENDERER", "pixman");
+        labwc.arg("-C").arg(&dir);
         let mut compositor = Owned::start(&mut labwc, &dir)?;
         until(|| {
             compositor.running()?;
@@ -359,6 +389,28 @@ pub fn run(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_fallback_forces_a_software_renderer() {
+        for native in [true, false] {
+            let cmd = compositor("42".as_ref(), native);
+            let env = cmd.get_envs().collect::<std::collections::BTreeMap<_, _>>();
+            assert_eq!(
+                env.get(std::ffi::OsStr::new("WLR_RENDERER"))
+                    .copied()
+                    .flatten(),
+                (!native).then_some("pixman".as_ref())
+            );
+            assert_eq!(
+                env[std::ffi::OsStr::new("WLR_BACKENDS")],
+                Some("drm,libinput".as_ref())
+            );
+            assert_eq!(
+                env[std::ffi::OsStr::new("LIBSEAT_BACKEND")],
+                Some("logind".as_ref())
+            );
+        }
+    }
 
     #[test]
     fn an_active_primary_blocks_another_claim_until_drop() -> Result<()> {

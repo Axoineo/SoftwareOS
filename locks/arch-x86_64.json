@@ -16,6 +16,10 @@
     "gtk3",
     "labwc",
     "linux",
+    "linux-firmware-amdgpu",
+    "linux-firmware-intel",
+    "linux-firmware-nvidia",
+    "linux-firmware-radeon",
     "mkinitcpio",
     "mkinitcpio-archiso",
     "pv",
@@ -4817,6 +4821,88 @@
       "signature_sha256": "4b9722becfb636ad2ca2e0f69181dfb314fd53ed63c1435a8160f81f8ae9906c",
       "licenses": [
         "GPL-2.0-only"
+      ],
+      "live": true
+    },
+    {
+      "name": "linux-firmware-amdgpu",
+      "version": "20261124-1",
+      "base": "linux-firmware",
+      "arch": "any",
+      "repo": "core",
+      "filename": "linux-firmware-amdgpu-20261124-1-any.pkg.tar.zst",
+      "sha256": "3e740a3f332b89be7a3380da44e097e44b19a3507709d113676243903b53d8ce",
+      "signer": "83BC8889351B5DEBBB68416EB8AC08600F108CDF",
+      "signature_sha256": "209efbef9dcfe605e93134be9aa576eab4178bb9e790652b3aab6c9be4443aa4",
+      "licenses": [
+        "LicenseRef-WHENCE",
+        "LicenseRef-amdgpu",
+        "MIT"
+      ],
+      "live": true
+    },
+    {
+      "name": "linux-firmware-intel",
+      "version": "20261124-1",
+      "base": "linux-firmware",
+      "arch": "any",
+      "repo": "core",
+      "filename": "linux-firmware-intel-20261124-1-any.pkg.tar.zst",
+      "sha256": "75e277e2f2312f036ec9f6feb7713948fb70c205fc8a25bc023941091e5870fb",
+      "signer": "83BC8889351B5DEBBB68416EB8AC08600F108CDF",
+      "signature_sha256": "54e25406e1d9d1d50e6dbeea58206cdac1a46aabc77d9ee7e2437ce94d0190e0",
+      "licenses": [
+        "LicenseRef-WHENCE",
+        "Apache-2.0",
+        "GPL-2.0-only",
+        "LicenseRef-intel"
+      ],
+      "live": true
+    },
+    {
+      "name": "linux-firmware-nvidia",
+      "version": "20261124-1",
+      "base": "linux-firmware",
+      "arch": "any",
+      "repo": "core",
+      "filename": "linux-firmware-nvidia-20261124-1-any.pkg.tar.zst",
+      "sha256": "cfc1af3e4d00376207aad6fce71b0c6cfdbfffe7d9458c34c9d3b6f078ab21ca",
+      "signer": "83BC8889351B5DEBBB68416EB8AC08600F108CDF",
+      "signature_sha256": "980bdf629dfd02d542989b8d8a92dbe64e628e7f013c82664c90931a77c1043e",
+      "licenses": [
+        "LicenseRef-WHENCE",
+        "LicenseRef-nvidia"
+      ],
+      "live": true
+    },
+    {
+      "name": "linux-firmware-radeon",
+      "version": "20261124-1",
+      "base": "linux-firmware",
+      "arch": "any",
+      "repo": "core",
+      "filename": "linux-firmware-radeon-20261124-1-any.pkg.tar.zst",
+      "sha256": "519727984a09064e9d323bfd5bd48cf63d9f6de65311bda196e118499912e198",
+      "signer": "83BC8889351B5DEBBB68416EB8AC08600F108CDF",
+      "signature_sha256": "0d9d8a0b1062071ab1724296ff736e8718eadffa9454e592a497bd9bd4d62811",
+      "licenses": [
+        "LicenseRef-WHENCE",
+        "LicenseRef-radeon"
+      ],
+      "live": true
+    },
+    {
+      "name": "linux-firmware-whence",
+      "version": "20261124-1",
+      "base": "linux-firmware",
+      "arch": "any",
+      "repo": "core",
+      "filename": "linux-firmware-whence-20261124-1-any.pkg.tar.zst",
+      "sha256": "57f3167d16bc2ccaa6dc0db9d6d2c92de074aaf3a07644e61bb19abc316d5146",
+      "signer": "83BC8889351B5DEBBB68416EB8AC08600F108CDF",
+      "signature_sha256": "c45d3e9db0e29cc5f265d545b3b175e43334b9c1a632a2a3d69257a03ab5100c",
+      "licenses": [
+        "LicenseRef-WHENCE"
       ],
       "live": true
     },

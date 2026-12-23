@@ -13,6 +13,20 @@ The [B02 lock](locks/arch-x86_64.json) records each package's base, version, arc
 
 The [worker](build/worker.sh) selects an existing mount routine in its temporary copy of Arch's GPL-2.0-only `pacstrap` from `arch-install-scripts`. The [image builder](build/image.py) adapts the upstream GPL-3.0-or-later Archiso baseline in that workspace. Both original packages remain intact in the cache. Retain the upstream licenses and source, local modifications, build scripts, corresponding sources and any required notices for distributed components. Reported package metadata is only the starting point for that review.
 
+## H01 graphics firmware
+
+The private physical test profile adds these packages from the 16 December snapshot. Each is version `20261124-1`. The [lock](locks/arch-x86_64.json) records the package digests, signing fingerprints and license labels. Keep [upstream firmware](https://gitlab.com/kernel-firmware/linux-firmware) and notices intact. The `LicenseRef` labels below refer to the terms supplied with those packages.
+
+| Arch package | Declared terms |
+| --- | --- |
+| linux-firmware-whence | LicenseRef-WHENCE |
+| linux-firmware-intel | LicenseRef-WHENCE, Apache-2.0, GPL-2.0-only, LicenseRef-intel |
+| linux-firmware-amdgpu | LicenseRef-WHENCE, LicenseRef-amdgpu, MIT |
+| linux-firmware-radeon | LicenseRef-WHENCE, LicenseRef-radeon |
+| linux-firmware-nvidia | LicenseRef-WHENCE, LicenseRef-nvidia |
+
+Match each file to `/usr/share/licenses/linux-firmware-whence/WHENCE` and the corresponding notices under `/usr/share/licenses/<package>/`. Vendor packages may also include firmware for other devices. The ISO audit checks the presence of all listed notices. Before public distribution, review each file's redistribution terms and any corresponding source obligations, including copies in the initramfs. No distribution approval follows from the package labels or a passing test.
+
 ## G01 graphics check
 
 The [package lock](locks/arch-x86_64.json) contains the complete graphics package selection and exact versions. The GTK test window links dynamically to the system libraries. The supervisor starts labwc as a separate process. Retain all package notices in the image and corresponding source review.

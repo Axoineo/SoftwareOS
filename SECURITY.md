@@ -21,6 +21,8 @@ Send suspected vulnerabilities privately to the [SoftwareOS maintainers](https:/
 
 ## Live image
 
+The selector offers two fixed H01 actions in a time-limited user scope. Both run the local hardware collector as the session user. D also listens for display changes for 60 seconds. There is no user-supplied program path, probe argument, mount, file destination or shell. Only the bounded console summary goes to the terminal. Treat temporary JSON and photographs as private hardware information. Preserve restricted kernel logging even if a probe reports missing evidence.
+
 [ADR 0006](docs/adr/0006.md) defines the live policy. The image has no root login, listening network service, set-user-ID program or recovery shell. Boot failures offer only a restart. Changes to enabled units, accounts, recovery or privileges need a security review and matching negative tests. Run the [Q02 checks](DEVELOPMENT.md#q02-live-hardening) on every candidate ISO.
 
 The policy does not protect against someone who can edit the boot menu, rewrite the media or control the hypervisor. Applications are not sandboxed from the user's files.

@@ -39,15 +39,15 @@ Fast-forward the local main and task upstream where possible. Incorporate newer 
 
 ## Standing queue for Opus
 
-Use the latest board assignments first. Skip completed, claimed or blocked items. Check the current [H01 findings](H01.md) before starting.
+Use the latest board assignments first. Skip completed, claimed or blocked items. Check the [H01 integration notes](H01-live.md) and current backlog before starting. Continue after each handoff even while Codex is online. A review queue and a work queue can advance independently.
 
 | Order | Independent work | Evidence and ownership |
 | --- | --- | --- |
-| 1 | H01 console report for the local session | Provide a bounded plain-text summary of the existing schema 1 report in `tools/hardware_summary.py` and `tests/build/test_hardware_summary.py`. Test synthetic, missing, malformed, oversized and terminal-control input. Omit personal identifiers. No device probes or selector changes. Document the call interface for integration. |
-| 2 | H01 physical workflow checklist | Write `docs/hardware/qualification.md` with a blank result sheet for PCI IDs, firmware, renderer, displays, hotplug, application switching and file verification. Distinguish VM evidence from a real machine. Reference existing workflow tests, use catalog IDs and allow alternate apps. Leave physical results empty until measured. |
-| 3 | H01 coverage gaps | Compare the report, matrix and existing tests. Add reproducible missing cases to a separate `tests/build/test_hardware_edge_cases.py` with synthetic inputs. Describe any product changes needed in a new handoff. Skip this if no gap remains. |
+| 1 | H01 evidence review | In `tools/check_hardware_evidence.py`, check saved schema 1 reports offline. Test same-GPU attribution, incomplete evidence, display transitions, malformed input and privacy. A reviewer decides physical qualification. |
+| 2 | I02 inventory preparation | Compare existing live, installed and locked package inventories offline in `tools/compare_inventory.py`. Test version differences, additions, omissions, duplicates, ordering and malformed data. Use only the interfaces already merged. |
+| 3 | I02 recovery preparation | Map D01–D03 recovery coverage and remaining risks in `docs/installation/recovery-matrix.md`. Add reproducible tests for real gaps using synthetic inputs. Leave the installed run and acceptance until the prerequisites pass. |
 
-Use separate branches for independent items. If all are complete, follow the backlog rule above. With only hardware, authorization or dependency blockers left, report them and leave the next command. Do not fabricate new milestones to stay busy.
+Use separate branches, dedicated tests and named handoffs. When this list runs out, return to [the selection procedure](#take-the-next-task). Compare the earliest active or ready ticket's acceptance criteria with its actual evidence. If waiting for physical results, work on an uncovered failure, fixture or offline check based on merged interfaces. Record what would fail or remain unverified without the change. A future ticket's preparation cannot advance its status. If no independent work remains, record the blockers and the next command. Never create milestones or duplicate checks to fill time.
 
 ## Returning reviewer
 

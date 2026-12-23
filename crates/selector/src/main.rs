@@ -8,6 +8,7 @@
 use std::io::{self, BufRead, IsTerminal, Write};
 use std::{fs, process::Command};
 
+mod hardware;
 mod settings;
 use settings::Settings;
 mod supervisor;
@@ -128,6 +129,12 @@ fn draw(
             }
         }
     }
+    if hardware::available() {
+        writeln!(
+            out,
+            "H + Enter        Hardware report\nD + Enter        Watch displays for 60 seconds"
+        )?;
+    }
     write!(out, "\n{notice}\nChoice > ")?;
     out.flush()
 }
@@ -214,6 +221,15 @@ fn main() -> io::Result<()> {
         let mut command = String::new();
         if input.read_line(&mut command)? == 0 {
             return Ok(());
+        }
+        let watch = command.trim().eq_ignore_ascii_case("d");
+        if (watch || command.trim().eq_ignore_ascii_case("h")) && hardware::available() {
+            notice = match hardware::show(&mut input, &mut out, watch) {
+                Ok(()) => "Hardware report closed".into(),
+                Err(_) => "Hardware report unavailable. Retry with H + Enter".into(),
+            };
+            supervisor = Supervisor::new(|| load(&settings));
+            continue;
         }
         if let Some(message) = settings.change(command.trim(), supervisor.state()) {
             notice = message;

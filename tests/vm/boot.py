@@ -52,16 +52,20 @@ def verify_iso(iso, expected):
     return actual
 
 
-def qemu_command(media, rom, variables, accel, *, installed=False, persistent=False):
+def qemu_command(media, rom, variables, accel, *, installed=False, persistent=False, usb=False):
     if accel not in ("tcg", "kvm"):
         raise ValueError("ACCEL must be tcg or kvm")
     # QEMU parses commas as option separators, even without a shell.
     def drive(path):
         return str(path).replace(",", ",,")
 
+    if usb and (installed or persistent):
+        raise ValueError("USB tests use only a read-only live image")
     if persistent and not installed:
         raise ValueError("persistent writes require a disposable installed guest")
-    if installed:
+    if usb:
+        target = f"if=none,id=stick,format=raw,readonly=on,file={drive(media)}"
+    elif installed:
         snapshot = "off" if persistent else "on"
         target = f"if=virtio,format=raw,snapshot={snapshot},file={drive(media)}"
     else:
@@ -71,12 +75,13 @@ def qemu_command(media, rom, variables, accel, *, installed=False, persistent=Fa
         "-machine", "q35", "-accel", accel, "-cpu", "host" if accel == "kvm" else "max",
         "-m", "1536", "-smp", "2", "-nic", "none", "-monitor", "none",
         "-device", "VGA", "-display", "none", "-serial", "stdio",
-        "-boot", "order=c,strict=on" if installed else "order=d,strict=on",
+        "-boot", "order=c,strict=on" if installed or usb else "order=d,strict=on",
         "-sandbox", "on,obsolete=deny,elevateprivileges=deny,spawn=deny,resourcecontrol=deny",
         "-drive", f"if=pflash,unit=0,format=raw,readonly=on,file={drive(rom)}",
         "-drive", f"if=pflash,unit=1,format=raw,file={drive(variables)}",
         "-drive", target,
-    ]
+    ] + (["-device", "qemu-xhci,id=xhci", "-device",
+          "usb-storage,drive=stick,bus=xhci.0,removable=on"] if usb else [])
 
 
 # Archiso's stock GRUB entry has a serial menu but no kernel serial console.

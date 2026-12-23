@@ -20,17 +20,15 @@ Keep VM, development host and physical results in separate sheets. Never copy a 
 
 ## Before the run
 
-Record a blocker instead of a result while any of these is open:
+Use the private `softwareos-hardware-test-*` ISO from [the hardware build](../../DEVELOPMENT.md#h01-live-hardware-checks). Record the verified image, package lock and fixture digests before booting. The normal ISO omits the workflow files. The hardware image includes the same locked packages, the H and D actions, and two generated read-only inputs under `/usr/share/softwareos/fixtures/`. Open the files manually from each application's file dialog. Neither input runs automatically.
 
-1. **Firmware.** The lock has no `linux-firmware*` package, so amdgpu, radeon, xe and recent nouveau GPUs fail or lose features. An Intel GPU that runs without firmware can still be tested. See H01 gap 1.
-2. **Running the report.** The live user's shell is the selector. Until the live session can run [the report](../../tools/hardware.py) and show its summary or save the JSON to removable media, steps 3 and 4 cannot be done. See H01 gap 2 and Codex's live hardware work.
-3. **Session renderer.** labwc runs with `WLR_RENDERER=pixman`. Applications may get llvmpipe on a native GPU. [ADR 0001](../adr/0001.md) requires accelerated rendering before qualification. A software renderer in step 5 fails the run. See H01 gap 3.
+The image includes Intel, AMDGPU, Radeon and NVIDIA firmware with the corresponding notices. A render node lets the compositor select a renderer. It does not establish acceleration. Verify which GPU drives the actual output and which one renders the application, especially when the PC has both integrated and discrete graphics. See [ADR 0011](../adr/0011.md).
 
 ## Machine and media
 
 - An x86-64 PC that boots through UEFI, with a GPU the profile calls `native`: Intel (`i915` or `xe`) or AMD (`amdgpu` or `radeon`). NVIDIA with `nouveau` is native too but needs GSP firmware on recent cards. A proprietary driver is unsupported by definition.
-- An external display on a connector that can be unplugged and replugged while the machine runs. Note the connector type, such as HDMI or DisplayPort.
-- A disposable USB drive. Writing it is outside development checks. The live system does not mount internal disks.
+- An external display on a connector that can be unplugged and replugged while the machine runs. Record the connector and any adapters. VGA can be used for an initial boot. A missing transition or event leaves hotplug unverified. Repeat on another suitable connector or machine. A motherboard output and a plug-in card can lead to different GPUs.
+- A disposable USB drive. Writing it is outside development checks. Use the one-time boot menu. Leave the firmware configuration and internal disks alone. If the image is refused, record the exact error and stop.
 - Record the vendor, model and BIOS version. **Never record serial numbers**, asset tags, UUIDs or MAC addresses. The report omits them. Review photos before sharing.
 
 ## Procedure
@@ -39,14 +37,14 @@ Run every step in one live boot, in this order. Mark a step `not run` with the r
 
 1. **Media.** Check the ISO against its SHA-256 before writing it, for example with `sha256sum -c`. Record the ISO name and SHA-256 and the profile and lock SHA-256 from the build.
 2. **Boot.** Boot from USB through UEFI. Record the Secure Boot state as found and whether the selector appeared on the external display.
-3. **Hardware report.** Run the report with `--renderer --watch 60 --output FILE`. During the watch, unplug the external display, wait about five seconds and plug it back in. Keep the JSON. Show it with the console summary, `tools/hardware_summary.py FILE`, proposed in `eb5ab58` on `h01/console-summary`, or read the JSON. Expect `PASSED`, a hardware renderer on the native GPU, DRM uevents and both status changes for the connector. Record every finding code.
-4. **Second watch.** If the first watch saw no change, repeat it once. Record both reports. Do not edit a report.
-5. **Creation workflow.** Use the graphics workflow from A01 with the reference catalog ID `blender` and the [P01 scene recipe](../../tests/fixtures/README.md#blender-expectations). Open the project, render frame 1, save a copy through the application's own dialog, quit, relaunch and reopen the copy. Check the seven objects and the coral, teal and gold shapes. Record the OpenGL renderer the application reports. Mesa llvmpipe or another software renderer fails this step. Cycles on the CPU is expected.
-6. **File workflow.** Use the offline analysis workflow from A02 with the reference catalog ID `wireshark` and the [P01 capture](../../tests/fixtures/README.md#wireshark-expectations). Open `traffic.pcap` offline and apply `udp.dstport == 49153`. Frames 1 and 3 must remain. Clear the filter, save all packets to a new file, reopen it, then check the three payloads, their timestamps and the two matches.
+3. **Hardware report.** At the selector type H and press Enter. Photograph each page, using Enter to advance. Q then Enter exits early. Next type D and press Enter. During the 60-second watch, disconnect the external display once, wait about five seconds and reconnect it. Wait for the report. Expect `PASSED`, a hardware renderer on the GPU driving that connector, DRM hotplug events and both status changes on that same connector. Record every finding code. A graphics window check with G is useful but does not prove acceleration.
+4. **Second watch.** If the first watch missed a change, photograph the first result before repeating D once. H and D each replace their own private session copy in `/run/user/1000/`. The selector has no shell or export action. For a separate development run the equivalent [report](../../tools/hardware.py) options are `--renderer --watch 60 --output FILE`. Keep any available JSON private and unedited. Record missing evidence explicitly.
+5. **Creation workflow.** Use the graphics workflow from A01 with the reference catalog ID `blender` and the [P01 scene recipe](../../tests/fixtures/README.md#blender-expectations). Open `/usr/share/softwareos/fixtures/scene.blend`, render frame 1, save a copy in `/home/live/` through the application's own dialog, quit, relaunch and reopen the copy. Check the seven objects and the coral, teal and gold shapes. Record the OpenGL renderer the application reports. Mesa llvmpipe or another software renderer fails this step. Cycles on the CPU is expected.
+6. **File workflow.** Use the offline analysis workflow from A02 with the reference catalog ID `wireshark` and the [P01 capture](../../tests/fixtures/README.md#wireshark-expectations). Open `/usr/share/softwareos/fixtures/traffic.pcap` offline and apply `udp.dstport == 49153`. Frames 1 and 3 must remain. Clear the filter, save all packets to a new file in `/home/live/`, reopen it, then check the three payloads, their timestamps and the two matches.
 7. **Application switching.** Alternate the two catalog applications through the selector, as in I01 (`make smoke`: 20 switches). Record how many switches you made, failures, whether each launch returned to the selector and whether keyboard and pointer focus went to the new window. A simulated crash is optional on hardware. Record it only if it was done.
 8. **Hotplug with an application.** Optional. With the creation application open, unplug and replug the display once. Record whether the window and session came back.
-9. **File verification.** Copy the saved project and capture to removable media. On another machine, run `make fixtures` and check the inputs with `sha256sum -c SHA256SUMS`. Then verify the saved files as in steps 5 and 6. Saved project and PNG bytes may differ between builds, so a content check is the pass criterion and a matching SHA-256 is extra evidence. The P01 input digests are `0f8a08ff85626a287352337883841e667b9cbe22ccaab2311ff427497e26b4c5` for `scene.py` and `0436ad5b7817063a737e306d95d102a89ec877e22822c5d75851bf47aa45d193` for `traffic.pcap`.
-10. **Record.** Add a row to the [H01 matrix](../handoffs/H01.md#closing-h01) and update PROGRESS.md. Keep the JSON, photos and logs with the ISO SHA-256, outside Git.
+9. **File verification.** Before shutdown, reopen the saved copies from the live home directory in fresh application sessions and verify their contents as in steps 5 and 6. Photograph the results. Saved projects and PNGs can vary between builds. Check the original image files against `fixtures.sha256` on the build worker using the image inspection procedure. Keep that inventory with the report. The live home is temporary. Do not mount a disk to transfer files. The P01 input digests are `0f8a08ff85626a287352337883841e667b9cbe22ccaab2311ff427497e26b4c5` for `scene.py` and `0436ad5b7817063a737e306d95d102a89ec877e22822c5d75851bf47aa45d193` for `traffic.pcap`.
+10. **Record.** Add a row to the [H01 matrix](../handoffs/H01.md#closing-h01) and update PROGRESS.md. Keep any available JSON, photos and logs with the ISO SHA-256, outside Git.
 
 ### Alternate applications
 
@@ -129,9 +127,10 @@ One row per display controller in the report.
 
 ### File verification
 
-| File | SHA-256 on the test machine, if available | SHA-256 on the second machine | Content check | Result |
+| File | SHA-256 on the test machine, if available | Builder SHA-256, if applicable | Content check | Result |
 | --- | --- | --- | --- | --- |
-| `scene.py` input | | | Matches P01 | |
+| `scene.py` recipe on the worker | | | Matches P01 | |
+| `scene.blend` input | | | Matches this build | |
 | `traffic.pcap` input | | | Matches P01 | |
 | Saved project copy | | | Seven objects, colors, resolution and frame | |
 | Saved capture | | | Three frames, payloads and timestamps | |
