@@ -45,7 +45,7 @@ def keys(proc, *codes):
         time.sleep(0.25)
 
 
-def screen(proc, folder, label, expected, timeout):
+def screen(proc, folder, label, expected, timeout, *, last_line=False):
     deadline = time.monotonic() + timeout
     frame = folder / f"{label}.png"
     while time.monotonic() < deadline:
@@ -64,6 +64,8 @@ def screen(proc, folder, label, expected, timeout):
             raise RuntimeError(f"selector unavailable, see {frame}")
         if "graphics failed" in normalized:
             raise RuntimeError(f"graphics failed, see {frame}")
+        if last_line:
+            normalized = text.rstrip().split("\n")[-1].lower()
         if all(term in normalized for term in expected):
             print(f"Passed {label}", flush=True)
             return

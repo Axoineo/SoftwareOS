@@ -326,7 +326,15 @@ class CommandTests(unittest.TestCase):
         self.assertEqual(commands, {
             "PACMAN", '"/usr/bin/kill"', '"/usr/bin/labwc"', '"/usr/bin/loginctl"',
             '"/usr/bin/softwareos-window"', '"/usr/bin/stty"', '"/usr/bin/systemd-run"',
-            "app.executable"})
+            '"/usr/bin/python3"', "app.executable"})
+        # The installed selector can only use the isolated interpreter with the
+        # reviewed preference writer. Catalog IDs follow the fixed command.
+        self.assertEqual([name for name, args in found.items() if '"/usr/bin/python3"' in args],
+                         ["settings.rs"])
+        settings = (image.ROOT / "crates/selector/src/settings.rs").read_text()
+        self.assertIn('const STORE: &str = "/usr/lib/softwareos/state/preferences.py";', settings)
+        self.assertIn('cmd.args(["-IB", STORE, "set"])', settings)
+        self.assertIn('cmd.args(["--app", id, "pinned", value])', settings)
         # Only the session program starts a registry entry, after the installed catalog,
         # ownership and availability checks. The registry is compiled from reviewed source.
         self.assertEqual([name for name, args in found.items() if "app.executable" in args],

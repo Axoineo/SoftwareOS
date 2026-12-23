@@ -37,7 +37,31 @@ def extract(iso, expected, work):
     return tree
 
 
-def configure(tree, parts):
+def install_login(tree):
+    etc = tree / "etc"
+    units = etc / "systemd/system"
+    state = tree / "usr/lib/softwareos/state"
+    state.mkdir()
+    for name in ("preferences.py", "identity.py", "login.py"):
+        shutil.copyfile(PROFILE / "state" / name, state / name)
+        (state / name).chmod(0o755 if name == "login.py" else 0o644)
+    shell = "/usr/lib/softwareos/state/login.py"
+    passwd = etc / "passwd"
+    old = "live:x:1000:1000:SoftwareOS Live:/home/live:/usr/bin/softwareos-selector"
+    if old not in passwd.read_text().splitlines():
+        raise ValueError("unexpected session account")
+    passwd.write_text(passwd.read_text().replace(old, f"live:x:1000:1000:SoftwareOS:/home/live:{shell}"))
+    with (etc / "shells").open("a") as stream:
+        stream.write(f"\n{shell}\n")
+    shutil.copyfile(PROFILE / "state/identity.service", units / "softwareos-identity.service")
+    (units / "getty@tty1.service.d/login.conf").write_text(
+        "[Unit]\nRequires=softwareos-identity.service\nAfter=softwareos-identity.service\n")
+    binary = tree / "usr/bin/softwareos-selector"
+    shutil.copyfile(ROOT / "target/release/softwareos-selector", binary)
+    binary.chmod(0o755)
+
+
+def configure(tree, parts, login=False):
     etc = tree / "etc"
     units = etc / "systemd/system"
     catalog = tree / "usr/share/softwareos/catalog"
@@ -49,8 +73,12 @@ def configure(tree, parts):
         if not any(row.startswith(f"{user}:!:") for row in shadow):
             raise ValueError(f"{user} must be locked")
     (units / "getty@tty1.service.d/selector.conf").unlink()
-    (units / "getty.target.wants/getty@tty1.service").unlink()
-    for name in ("getty@", "serial-getty@", "console-getty"):
+    if login:
+        install_login(tree)
+    else:
+        (units / "getty.target.wants/getty@tty1.service").unlink()
+        (units / "getty@.service").symlink_to("/dev/null")
+    for name in ("serial-getty@", "console-getty"):
         (units / f"{name}.service").symlink_to("/dev/null")
     (etc / "mkinitcpio.conf.d/archiso.conf").unlink()
     (etc / "machine-id").write_text("")
@@ -60,6 +88,11 @@ def configure(tree, parts):
         f"PARTUUID={parts['state'].uuid} /var ext4 nosuid,nodev 0 0\n"
         f"PARTUUID={parts['home'].uuid} /home ext4 nosuid,nodev 0 0\n"
         "tmpfs /tmp tmpfs mode=1777,nosuid,nodev,size=256M 0 0\n")
+    if login:
+        # The catalog checks each path component and refuses symlinks.
+        with (etc / "fstab").open("a") as stream:
+            stream.write("/usr/lib/sysimage/pacman /var/lib/pacman none bind,ro 0 0\n")
+        return
     service = "softwareos-storage-check.service"
     shutil.copyfile(PROFILE / service, units / service)
     (units / "multi-user.target.wants" / service).symlink_to("../" + service)
@@ -79,13 +112,16 @@ def initramfs(tree, work, version):
     return boot / "initrd"
 
 
-def filesystems(tree, work, parts):
+def filesystems(tree, work, parts, login=False):
     # Keep the package database with its matching binaries across slot changes.
     db = tree / "var/lib/pacman"
     target = tree / "usr/lib/sysimage/pacman"
     target.parent.mkdir(exist_ok=True)
     db.rename(target)
-    db.symlink_to("/usr/lib/sysimage/pacman")
+    if login:
+        db.mkdir(mode=0o755)
+    else:
+        db.symlink_to("/usr/lib/sysimage/pacman")
     files = {}
     for label, source in (("state", "var"), ("home", "home"), ("system-a", None)):
         seed = tree
@@ -109,14 +145,15 @@ def filesystems(tree, work, parts):
     return files, roothash
 
 
-def command_line(parts, roothash):
+def command_line(parts, roothash, login=False):
+    mode = "systemd.machine_id=firmware softwareos.login" if login else "softwareos.storage-check"
     return (f"ro root=/dev/mapper/root roothash={roothash} "
             f"systemd.verity_root_data=PARTUUID={parts['system-a'].uuid} "
             f"systemd.verity_root_hash=PARTUUID={parts['verity-a'].uuid} "
             "systemd.verity_root_options=panic-on-corruption panic=1 "
             "rd.systemd.mask=emergency.service rd.systemd.mask=rescue.service "
             "systemd.gpt_auto=0 systemd.getty_auto=0 console=ttyS0,115200n8 "
-            "softwareos.storage-check")
+            + mode)
 
 
 def make_esp(tree, work, folder, kernel, initrd, cmdline, size):
@@ -149,12 +186,12 @@ def make_esp(tree, work, folder, kernel, initrd, cmdline, size):
     return esp
 
 
-def build(folder, work, tree, size, parts, expected):
-    configure(tree, parts)
+def build(folder, work, tree, size, parts, expected, login=False):
+    configure(tree, parts, login)
     kernel, = (tree / "usr/lib/modules").glob("*/vmlinuz")
     initrd = initramfs(tree, work, kernel.parent.name)
-    files, roothash = filesystems(tree, work, parts)
-    cmdline = command_line(parts, roothash)
+    files, roothash = filesystems(tree, work, parts, login)
+    cmdline = command_line(parts, roothash, login)
     files["esp"] = make_esp(tree, work, folder, kernel, initrd, cmdline, parts["esp"].size)
     path = disk.assemble(folder, size, parts, files)
     report = {"iso_sha256": expected, "lock_sha256": digest(LOCK), "cmdline": cmdline,
@@ -165,19 +202,23 @@ def build(folder, work, tree, size, parts, expected):
 
 
 def main():
+    if sys.argv[1:] not in ([], ["--login"]):
+        raise ValueError("only --login is supported")
+    login = bool(sys.argv[1:])
     size = int(os.getenv("DISK_MIB", "20480"))
     parts = disk.plan(size)
     if os.getuid() != 0 or Path("/proc/self/uid_map").read_text().split()[1] == "0":
         raise ValueError("use make image as an ordinary user with subordinate IDs")
     os.umask(0o022)
-    OUT.mkdir(parents=True, exist_ok=True)
-    folder = Path(tempfile.mkdtemp(dir=OUT, prefix="build-"))
+    output = ROOT / "out/d03" if login else OUT
+    output.mkdir(parents=True, exist_ok=True)
+    folder = Path(tempfile.mkdtemp(dir=output, prefix="build-"))
     print(f"Building private test disk in {folder}", flush=True)
     with tempfile.TemporaryDirectory(dir=folder) as tmp:
         work = Path(tmp)
         expected = os.getenv("ISO_SHA256", "")
         tree = extract(Path(os.getenv("ISO", "")).absolute(), expected, work)
-        build(folder, work, tree, size, parts, expected)
+        build(folder, work, tree, size, parts, expected, login)
 
 
 if __name__ == "__main__":

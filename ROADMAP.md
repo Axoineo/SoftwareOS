@@ -47,3 +47,5 @@ The selector, installation, updates, recovery, hardware support and performance 
 | 10 · Further work | F01–F03 evaluate independent app delivery, measured optimizations and optional capture. Windows compatibility, Smithay and ARM64 remain research options. | Separate compatibility, performance and security evidence for each proposal |
 
 Feature milestones target a six-month cadence after readiness. Security maintenance, hardware fixes, kernel refreshes and compatible app updates proceed as soon as a coherent snapshot passes validation. No release date or hardware support is implied by this plan.
+
+See the [independent application update proposal](docs/proposals/application-updates.md) for a possible earlier F01 gate, version selection and project safeguards. The current milestone order remains in effect pending review.

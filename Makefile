@@ -12,9 +12,10 @@ unavailable := $(foreach pair,$(pending),$(firstword $(subst :, ,$(pair))))
 
 .PHONY: help setup prerequisites check check-plan format lint test build clean vm vm-selector vm-graphics vm-hardening vm-blender vm-wireshark smoke graphics-test resolve iso rebuild-check $(unavailable)
 .PHONY: bench fixtures fixtures-verify image vm-image installer-preview vm-installer progress
+.PHONY: login-image vm-state
 
 help:
-	@echo "Installed VM: image vm-image installer-preview vm-installer"
+	@echo "Installed VM: image vm-image installer-preview vm-installer login-image vm-state"
 	@echo "Update README: progress"
 	@echo "Development: bench setup check check-plan format lint test build clean vm vm-selector vm-graphics vm-hardening vm-blender vm-wireshark smoke graphics-test resolve iso rebuild-check"
 	@echo "Application fixtures: fixtures fixtures-verify"
@@ -108,6 +109,13 @@ installer-preview:
 
 vm-installer:
 	$(PYTHON) tests/vm/installer.py --test
+
+login-image:
+	cargo build --locked --offline --release -p softwareos-selector --bin softwareos-selector
+	unshare --map-auto --map-root-user --net -- $(PYTHON) build/installed.py --login
+
+vm-state:
+	$(PYTHON) tests/vm/state.py
 
 rebuild-check:
 	$(PYTHON) build/image.py --compare

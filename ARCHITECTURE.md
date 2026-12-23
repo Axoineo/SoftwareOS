@@ -9,7 +9,7 @@ The workspace covers image construction, catalog validation, development command
 
 ## One primary session
 
-1. **Login.** The live image starts an ordinary local user. Installed systems will authenticate through PAM. systemd-logind owns the active seat, virtual terminal and device access.
+1. **Login.** The live image starts an ordinary local user. The [D03 installed preview](docs/adr/0010.md) enrolls one local account on first boot and authenticates through PAM. The session user loads preferences before the selector starts. systemd-logind owns the active seat, virtual terminal and device access.
 2. **Select.** A keyboard-driven console lists reviewed applications, installed versions and reasons an entry cannot launch. The selector sends an ID to the user supervisor. The supervisor rejects a second active session.
 3. **Launch.** Validate the executable against the trusted catalog and installed package metadata. Activate required services, release selector resources and start labwc in the active login session. Launch the application with literal arguments on its Wayland socket. Record process start and first usable window separately.
 4. **Run.** The application may open dialogs, plugins, windows and worker processes. Track its process group with cgroups v2. The planned floating Control Center opens with Super+A, restores focus when dismissed and stops rendering while hidden.

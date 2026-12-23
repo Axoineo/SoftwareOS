@@ -5,6 +5,27 @@ SPDX-License-Identifier: CC-BY-4.0
 
 # SoftwareOS progress
 
+## D03 · Installed login and persistence
+
+**Passed on 23 December 2026** · Codex reviewed Opus's `41ef015` in a separate checkout, verified the published `origin/d03/user-state` revision and merged it locally with `origin/main` at `b64e800`. See [the original store evidence](#d03--preference-state--opus), [integration handoff](docs/handoffs/D03.md#integration-response) and [ADR 0010](docs/adr/0010.md). The isolated store review ran 312 Python tests with one skip, passed 38 Rust tests and 36 alternate-catalog tests with the optional Arch query ignored, and passed REUSE for 221 files. See `out/d03/review.log`.
+
+`make vm-state ACCEL=kvm` passed on the implementation in `a8c8ca5`. Both D02 targets matched the source SHA-256 and passed GPT inspection before the first UEFI boot. Each rejected an incorrect password and accepted its own disposable password at first login and again after shutdown. The maintenance guest checked the root-owned 0644 module, UID 1000 preferences and synthetic project, the exact `selector.order` value and a pinned catalog entry.
+
+| Installation | Machine ID digest prefix across both boots | Project and preferences | Full and read-only home |
+| --- | --- | --- | --- |
+| First | `fee0affef95acd39` | Preserved | Both commands returned 4 then 3. Writes recovered. |
+| Second | `3cf7d1a4c18b2a27` | Preserved | Both commands returned 4 then 3. Writes recovered. |
+
+Cross-checked the report against the build digest, separate VM UUIDs, login captures, four power-off logs and each pair of `save.log` and `recover.log` files. See `out/d03/qualification2.log` and `out/d03/run-zua_0rs2/report.json`. Both `ensure` and `set` left saved preferences intact during refusal. After recovery, each guest changed the order, read it back and restored it. These are isolated VM copies with shared partition IDs, one local account each and unencrypted data. Version migrations use synthetic fixtures. H01 still needs real hardware. I02 must verify actual installed application workflows.
+
+The initial installed selector correctly refused D01's symlink at `/var/lib/pacman`. D03 now bind-mounts the matching package database read-only there. The catalog still rejects symlinks. The review also added ownership and write-mode checks to the preference store's open files. The command allowlist test covers only the fixed Python interpreter and preference writer added here.
+
+`make login-image` ran on a disposable worker using the I01 ISO, SHA-256 `e71e54f851ff768412c7f20cb72335eb84bfcb99f7103e94a7a5d544b5d9e8ac`. The unchanged package lock and new selector produced a private 20 GiB disk with SHA-256 `8c0f3d709991a4882ba4983042c1f24a338cb00176a722cc0c4f3d67b0755625`. See `out/d03/rebuild.log` and `out/d03/build-pjdwm69k/build.json`. A disposable overlay reached the installed menu and saved order and pin changes. The earlier OCR check read “name” as “nane”. The screen test now recognizes the order prefix and the storage probe checks the full JSON value.
+
+`make check` ran 338 Python tests with 337 passing and the optional renderer test skipped. Rust passed 40 tests. `make build`, the [alternate catalog](tests/build/independent.py) with 38 passing Rust tests and `reuse --no-multiprocessing lint` for 239 files passed. The optional Arch package query was ignored in both Rust runs. See `out/d03/integrated.log`.
+
+The [standing handoff procedure](docs/handoffs/README.md) lets Opus take independent H01 work during a review gap. The [application update proposal](docs/proposals/application-updates.md) is pending review. The current package lock and release dependencies are unchanged.
+
 ## D02 · Installer preview
 
 **Passed on 23 December 2026** · Started `d02/installer-preview` after fetching origin and fast-forwarding main to `5bc9d74`. It includes both D01 and the H01 corrections in `949f46e`. The H01 fixture isolation and replacement catalog regressions pass. Hardware qualification remains open. Opus owns the independent D03 preference work in [the handoff](docs/handoffs/D02.md).
@@ -454,3 +475,13 @@ S01 covered workspace checks only. At its completion B01, C01 and P01 became dep
 `make check` passed 238 Python tests (48 new, with the opt-in live EGL test skipped) and 38 Rust tests, with the optional Arch query ignored. `python3 -B tests/build/independent.py` passed 36 Rust tests. REUSE lint passed for 208 files. Rust and REUSE ran from the main checkout's private `out/tooling/` at the lowest CPU and I/O priority with a private `TMPDIR`. Logs are under `out/h01/` in the worktree.
 
 **Gaps** — The lock has no firmware package, so amdgpu, radeon, xe and recent nouveau GPUs should fail or lose acceleration. The snapshot offers `linux-firmware-amdgpu`, `-intel`, `-nvidia`, `-radeon` and `-whence`. The live user's shell is the selector and the kernel log is restricted, so nobody can run the report on a physical PC booted from the ISO yet. labwc uses the pixman renderer, so applications probably get llvmpipe even on a native GPU. This is unverified on hardware. Only the Vulkan loader is locked. The A01, A02 and I01 workflows drive QEMU and have no physical-hardware equivalent. The lock, image, selector, commands, README and backlog are unchanged. No guest or image build took place. H01 remains open until a documented physical PC passes the graphics and file workflows on the selected profile.
+
+## D03 · Preference state · Opus
+
+**23 December 2026** on `d03/user-state` from `5bc9d74`, following the brief in Codex's D02 handoff. This covers only the unprivileged preference part of D03. [The module](profiles/installed/state/preferences.py) creates, migrates, repairs and updates one account's preferences in `$XDG_CONFIG_HOME/softwareos`. It uses a versioned, application-independent schema, atomic saves with a previous copy, a writer lock and a fixed error contract with exit codes. It runs as the session account, refuses root and never opens anything outside its folder. Application IDs are opaque. The [handoff](docs/handoffs/D03.md) gives the interface, schema, error contract and requests for Codex.
+
+**Unit evidence** — 61 new tests use temporary homes holding project files and another program's settings, and prove those keep their bytes, inode and modification time. They cover first use, including six simultaneous first uses. They cover repeated runs that write nothing, 25 invalid changes and 32 damaged documents, newer schemas shown read-only or not at all, and injected migrations. A child is killed with SIGKILL before each of the 35 disk changes in first use, update, migration and repair, then again with a half-written file, giving 70 states. Each recovers. EROFS, EACCES, EPERM, ENOSPC, EDQUOT and EIO are injected at each save step. Six forked writers run with a reader, and links, FIFOs and foreign or writable folders are refused. An audit hook checks every path touched during a session with 28 IDs. Where unprivileged namespaces work, a private 128 KiB tmpfs gives real ENOSPC for blocks and inodes and a bind mount gives EROFS. Each of 48 deliberate faults planted in a scratch copy of the module failed at least one test. The first run caught 46, and the two weak tests were strengthened.
+
+`make check` passed 312 Python tests (61 new) and 38 Rust tests in 21 seconds. The kernel namespace test ran, and only the opt-in live EGL test was skipped. `python3 -B tests/build/independent.py` passed 36 Rust tests. REUSE lint passed for 221 files. Rust and REUSE ran from the main checkout's private `out/tooling/` at the lowest CPU and I/O priority with a private `TMPDIR`. Logs are under `out/d03/` in the worktree. `origin/main` gained the D02 merge `b64e800` during the work. The branch keeps the requested base, and the only shared file both touch is this one.
+
+**Gaps** — The module is not installed or run at login, and no guest, image or reboot test took place. Power-loss durability rests on a tested flush order, not on observed ext4 behaviour. The lock is advisory, and any program the user runs can still rewrite the document. Login, machine identity, image wiring, VM runs, the lock, README and backlog are unchanged and stay with Codex. D03 remains open until two installations show separate identities, authentication and persistent state.
