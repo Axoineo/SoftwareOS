@@ -5,6 +5,18 @@ SPDX-License-Identifier: CC-BY-4.0
 
 # SoftwareOS progress
 
+## D03 · Installed login and persistence
+
+**In validation on 23 December 2026** · Codex reviewed Opus's `41ef015` in a separate checkout, verified the published `origin/d03/user-state` revision and merged it locally with `origin/main` at `b64e800`. See [the original store evidence](#d03--preference-state--opus), [integration handoff](docs/handoffs/D03.md#integration-response) and [ADR 0010](docs/adr/0010.md). The isolated store review ran 312 Python tests with one skip, passed 38 Rust tests and 36 alternate-catalog tests with the optional Arch query ignored, and passed REUSE for 221 files. See `out/d03/review.log`.
+
+The initial installed selector correctly refused D01's symlink at `/var/lib/pacman`. D03 now bind-mounts the matching package database read-only there. The catalog still rejects symlinks. The review also added ownership and write-mode checks to the preference store's open files. The command allowlist test covers only the fixed Python interpreter and preference writer added here.
+
+`make login-image` ran on a disposable worker using the I01 ISO, SHA-256 `e71e54f851ff768412c7f20cb72335eb84bfcb99f7103e94a7a5d544b5d9e8ac`. The unchanged package lock and new selector produced a private 20 GiB disk with SHA-256 `8c0f3d709991a4882ba4983042c1f24a338cb00176a722cc0c4f3d67b0755625`. See `out/d03/rebuild.log` and `out/d03/build-pjdwm69k/build.json`. A disposable overlay reached the installed menu and saved order and pin changes. The earlier OCR check read “name” as “nane”. The screen test now recognizes the order prefix and the storage probe checks the full JSON value.
+
+`make check` ran 338 Python tests with 337 passing and the optional renderer test skipped. Rust passed 40 tests. `make build`, the [alternate catalog](tests/build/independent.py) with 38 passing Rust tests and `reuse --no-multiprocessing lint` for 239 files passed. The optional Arch package query was ignored in both Rust runs. See `out/d03/integrated.log`.
+
+The [standing handoff procedure](docs/handoffs/README.md) lets Opus take independent H01 work during a review gap. The [application update proposal](docs/proposals/application-updates.md) is pending review. The current package lock and release dependencies are unchanged.
+
 ## D02 · Installer preview
 
 **Passed on 23 December 2026** · Started `d02/installer-preview` after fetching origin and fast-forwarding main to `5bc9d74`. It includes both D01 and the H01 corrections in `949f46e`. The H01 fixture isolation and replacement catalog regressions pass. Hardware qualification remains open. Opus owns the independent D03 preference work in [the handoff](docs/handoffs/D02.md).

@@ -47,6 +47,8 @@ Run `make setup` before the first build and after a lockfile change. It fetches 
 | `make vm-image` | Test a clean boot and rejection of a corrupted copy |
 | `make installer-preview` | Show the D02 plan in a disposable VM and wait for explicit confirmation |
 | `make vm-installer` | Exercise five refusal or interruption cases and a complete VM installation |
+| `make login-image` | Build a private D03 disk with authenticated login from the audited ISO |
+| `make vm-state` | Check two independent installs, authenticated reboots and home storage recovery |
 | `make progress` | Refresh the README bar from the release dependencies |
 | `make clean` | Clear the local Cargo target directory, keeping image and evidence files under `out/` |
 
@@ -227,6 +229,21 @@ Use `ACCEL=tcg` without KVM. The interactive command shows the source digest, vi
 The automated command supplies answers only for its own disposable guests. It tries a wrong serial, a mounted filesystem, cancellation, a same-size hot-swap after preview, a forced stop after the first flushed write and a successful install. See [ADR 0009](docs/adr/0009.md) for the checks and limitations.
 
 Each run prints its private `out/d02/run-*/` directory. Retain the report, commands and serial and QEMU logs for review. The successful automated target is `install/target.raw`. Interactive runs use `interactive/target.raw`. Use only a target whose report records `COPIED` after a successful boot. Discard cancelled and incomplete disks and rerun with new media. Keep the source and its clones separate because their partition IDs match. These commands have no physical installation mode.
+
+## D03 installed login
+
+Use the [D01 worker](#d01-installed-disk), the [D02 installer prerequisites](#d02-installer-preview), an offline Rust toolchain and Tesseract with English data. Use the reviewed checkout matching the audited ISO and catalog. Supply the trusted ISO digest as in D01. Allow space for the source, its verified copy, two destinations and scratch files. All four raw disks have a logical size of 20 GiB each by default. Use a private worker with sparse file support. Reserve the guest slot for this run.
+
+```sh
+# Licensed under GPL-3.0-or-later
+make login-image ISO="$ISO" ISO_SHA256="$ISO_SHA256"
+# Use the DISK and DISK_SHA256 printed by this successful login-image build.
+make vm-state DISK="$DISK" DISK_SHA256="$DISK_SHA256" ACCEL=kvm
+```
+
+The [login image](docs/adr/0010.md) replaces the automatic D01 storage check. Only use the new disk with `vm-state`. The runner performs two D02 installs. Each receives a separate firmware UUID and variable store. It enrolls a disposable password on tty1, tests a wrong password, signs in as `live`, toggles order with O, selects a number and pins that entry with P. Press Enter after each command. It powers off and signs in again with the same VM identity. A maintenance guest checks the saved preferences and a synthetic project, fills the guest home partition, remounts it read-only and verifies successful writes after recovery.
+
+Keep `out/d03/build-*/build.json`, `out/d03/run-*/report.json`, serial logs and screenshots private. The report requires two different identity digests. Inspect the failed phase if there is no report. Start each retry with fresh targets. Never use personal passwords, attach both clones to one normal boot or publish enrolled disks. The automated test passwords are discarded. For an interactive development VM, boot a fresh copy of the login image alone with a unique persistent firmware UUID, a private OVMF variable store, a VGA console and no network or host disks. Preserve that UUID to log in again.
 
 ## A01 graphical creation
 

@@ -52,15 +52,18 @@ def verify_iso(iso, expected):
     return actual
 
 
-def qemu_command(media, rom, variables, accel, *, installed=False):
+def qemu_command(media, rom, variables, accel, *, installed=False, persistent=False):
     if accel not in ("tcg", "kvm"):
         raise ValueError("ACCEL must be tcg or kvm")
     # QEMU parses commas as option separators, even without a shell.
     def drive(path):
         return str(path).replace(",", ",,")
 
+    if persistent and not installed:
+        raise ValueError("persistent writes require a disposable installed guest")
     if installed:
-        target = f"if=virtio,format=raw,snapshot=on,file={drive(media)}"
+        snapshot = "off" if persistent else "on"
+        target = f"if=virtio,format=raw,snapshot={snapshot},file={drive(media)}"
     else:
         target = f"if=ide,media=cdrom,format=raw,readonly=on,file={drive(media)}"
     return [

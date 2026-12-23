@@ -1,0 +1,20 @@
+# SPDX-FileCopyrightText: Copyright © 2026 Axoineo
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+[Unit]
+Description=Prepare the SoftwareOS local account
+RequiresMountsFor=/var/lib/pacman /home
+After=local-fs.target systemd-user-sessions.service
+Before=getty@tty1.service
+ConditionKernelCommandLine=softwareos.login
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+TimeoutStartSec=infinity
+StandardInput=tty-force
+StandardOutput=tty
+StandardError=journal
+TTYPath=/dev/tty1
+TTYReset=yes
+ExecStart=/usr/bin/python3 -IB /usr/lib/softwareos/state/identity.py

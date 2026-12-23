@@ -49,8 +49,56 @@ fn bad_catalog() -> io::Result<Vec<Choice>> {
 
 fn screen(supervisor: &Supervisor, notice: &str) -> String {
     let mut out = Vec::new();
-    draw(&mut out, supervisor, notice).unwrap();
+    draw(&mut out, supervisor, notice, &Settings::default()).unwrap();
     String::from_utf8(out).unwrap()
+}
+
+#[test]
+fn preferences_reorder_available_choices_without_changing_their_launch_state() {
+    let mut items = catalog().unwrap();
+    items.reverse();
+    let mut settings = Settings {
+        enabled: true,
+        alphabetical: true,
+        ..Settings::default()
+    };
+    settings.arrange(&mut items);
+    assert_eq!(items[0].app.id, "editor");
+    settings.pins.insert("absent".into());
+    settings.pins.insert("viewer".into());
+    settings.arrange(&mut items);
+    assert_eq!(items.len(), 2);
+    assert_eq!(items[0].app.id, "viewer");
+    assert!(!items[0].missing.is_empty());
+    let supervisor = Supervisor::new(|| Ok(items));
+    let mut screen = Vec::new();
+    draw(&mut screen, &supervisor, "Storage full", &settings).unwrap();
+    let text = String::from_utf8(screen).unwrap();
+    for term in [
+        "Installed application selector",
+        "Pinned",
+        "Order (name)",
+        "Storage full",
+    ] {
+        assert!(text.contains(term));
+    }
+    assert!(
+        settings
+            .change("P", supervisor.state())
+            .unwrap()
+            .contains("Select")
+    );
+}
+
+#[test]
+fn live_menu_does_not_expose_or_save_installed_preferences() {
+    let mut settings = Settings::default();
+    let supervisor = Supervisor::new(catalog);
+    for key in ["p", "O"] {
+        assert_eq!(settings.change(key, supervisor.state()), None);
+    }
+    assert!(!settings.alphabetical);
+    assert!(!screen(&supervisor, "").contains("Pin or unpin"));
 }
 
 #[test]

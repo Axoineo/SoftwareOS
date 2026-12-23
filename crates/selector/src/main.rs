@@ -8,6 +8,8 @@
 use std::io::{self, BufRead, IsTerminal, Write};
 use std::{fs, process::Command};
 
+mod settings;
+use settings::Settings;
 mod supervisor;
 use supervisor::{Choice, State, Supervisor};
 
@@ -51,18 +53,30 @@ fn live_session() -> io::Result<()> {
     Ok(())
 }
 
-fn load() -> io::Result<Vec<Choice>> {
+fn load(settings: &Settings) -> io::Result<Vec<Choice>> {
     live_session()?;
-    Ok(softwareos_catalog::load()?
+    let mut entries: Vec<_> = softwareos_catalog::load()?
         .into_iter()
         .map(Choice::from)
-        .collect())
+        .collect();
+    settings.arrange(&mut entries);
+    Ok(entries)
 }
 
-fn draw(out: &mut impl Write, supervisor: &Supervisor, notice: &str) -> io::Result<()> {
+fn draw(
+    out: &mut impl Write,
+    supervisor: &Supervisor,
+    notice: &str,
+    settings: &Settings,
+) -> io::Result<()> {
     writeln!(
         out,
-        "\x1b[2J\x1b[HSoftwareOS   /   Live application selector\n"
+        "\x1b[2J\x1b[HSoftwareOS   /   {} application selector\n",
+        if settings.enabled {
+            "Installed"
+        } else {
+            "Live"
+        }
     )?;
     match supervisor.state() {
         State::Error(message) => {
@@ -78,10 +92,15 @@ fn draw(out: &mut impl Write, supervisor: &Supervisor, notice: &str) -> io::Resu
                 let marker = if *selected == Some(app.id) { ">" } else { " " };
                 writeln!(
                     out,
-                    "{marker} {}   {}   {}",
+                    "{marker} {}   {}   {}{}",
                     index + 1,
                     app.name,
-                    entry.version.as_deref().unwrap_or("")
+                    entry.version.as_deref().unwrap_or(""),
+                    if settings.pins.contains(app.id) {
+                        "  Pinned"
+                    } else {
+                        ""
+                    }
                 )?;
                 if !entry.missing.is_empty() {
                     writeln!(out, "      Missing packages - {}", entry.missing.join(", "))?;
@@ -93,6 +112,17 @@ fn draw(out: &mut impl Write, supervisor: &Supervisor, notice: &str) -> io::Resu
                 out,
                 "\nNumber + Enter   Select application\nC + Enter        Cancel selection\nR + Enter        Reload catalog\nG + Enter        Run graphics check"
             )?;
+            if settings.enabled {
+                writeln!(
+                    out,
+                    "P + Enter        Pin or unpin selection\nO + Enter        Order ({})",
+                    if settings.alphabetical {
+                        "name"
+                    } else {
+                        "catalog"
+                    }
+                )?;
+            }
             if let Some(id) = selected {
                 writeln!(out, "\nSelected {id}   /   Enter to start")?;
             }
@@ -177,13 +207,18 @@ fn main() -> io::Result<()> {
     let mut out = io::stdout().lock();
     writeln!(out, "SoftwareOS - checking session and catalog...")?;
     out.flush()?;
-    let mut supervisor = Supervisor::new(load);
-    let mut notice = String::new();
+    let (mut settings, mut notice) = Settings::current();
+    let mut supervisor = Supervisor::new(|| load(&settings));
     loop {
-        draw(&mut out, &supervisor, &notice)?;
+        draw(&mut out, &supervisor, &notice, &settings)?;
         let mut command = String::new();
         if input.read_line(&mut command)? == 0 {
             return Ok(());
+        }
+        if let Some(message) = settings.change(command.trim(), supervisor.state()) {
+            notice = message;
+            supervisor = Supervisor::new(|| load(&settings));
+            continue;
         }
         if command.trim().eq_ignore_ascii_case("g")
             && matches!(supervisor.state(), State::Ready { .. })
@@ -191,14 +226,14 @@ fn main() -> io::Result<()> {
             writeln!(out, "Starting graphics check...")?;
             out.flush()?;
             notice = graphics_check().unwrap_or_else(|e| format!("Graphics failed - {e}"));
-            supervisor = Supervisor::new(load);
+            supervisor = Supervisor::new(|| load(&settings));
         } else {
-            notice = supervisor.command(command.trim(), load);
+            notice = supervisor.command(command.trim(), || load(&settings));
             if let Some(app) = supervisor.take_launch() {
-                draw(&mut out, &supervisor, &notice)?;
+                draw(&mut out, &supervisor, &notice, &settings)?;
                 notice = app_session(app)
                     .unwrap_or_else(|e| format!("{} session failed - {e}", app.name));
-                supervisor = Supervisor::new(load);
+                supervisor = Supervisor::new(|| load(&settings));
             }
         }
     }

@@ -166,7 +166,7 @@ def converse(proc, folder, case, serial, log):
     return data
 
 
-def exercise(work, folder, plan, accel, case):
+def exercise(work, folder, plan, accel, case, *, verify_boot=None):
     folder.mkdir()
     print(f"Installer guest {case}", flush=True)
     serial = "D02-" + secrets.token_hex(6)
@@ -211,7 +211,10 @@ def exercise(work, folder, plan, accel, case):
         resolve.verify_file(target, plan["sha256"])
         disk.inspect_disk(target)
         pair = boot.firmware(os.getenv("OVMF_CODE"), os.getenv("OVMF_VARS"))
-        installed_boot.guest(folder, target, pair, accel, False)
+        if verify_boot is None:
+            installed_boot.guest(folder, target, pair, accel, False)
+        else:
+            verify_boot(folder, target, pair, accel)
     elif (before != [p.stat().st_mtime_ns for p in disks] or b"D02 BODY STARTED" in data
           or b"D02 COPIED" in data):
         raise RuntimeError(f"unexpected target change during {case}")

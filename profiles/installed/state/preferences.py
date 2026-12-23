@@ -291,6 +291,15 @@ class Plan:
         return self.shown or view(empty())
 
 
+def _managed_file(handle, name):
+    info = os.fstat(handle)
+    if not stat.S_ISREG(info.st_mode):
+        raise StateError("unsafe", f"{name} is not a regular file")
+    if info.st_uid != os.geteuid() or info.st_mode & 0o022:
+        raise StateError("unsafe", f"{name} must belong to this account and be writable only by it")
+    return info
+
+
 def _read(fd, name):
     """Read one regular file in the folder without following a link. None if absent."""
     with doing(f"read {name}"):
@@ -301,9 +310,7 @@ def _read(fd, name):
         except FileNotFoundError:
             return None
         try:
-            info = os.fstat(handle)
-            if not stat.S_ISREG(info.st_mode):
-                raise StateError("unsafe", f"{name} is not a regular file")
+            info = _managed_file(handle, name)
             chunks, size = [], 0
             while size <= MAX_BYTES:
                 chunk = os.read(handle, 65536)
@@ -521,8 +528,7 @@ class Store:
         with doing("open the lock file"):
             lock = os.open(LOCK, OPEN | os.O_CREAT, 0o600, dir_fd=fd)
         try:
-            if not stat.S_ISREG(os.fstat(lock).st_mode):
-                raise StateError("unsafe", f"{LOCK} is not a regular file")
+            _managed_file(lock, LOCK)
             deadline = time.monotonic() + self.wait
             while True:
                 try:

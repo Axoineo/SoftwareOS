@@ -66,6 +66,8 @@ fn help_describes_available_and_pending_commands() {
         "vm-image",
         "installer-preview",
         "vm-installer",
+        "login-image",
+        "vm-state",
         "progress",
         "rebuild-check",
     ] {
