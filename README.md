@@ -12,7 +12,7 @@ SPDX-License-Identifier: CC-BY-4.0
 
 # SoftwareOS
 
-**First public ISO · v1.0** `█████████████░░░░░░░░░░░░░` **50%** · 13 of 26 tickets complete
+**First public ISO · v1.0** `██████████████░░░░░░░░░░░░` **54%** · 14 of 26 tickets complete
 
 **Maximum performance. Minimum overhead.**
 
@@ -22,7 +22,7 @@ Users choose an application from a reviewed catalog. Image builders can [choose 
 
 **v0.1 internal demo** · The live ISO boots in a UEFI virtual machine. In [one boot](PROGRESS.md#i01--one-boot-live-integration), the selector completed 20 switches between two applications and recovered from a forced crash. The saved project and capture stayed intact. Rebooting discards the live session.
 
-**Installed disk test** · A [private VM image](DEVELOPMENT.md#d01-installed-disk) now boots with a verified read-only system and separate writable storage for home and system state. It detected a one-bit change to the system partition and stopped booting. The installer preview and authenticated login are next.
+**Installer preview** · The [VM installer](DEVELOPMENT.md#d02-installer-preview) shows the destination and partition plan, asks for confirmation and checks the disk identity again before writing. The installed disk booted through UEFI with a verified read-only system and writable home. This preview supports disposable virtual disks only. Authenticated login and persistent user preferences are next.
 
 **Public release** · No public ISO is available yet. Hardware support, installation, updates and distribution review remain open. See the [release milestones](ROADMAP.md#when-can-we-share-an-image) and [development build instructions](DEVELOPMENT.md#b02-locked-live-image).
 

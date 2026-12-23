@@ -5,6 +5,27 @@ SPDX-License-Identifier: CC-BY-4.0
 
 # SoftwareOS progress
 
+## D02 · Installer preview
+
+**Passed on 23 December 2026** · Started `d02/installer-preview` after fetching origin and fast-forwarding main to `5bc9d74`. It includes both D01 and the H01 corrections in `949f46e`. The H01 fixture isolation and replacement catalog regressions pass. Hardware qualification remains open. Opus owns the independent D03 preference work in [the handoff](docs/handoffs/D02.md).
+
+The [installer](docs/adr/0009.md) uses the reviewed 20 GiB D01 image from `out/d01/build-myx_miw5/`, SHA-256 `1ffbc6864050140bd56b8fed96df4c3aca70e0bd3f73c55535ed32693d8b5b9b`. The [worker commands](DEVELOPMENT.md#d02-installer-preview) created fresh virtual targets. The package lock, selector and source image are unchanged.
+
+| KVM scenario | Observation |
+| --- | --- |
+| Wrong disk | The guest refused a mismatched serial before confirmation. |
+| Mounted disk | The guest refused an ext4 target mounted read-only inside the guest. |
+| Cancellation | The guest cancelled before opening the destination for writing. |
+| Changed ID | QEMU removed the previewed disk and attached a different disk of equal size. The original confirmation failed. Neither disk had allocated blocks afterward. |
+| Interrupted copy | The runner killed QEMU after the first flushed write. The partial disk contained body data and zeroes at both GPT regions. `sfdisk` found no partition table. |
+| Successful installation | The entire target matched the source SHA-256. The GPT passed inspection. Booting the target alone through UEFI reached the storage probe with a read-only mapper root, writable state and a synced file read back as UID 1000. |
+
+`make vm-installer ACCEL=kvm` passed all six cases. See `out/d02/qualification.log` and `out/d02/run-6i5m2o8r/` for the report, commands, serial logs and completed disk. Its 20 GiB sparse file used 5.9 GiB here. A separate `make installer-preview ACCEL=kvm` run with a blank answer cancelled and powered down. See `out/d02/cancellation.log` and `out/d02/run-pa_x4chr/`. The README now counts 14 of 26 release tickets.
+
+`make check` passed 264 Python and 38 Rust tests, including 14 new D02 tests. The optional live renderer probe was skipped and the Arch package query was ignored. `make build`, the replacement catalog check with 36 Rust tests and REUSE lint for 224 files passed. See `out/d02/final-check.log`.
+
+The power-cut test covers interruption during the body copy. A failure during the final header writes may leave a partial GPT. Discard any incomplete disk and start with fresh media. This whole-image preview preserves filesystem and partition IDs. It does not install to physical hardware, resize storage, create user accounts or verify first-boot identity.
+
 ## D01 · Installed disk
 
 **Passed on 23 December 2026** on `d01/installed-image` from `8185c04`. The builder used the [I01](#i01--one-boot-live-integration) private ISO and the same reviewed inventory of 484 live packages. ISO SHA-256 was `e71e54f851ff768412c7f20cb72335eb84bfcb99f7103e94a7a5d544b5d9e8ac`. The profile, application manifests and lock are unchanged. [ADR 0008](docs/adr/0008.md) records the layout and test key policy. See the [build and VM commands](DEVELOPMENT.md#d01-installed-disk).

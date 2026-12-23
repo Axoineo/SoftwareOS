@@ -51,7 +51,9 @@ No crate source is vendored. Before shipping a linked runtime, collect the selec
 | --- | --- | --- |
 | [GNU Make](https://www.gnu.org/software/make/) | Development command interface | GPL-3.0-or-later |
 | [Rust](https://github.com/rust-lang/rust/tree/1.93.0) and [Cargo](https://github.com/rust-lang/cargo) | Workspace toolchain, rustfmt and Clippy | MIT OR Apache-2.0, individual component notices apply |
-| [CPython](https://docs.python.org/3/license.html) | Planning checks and tests, Python 3.11+ | PSF-2.0 with additional notices for included components |
+| [CPython](https://docs.python.org/3/license.html) | Planning checks, tests and D02 installer guest | PSF-2.0 with additional notices for included components |
+| GNU cpio and GNU binutils | D02 worker archive construction and section extraction | Arch declares GPL-3.0-or-later for cpio. Binutils includes GPL-2.0-or-later, GPL-3.0-or-later, LGPL-2.0-or-later, LGPL-3.0-or-later, GFDL-1.3 and FSFAP components. |
+| mkinitcpio-busybox | Temporary D02 guest initramfs | The [Arch lock](locks/arch-x86_64.json) declares GPL without a version. Review the exact BusyBox source, configuration and notices before distributing any copy. |
 | [REUSE CLI](https://github.com/fsfe/reuse-tool) | CI and local checks | GPL-3.0-or-later for the CLI. The 6.3.0 package also declares Apache-2.0, CC0-1.0 and CC-BY-SA-4.0 |
 | [actions/checkout](https://github.com/actions/checkout/blob/main/LICENSE) | CI checkout | MIT |
 | [Blender](https://www.blender.org/about/license/) | A01 live workflow and optional P01 background render | GPL-3.0-or-later for Blender as a whole, component terms vary |

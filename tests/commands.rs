@@ -64,6 +64,8 @@ fn help_describes_available_and_pending_commands() {
         "iso",
         "image",
         "vm-image",
+        "installer-preview",
+        "vm-installer",
         "progress",
         "rebuild-check",
     ] {

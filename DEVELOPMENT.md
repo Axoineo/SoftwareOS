@@ -45,6 +45,8 @@ Run `make setup` before the first build and after a lockfile change. It fetches 
 | `make smoke` | Check 20 switches, one interrupted launch, file preservation and selector measurements in one disposable I01 guest |
 | `make image` | Create a new private UEFI test disk from an audited ISO. See [D01](#d01-installed-disk). |
 | `make vm-image` | Test a clean boot and rejection of a corrupted copy |
+| `make installer-preview` | Show the D02 plan in a disposable VM and wait for explicit confirmation |
+| `make vm-installer` | Exercise five refusal or interruption cases and a complete VM installation |
 | `make progress` | Refresh the README bar from the release dependencies |
 | `make clean` | Clear the local Cargo target directory, keeping image and evidence files under `out/` |
 
@@ -209,6 +211,22 @@ make vm-image DISK="$DISK" DISK_SHA256="$DISK_SHA256" ACCEL=tcg
 Set `DISK` and `DISK_SHA256` from the first command's output before running the second. The builder creates a new 20 GiB sparse regular file in a private `out/d01/build-*/` directory. It accepts a size in whole MiB through `DISK_MIB` (18178–65536). It has no destination argument. No sudo, host mounts, loop devices or host EFI updates are needed. Keep the build report, GPT readback and public test certificate with the disk. The test signing key is temporary. See [ADR 0008](docs/adr/0008.md) for the trust boundary and state layout.
 
 Use the [B01 OVMF pair](#boot-as-an-ordinary-user) and optionally `ACCEL=kvm`. The runner hashes a private copy and checks its GPT. The first guest must demonstrate a verified read-only root and write a file as UID 1000 on the separate home filesystem. After shutdown the runner flips one bit in the copy, starts with fresh variables and requires an explicit dm-verity corruption report for data block zero and a kernel panic. A timeout or a generic boot failure fails the test. The original stays unchanged. Retain the serial logs, QEMU diagnostics and successful report in `out/d01/run-*/`. Discard failed builds and temporary media with the worker. No login, installer, rollback or physical hardware qualification is part of this check.
+
+## D02 installer preview
+
+Use a disposable x86-64 worker with the [D01 tools](#d01-installed-disk), GNU cpio, GNU objcopy, QEMU and OVMF. Keep the verified `mkinitcpio-busybox` archive in the B02 package cache. Allow space for two additional copies of the source disk. Run as an ordinary user. Set `DISK` to the **source** raw file from `make image` and `DISK_SHA256` to its trusted digest. The runner creates the destination itself.
+
+```sh
+# Licensed under GPL-3.0-or-later
+make installer-preview DISK="$DISK" DISK_SHA256="$DISK_SHA256" ACCEL=kvm
+make vm-installer DISK="$DISK" DISK_SHA256="$DISK_SHA256" ACCEL=kvm
+```
+
+Use `ACCEL=tcg` without KVM. The interactive command shows the source digest, virtual target serial, capacity and proposed partition layout. Press Enter to cancel. Only the exact displayed phrase containing the new serial authorizes a copy. On success, the runner checks the installed disk's full hash and GPT, then boots that disk alone through UEFI. The guest powers off after its storage check.
+
+The automated command supplies answers only for its own disposable guests. It tries a wrong serial, a mounted filesystem, cancellation, a same-size hot-swap after preview, a forced stop after the first flushed write and a successful install. See [ADR 0009](docs/adr/0009.md) for the checks and limitations.
+
+Each run prints its private `out/d02/run-*/` directory. Retain the report, commands and serial and QEMU logs for review. The successful automated target is `install/target.raw`. Interactive runs use `interactive/target.raw`. Use only a target whose report records `COPIED` after a successful boot. Discard cancelled and incomplete disks and rerun with new media. Keep the source and its clones separate because their partition IDs match. These commands have no physical installation mode.
 
 ## A01 graphical creation
 

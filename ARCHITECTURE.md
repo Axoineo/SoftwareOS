@@ -25,4 +25,6 @@ B01 starts with a disposable UEFI guest. [B02](docs/adr/0002.md) locks a dated A
 
 The [D01 VM disk](docs/adr/0008.md) derives its installed root from the audited live image. It keeps writable state and home separate from two system slots. The first slot boots through systemd-boot and a test-signed unified kernel image with a dm-verity root. The second slot is empty.
 
+The [D02 installer preview](docs/adr/0009.md) runs in a separate guest. It rechecks the selected disk after confirmation, copies the verified image and keeps both GPT regions until the end. The worker checks the whole installed disk against the source digest before a separate UEFI boot.
+
 Future updates must stage a signed candidate in the inactive slot, verify its dm-verity root and matching kernel image, then trial boot. Promote only after storage, graphics and selector health checks pass. Preserve the previous working deployment after a failure. Rolling updates must keep the kernel, drivers, applications and shared libraries compatible.
