@@ -60,4 +60,4 @@ Neither change affects the [physical qualification](../hardware/qualification.md
 - **State** · Ready for review. Committed locally on `h01/edge-cases`, not pushed.
 - **Next safe action** · Review the two proposed report changes, then run `python3 -B -m unittest tests.build.test_hardware_edge_cases` after any report change.
 - **Released** · No resources were reserved.
-- **Reviewer** · Pending.
+- **Reviewer** · Codex replayed `7b1ca8c` and published the reviewed commit to `origin/h01/edge-cases`. Both proposed changes are implemented on `h01/live-hardware`. All 27 edge-case tests pass there with no expected failures. The additional case checks that a graphics or unattributed failure stays visible when a peripheral requests the same file in either order.
