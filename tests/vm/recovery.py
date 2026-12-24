@@ -28,6 +28,7 @@ import os
 from pathlib import Path
 import re
 import secrets
+import shlex
 import shutil
 import subprocess
 import sys
@@ -74,7 +75,8 @@ class Disk:
     def debugfs(self, name, command, *options, cwd=None):
         """Run one command. debugfs exits with 0 after most errors, so check the result."""
         target = f"{self.path}?offset={self.start(name)}"
-        return subprocess.run(["debugfs", *options, "-R", command, target], cwd=cwd, check=True,
+        request = ["-R", command] if command else []
+        return subprocess.run(["debugfs", *options, *request, target], cwd=cwd, check=True,
                               capture_output=True, timeout=120).stdout
 
     def fsck(self, *options):
@@ -100,14 +102,33 @@ class Disk:
         saved = self.read("state", *ACCOUNT)
         return hashlib.sha256(b"\0".join(saved.values())).hexdigest()
 
-    def add_project(self, folder):
-        """Save a project as the live user would, without a guest."""
-        (folder / "project").write_text(secrets.token_hex(32) + "\n")
-        self.debugfs("home", f"write project {PROJECT}", "-w", cwd=folder)
-        for field, value in (("uid", 1000), ("gid", 1000), ("mode", "0100644")):
-            self.debugfs("home", f"set_inode_field {PROJECT} {field} {value}", "-w")
-        if self.files()[PROJECT] != (folder / "project").read_bytes():
-            raise RuntimeError("the project was not saved")
+    def place(self, files, links=()):
+        """Save files, their new folders and links in home as the live user, without a guest."""
+        def own(path, mode):
+            return [f"set_inode_field {path} {field} {value}"
+                    for field, value in (("uid", 1000), ("gid", 1000), ("mode", mode))]
+
+        links, folders, commands = dict(links), set(), []
+        for path in [*files, *links]:
+            folders.update(str(parent) for parent in Path(path).parents)
+        for name in sorted(folders):
+            if not self.debugfs("home", f"stat {name}").startswith(b"Inode:"):
+                commands += [f"mkdir {name}", *own(name, "040755")]
+        with tempfile.TemporaryDirectory(dir=self.path.parent) as tmp:
+            for number, (path, data) in enumerate(files.items()):
+                Path(tmp, str(number)).write_bytes(data)
+                commands += [f"write {number} {path}", *own(path, "0100644")]
+            commands += [f"symlink {path} {target}" for path, target in links.items()]
+            Path(tmp, "commands").write_text("\n".join(commands) + "\n")
+            self.debugfs("home", None, "-w", "-f", "commands", cwd=tmp)
+        if (self.fsck("-n") or any(self.debugfs("home", f"cat {path}") != data
+                                   for path, data in files.items())
+                or any(f'"{target}"'.encode() not in self.debugfs("home", f"stat {path}")
+                       for path, target in links.items())):
+            raise RuntimeError(f"the files were not saved in {self.path}")
+
+    def add_project(self):
+        self.place({PROJECT: secrets.token_hex(32).encode() + b"\n"})
 
     def take_home(self, other):
         """Step 3 of the recovery steps in docs/installation/deployment-record.md."""
@@ -156,7 +177,7 @@ class Run:
         state.login(folder / "first", self.used.path, pair, accel, self.machine, self.secret,
                     True)
         self.variables = folder / "private.fd"
-        self.used.add_project(work)
+        self.used.add_project()
         self.files, self.account = self.used.files(), self.used.account()
 
     def copy(self, folder):
@@ -170,7 +191,7 @@ class Run:
 
 
 @contextmanager
-def guest(run, folder, media, machine):
+def guest(run, folder, media, machine, *options):
     folder.mkdir()
     variables = folder.parent / "private.fd"
     if not variables.exists():
@@ -178,7 +199,8 @@ def guest(run, folder, media, machine):
     command = boot.qemu_command(media.path, run.pair[0], variables, run.accel, installed=True,
                                 persistent=True)
     command[command.index("-serial") + 1] = "file:serial.log"
-    command += ["-uuid", machine, "-qmp", "stdio"]
+    command += ["-uuid", machine, "-qmp", "stdio", *options]
+    (folder / "command.txt").write_text(shlex.join(map(str, command)) + "\n")
     with (folder / "qemu.log").open("xb") as errors, \
             subprocess.Popen(command, cwd=folder, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                              stderr=errors, bufsize=0) as proc:
@@ -197,10 +219,29 @@ def serial(folder):
     return ESCAPES.sub(b"", path.read_bytes()) if path.exists() else b""
 
 
-def power_off(proc, folder):
+def sign_in(proc, folder, secret, *, first=False):
+    """Set the password on a first boot, then log in and wait for the selector."""
+    def screen(name, *terms, timeout=35, prompt=False):
+        selector.screen(proc, folder, name, terms, timeout, last_line=prompt)
+
+    if first:
+        screen("enroll", "first boot", "new pass", timeout=100)
+        state.type_line(proc, secret)
+        screen("repeat", "repeat pass", prompt=True)
+        state.type_line(proc, secret)
+    screen("login", "login:", timeout=90)
+    state.type_line(proc, "live")
+    screen("password", "pass", prompt=True)
+    state.type_line(proc, secret)
+    screen("authenticated", "installed", "selector", "choice", timeout=60)
+
+
+def power_off(proc, folder, secret=None):
     selector.request(proc, "system_powerdown")
     if proc.wait(timeout=90) or b"reboot: Power down" not in serial(folder):
         raise RuntimeError(f"guest shutdown failed in {folder}")
+    if secret and any(secret.encode() in path.read_bytes() for path in folder.glob("*.log")):
+        raise RuntimeError("unexpected password echo")
 
 
 def refuses_login(proc, folder, messages, timeout=180):
@@ -240,22 +281,9 @@ def restored(run, folder):
     media.take_home(run.used)
     secret, boots = state.credentials(), folder / "first"
     with guest(run, boots, media, str(uuid.uuid4())) as proc:
-        def screen(name, *terms, timeout=35, prompt=False):
-            selector.screen(proc, boots, name, terms, timeout, last_line=prompt)
-
-        screen("enroll", "first boot", "new pass", timeout=100)
-        state.type_line(proc, secret)
-        screen("repeat", "repeat pass", prompt=True)
-        state.type_line(proc, secret)
-        screen("login", "login:", timeout=90)
-        state.type_line(proc, "live")
-        screen("password", "pass", prompt=True)
-        state.type_line(proc, secret)
-        screen("authenticated", "installed", "selector", "choice", timeout=60)
-        screen("preferences", "pinned", "order (na")
-        power_off(proc, boots)
-    if any(secret.encode() in path.read_bytes() for path in boots.glob("*.log")):
-        raise RuntimeError("unexpected password echo")
+        sign_in(proc, boots, secret, first=True)
+        selector.screen(proc, boots, "preferences", ("pinned", "order (na"), 35)
+        power_off(proc, boots, secret)
     if media.account() == run.account:
         raise RuntimeError("the old account is still in use")
     return media
@@ -310,8 +338,10 @@ CASES = {"restored": restored, "identity": identity, "hash-tree": hash_tree,
          "boot-file": boot_file, "damaged-home": damaged_home}
 
 
-def prepare(path, expected, work):
-    """Copy and verify DISK."""
+def prepare(path, expected, work, copies=3):
+    """Copy and verify DISK. copies is how many disks will exist at the same time."""
+    if "eng" not in subprocess.check_output(["tesseract", "--list-langs"], text=True).split():
+        raise ValueError("install the Tesseract English model or point TESSDATA_PREFIX at it")
     if (not path.is_file() or path.is_symlink() or path.suffix != ".raw"
             or not re.fullmatch("[0-9a-f]{64}", expected)):
         raise ValueError("provide a regular login DISK and its trusted DISK_SHA256")
@@ -320,8 +350,7 @@ def prepare(path, expected, work):
     parts = disk.plan(size)
     if remainder:
         raise ValueError("unaligned disk size")
-    # The source, the used disk and one case exist at the same time.
-    need = 3 * info.st_blocks * 512 + 2 * 1024 * disk.MIB
+    need = copies * info.st_blocks * 512 + 2 * 1024 * disk.MIB
     if shutil.disk_usage(work).free < need:
         raise ValueError(f"needs {need // (1024 * disk.MIB) + 1} GiB of free space")
     source = Disk(path, parts).copy(work / "source.raw")

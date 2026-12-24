@@ -615,3 +615,17 @@ S01 covered workspace checks only. At its completion B01, C01 and P01 became dep
 `make check-plan`, `make lint`, `make test` and `make build` passed 723 Python tests (20 new, with 4 expected failures and the opt-in live EGL test skipped) and 40 Rust tests, with the optional Arch query ignored. `python3 -B tests/build/independent.py` passed 38 Rust tests. REUSE lint found 274 of 274 files compliant.
 
 **Gaps** — The first guest run, a Makefile target and the full `/var`, recorded ext4 error and installer retry checks are open. The [handoff](docs/handoffs/I02-recovery-runner.md) lists what the first run can still show. I02 remains open.
+
+## I02 · Installed performance runner · Opus
+
+**24 December 2026** on `i02/performance-runner` from `7a0d93e`, a self-identified gap. I02 asks for the installed performance suite, but the live runner adds its files through an overlay that an installed disk does not have. [The runner](tests/vm/installed_smoke.py) runs the unchanged live suite on a private copy of a login disk. It places the suite's files in the home folder between two boots and reads the results while the guest runs, from a copy of the home partition with its journal applied. **No guest has run it yet**, so it is not I02 evidence.
+
+**Without a guest** — The runner went from the saved 20 GiB D03 disk to its report, with a stand-in that replayed the screens and files of the saved live I01 run. All 22 launches gave the order and file digests of the live run, and the files were unchanged after the power-off. The reading step also worked on copies of 14 disks that real guests left without a clean shutdown, one of which a plain read could not open.
+
+**Found** — The recovery runner started without Tesseract's English model and would have failed only in the guest. It now stops at once. The shared monitor class can lose a reply that arrives together with an event. The [handoff](docs/handoffs/I02-performance-runner.md) gives Codex the one-word fix, and the new runner avoids the problem.
+
+**Unit evidence** — 22 new tests run the whole suite on small disks with real ext4 file systems and stand-ins for the guest and both applications. All 79 faults planted in scratch copies were caught, 5 of them after stricter tests. The recovery runner's 69 faults were caught again.
+
+`make check-plan`, `make lint`, `make test` and `make build` passed 745 Python tests (22 new, with 4 expected failures and the opt-in live EGL test skipped) and 40 Rust tests, with the optional Arch query ignored. `python3 -B tests/build/independent.py` passed 38 Rust tests. REUSE lint found 277 of 277 files compliant.
+
+**Gaps** — The first guest run, a Makefile target and the sampler controls that a live and installed pair needs to be comparable. An installed guest shows function and trends, not PC performance. I02 remains open.

@@ -25,6 +25,12 @@ sys.path.insert(0, str(ROOT / "build"))
 import installed
 
 disk = recovery.disk
+def recognize(command, **options):
+    """Stand in for Tesseract. The stand-in guest writes its screens as text."""
+    assert command[0] == "tesseract"
+    return "eng\nosd\n" if command[1] == "--list-langs" else Path(command[1]).read_text()
+
+
 CLOCK = time.monotonic
 HASH = "ab" * 32
 LAYOUT = {"esp": 1, "system-a": 1, "verity-a": 1, "state": 8, "home": 136}
@@ -99,6 +105,29 @@ def remove(media, name, path):
                    capture_output=True)
 
 
+def command_line(login):
+    return installed.command_line(disk.plan(20480), HASH, login)
+
+
+def small_disk(folder):
+    """Make a sparse login disk with real, empty file systems. Return its path and layout."""
+    path, start, parts = folder / "installed.raw", 1, {}
+    for name, size in LAYOUT.items():
+        parts[name] = disk.Partition(name, start, size, disk.LINUX, "fixture")
+        start += size
+    with path.open("wb") as stream:
+        stream.truncate((start + 1) * disk.MIB)
+        stream.seek(disk.MIB + 5000)
+        stream.write(b"\0MZ\0" + command_line(True).encode() + b"\0")
+    for name in ("state", "home"):
+        part = parts[name]
+        subprocess.run(["mke2fs", "-q", "-F", "-t", "ext4", "-b", "4096", "-L", name,
+                        "-E", f"offset={part.start * disk.MIB}", path, f"{part.size * 256}"],
+                       check=True, capture_output=True)
+    path.chmod(0o444)
+    return path, parts
+
+
 def step(screens=("",), serial="", change=None, ends=False):
     return {"screens": list(screens), "serial": serial, "change": change, "ends": ends,
             "status": 0, "echo": False, "goodbye": "reboot: Power down"}
@@ -122,28 +151,10 @@ class RecoveryTests(unittest.TestCase):
     def setUpClass(cls):
         cls.folder = Path(tempfile.mkdtemp())
         cls.addClassCleanup(shutil.rmtree, cls.folder)
-        start, cls.parts = 1, {}
-        for name, size in LAYOUT.items():
-            cls.parts[name] = disk.Partition(name, start, size, disk.LINUX, "fixture")
-            start += size
-        cls.source = cls.folder / "installed.raw"
-        with cls.source.open("wb") as stream:
-            stream.truncate((start + 1) * disk.MIB)
-            stream.seek(disk.MIB + 5000)
-            stream.write(b"\0MZ\0" + cls.command_line(True).encode() + b"\0")
-        for name in ("state", "home"):
-            part = cls.parts[name]
-            subprocess.run(["mke2fs", "-q", "-F", "-t", "ext4", "-b", "4096", "-L", name,
-                            "-E", f"offset={part.start * disk.MIB}", cls.source,
-                            f"{part.size * 256}"], check=True, capture_output=True)
-        cls.source.chmod(0o444)
+        cls.source, cls.parts = small_disk(cls.folder)
         cls.digest = boot.digest(cls.source)
         for name in ("code.fd", "vars.fd"):
             (cls.folder / name).write_bytes(name.encode())
-
-    @staticmethod
-    def command_line(login):
-        return installed.command_line(disk.plan(20480), HASH, login)
 
     def setUp(self):
         self.out = Path(tempfile.mkdtemp(dir=self.folder))
@@ -172,10 +183,6 @@ class RecoveryTests(unittest.TestCase):
             text = json.dumps({key: now[key] for key in now if key != "change"})
             return [sys.executable, "-I", "-c", GUEST, text, "-serial", "stdio"]
 
-        def tesseract(command, **options):
-            self.assertEqual(command[0], "tesseract")
-            return Path(command[1]).read_text()
-
         environment = {"DISK": str(source or self.source), "ACCEL": "kvm",
                        "DISK_SHA256": digest or self.digest}
         resolve = recovery.installer.resolve
@@ -188,7 +195,7 @@ class RecoveryTests(unittest.TestCase):
                 patch.object(disk, "inspect_disk"), patch.object(boot, "qemu_command", qemu), \
                 patch.object(boot, "firmware", return_value=(self.folder / "code.fd",
                                                              self.folder / "vars.fd")), \
-                patch.object(subprocess, "check_output", tesseract), \
+                patch.object(subprocess, "check_output", recognize), \
                 patch("time.sleep", self.sleep), \
                 patch("time.monotonic", lambda: CLOCK() + self.waited), \
                 redirect_stdout(io.StringIO()) as output:
@@ -247,11 +254,36 @@ class RecoveryTests(unittest.TestCase):
         with patch.object(disk, "plan", return_value=self.parts):
             enroll(media.path)
         self.addCleanup(os.umask, os.umask(0o077))  # debugfs copies the mode of the new file
-        media.add_project(self.out)
+        media.add_project()
         listing = media.debugfs("home", f"stat {recovery.PROJECT}").decode()
         self.assertRegex(listing, r"Type: regular\s+Mode:\s+0644")
         self.assertRegex(listing, r"User:\s+1000\s+Group:\s+1000")
         self.assertEqual(media.fsck("-n"), 0)
+
+    def test_placed_files_keep_what_exists(self):
+        media = recovery.Disk(self.source, self.parts).copy(self.out / "one.raw")
+        self.addCleanup(os.umask, os.umask(0o077))
+        media.place({"/live/.config/first": b"1"})
+        media.debugfs("home", "set_inode_field /live/.config mode 040700", "-w")
+        media.place({"/live/.config/a/b/second": b"2\0", "/live/third": b""},
+                    {"/live/.config/a/link": "../third"})
+        read = {path: media.debugfs("home", f"stat {path}").decode() for path in (
+            "/live/.config", "/live/.config/a", "/live/.config/a/b/second", "/live/.config/a/link")}
+        for path, kind, mode in (("/live/.config", "directory", "0700"),
+                                 ("/live/.config/a", "directory", "0755"),
+                                 ("/live/.config/a/b/second", "regular", "0644")):
+            self.assertRegex(read[path], rf"Type: {kind}\s+Mode:\s+{mode}")
+            self.assertRegex(read[path], r"User:\s+1000\s+Group:\s+1000")
+        self.assertIn('Fast link dest: "../third"', read["/live/.config/a/link"])
+        self.assertEqual(media.debugfs("home", "cat /live/.config/first"), b"1")
+        # Each is refused by debugfs, which also leaves an error that e2fsck would find.
+        for files, links in (({"/live/third/below": b"x"}, {}), ({}, {"/live/third": "a"})):
+            with patch.object(recovery.Disk, "fsck", return_value=0), \
+                    self.assertRaisesRegex(RuntimeError, "were not saved"):
+                media.place(files, links)
+        with patch.object(recovery.Disk, "fsck", return_value=4), \
+                self.assertRaisesRegex(RuntimeError, "were not saved"):
+            media.place({"/live/fourth": b"4"})
 
     def test_chosen_cases_only(self):
         self.run_cases(steps(), "hash-tree")
@@ -301,7 +333,7 @@ class RecoveryTests(unittest.TestCase):
             if name == "hash-tree":
                 self.assertEqual((at, value), (130 * 4096, 1))
             else:
-                start = 5004 + self.command_line(True).index(HASH)
+                start = 5004 + command_line(True).index(HASH)
                 self.assertEqual((at, value), (start, ord("0")))
 
     def test_login_must_be_refused(self):
@@ -416,7 +448,7 @@ class RecoveryTests(unittest.TestCase):
         shutil.copyfile(self.source, other)
         with other.open("r+b") as stream:
             stream.seek(disk.MIB + 5000)
-            stream.write(b"\0MZ\0" + self.command_line(False).encode() + b"\0" * 40)
+            stream.write(b"\0MZ\0" + command_line(False).encode() + b"\0" * 40)
         odd = self.out / "odd.raw"
         shutil.copyfile(self.source, odd)
         with odd.open("ab") as stream:
@@ -436,6 +468,9 @@ class RecoveryTests(unittest.TestCase):
             self.run_cases({**nothing, "other": []}, "other")
         with patch.object(recovery.os, "geteuid", return_value=0), \
                 self.assertRaisesRegex(ValueError, "unprivileged"):
+            self.run_cases({**nothing, "restored": []}, "restored")
+        with patch(f"{__name__}.recognize", return_value="afr\nosd\n"), \
+                self.assertRaisesRegex(ValueError, "Tesseract English"):
             self.run_cases({**nothing, "restored": []}, "restored")
         with self.assertRaisesRegex(ValueError, "needs 3 GiB of free space"):
             self.run_cases({**nothing, "restored": []}, "restored", free=2 << 30)
