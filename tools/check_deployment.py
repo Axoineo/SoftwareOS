@@ -19,7 +19,7 @@ SHA-256. --skip-digest leaves out the last one, which reads the whole disk.
 checks accept only that storage-check disk. --evidence takes the report.json of a D01, D02 or
 D03 run, which the runners write only after every check passed. --installed takes a raw copy of
 an installed disk that may have been used. Its system part must still be BUILD's deployment.
-State, home and the two seed files that the boot stub adds to the ESP may differ.
+State, home and the two seed files that the first boot adds to the ESP may differ.
 
 Disks and records are untrusted. They are opened read-only without following a final symbolic
 link. Nothing is mounted, extracted, executed or written. Output holds only digests, the kernel
@@ -79,7 +79,7 @@ UKI = "efi/linux/softwareos-a.efi"
 LOADER = "efi/boot/bootx64.efi"
 CONFIG = "loader/loader.conf"
 CONFIG_LINES = ("default softwareos-a.efi", "editor no")
-# systemd's boot stub writes these at the first boot. They are secrets of one installation.
+# The first boot adds these. They are secrets of one installation.
 SEEDS = {"loader/random-seed": 32, "loader/boot-secret-mixin": 32}
 SLOT = {"system-a": "systemd.verity_root_data", "verity-a": "systemd.verity_root_hash"}
 VARIANTS = {"softwareos.login": "login", "softwareos.storage-check": "storage-check"}

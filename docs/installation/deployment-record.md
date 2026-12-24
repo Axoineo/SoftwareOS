@@ -157,7 +157,7 @@ python3 -I -B tools/check_deployment.py "$LOGIN" --skip-digest --installed "$FRE
 e2fsck -fn "$FRESH?offset=18523095040"
 ```
 
-The new disk has no account, so its first boot should ask for a new password and then show the old projects and preferences. **No guest has booted such a disk yet.** Never attach the old and new disks to the same virtual machine, because they share partition IDs. The [recovery matrix](recovery-matrix.md) explains why.
+The new disk has no account, so its first boot should ask for a new password and then show the old projects and preferences. **No guest has booted such a disk yet.** The `restored` case of the [recovery runner](../handoffs/I02-recovery-runner.md) will. Never attach the old and new disks to the same virtual machine, because they share partition IDs. The [recovery matrix](recovery-matrix.md) explains why.
 
 ### What was tried
 

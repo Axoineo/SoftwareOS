@@ -601,3 +601,17 @@ S01 covered workspace checks only. At its completion B01, C01 and P01 became dep
 `make check-plan`, `make lint` and `make test` passed 703 Python tests (50 new, with 4 expected failures and the opt-in live EGL test skipped) and 40 Rust tests, with the optional Arch query ignored. `python3 -B tests/build/independent.py` passed 38 Rust tests. REUSE lint found 271 of 271 files compliant.
 
 **Gaps** — Development disks only, so no deployment is known-good. No guest has booted a restored disk, and physical disks have no recovery procedure. I02 remains open.
+
+## I02 · Recovery test runner · Opus
+
+**24 December 2026** on `i02/deployment-record`, a self-identified gap. I02 asks for data recovery tests, and the recovery matrix only proposed them. [The runner](tests/vm/recovery.py) sets up an account, preferences and a project on a private copy of a login disk, then restores or damages further copies while no guest runs, boots them and compares the user's files byte for byte. **No guest has run it yet**, so it is not I02 evidence.
+
+**Cases** — The old home on a fresh disk must ask for a new password and keep the files. Another VM UUID must give no login, and the original one must still work. One changed bit in the hash tree and one changed digit of the boot file's root hash must each stop the boot before `/var` or `/home` is mounted. A home without its superblock must give no login and work again after an offline repair.
+
+**On real disks, without a guest** — All five cases ran on private copies of the saved 20 GiB D03 disks, with a stand-in for each guest. The deployment check named exactly the damage each case made, the erased home was repaired and the user's files were identical every time. The runner's patterns also match the serial logs of four saved D03 boots and the D01 refusal.
+
+**Unit evidence** — 20 new tests run whole recovery runs on small disks with real ext4 file systems and a stand-in for the QEMU monitor. All 69 faults planted in scratch copies of the runner were caught, 4 of them after stricter tests.
+
+`make check-plan`, `make lint`, `make test` and `make build` passed 723 Python tests (20 new, with 4 expected failures and the opt-in live EGL test skipped) and 40 Rust tests, with the optional Arch query ignored. `python3 -B tests/build/independent.py` passed 38 Rust tests. REUSE lint found 274 of 274 files compliant.
+
+**Gaps** — The first guest run, a Makefile target and the full `/var`, recorded ext4 error and installer retry checks are open. The [handoff](docs/handoffs/I02-recovery-runner.md) lists what the first run can still show. I02 remains open.
