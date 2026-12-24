@@ -63,6 +63,15 @@ class CreationTests(unittest.TestCase):
             self.assertEqual([c.args[1:] for c in toolkit.press.call_args_list],
                              [("ret",), ("ctrl", "q"), ("ctrl", "q")])
 
+    def test_a_message_that_takes_the_first_key_is_closed(self):
+        close = ("ctrl", "q")
+        for answers, keys in (([None], [close]), ([TimeoutError, None], [close, ("esc",), close])):
+            with (self.subTest(keys=keys), patch.object(blender.apps, "screen"),
+                  patch.object(blender.apps, "press") as press,
+                  patch.object(blender.apps, "returned", side_effect=answers)):
+                blender.close(None, None, 180)
+                self.assertEqual([call.args[1:] for call in press.call_args_list], keys)
+
     def test_stale_output_blocks_launch(self):
         for path in (blender.PROJECT, blender.FRAME, blender.REPORT):
             with (self.subTest(path=path),

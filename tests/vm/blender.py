@@ -79,7 +79,14 @@ def launch(monitor, folder):
 def close(monitor, folder, timeout):
     apps.screen(monitor, folder, "workspace", ["blender", "render", "animation"], timeout)
     apps.press(monitor, "ctrl", "q")
-    apps.returned(monitor, folder, "Blender")
+    try:
+        apps.returned(monitor, folder, "Blender", timeout // 10)
+    except TimeoutError:
+        # Without a Vulkan device Blender opens a message. The project usually replaces it, but
+        # after a slow start it comes later and takes the key. Escape closes it.
+        apps.press(monitor, "esc")
+        apps.press(monitor, "ctrl", "q")
+        apps.returned(monitor, folder, "Blender")
 
 
 def create(monitor, folder, disk, timeout):

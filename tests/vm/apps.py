@@ -233,9 +233,9 @@ def select(monitor, folder, name, ready_timeout=360):
     # labwc replaces tty1 at once, so the runner waits for its application's first screen.
 
 
-def returned(monitor, folder, name):
+def returned(monitor, folder, name, timeout=120):
     """Wait for the selector after the person closed the application."""
-    screen(monitor, folder, "returned", ["ready", f"{name.lower()} closed"], 120)
+    screen(monitor, folder, "returned", ["ready", f"{name.lower()} closed"], timeout)
 
 
 class FirmwareStall(Exception):
