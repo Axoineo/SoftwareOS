@@ -82,8 +82,10 @@ fn main() -> io::Result<()> {
         chooser
             .page(terminal::size())
             .show(&mut io::stdout().lock())?;
-        let Some(key) = keys.next()? else {
-            break Answer::Back;
+        let key = match keys.next()? {
+            // A program in a terminal window has to end with Ctrl+C.
+            None | Some(terminal::Key::Interrupt) => break Answer::Back,
+            Some(key) => key,
         };
         if let Some(answer) = chooser.press(key) {
             break answer;

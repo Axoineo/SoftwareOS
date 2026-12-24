@@ -73,6 +73,8 @@ pub enum Key {
     BackTab,
     Backspace,
     Escape,
+    /// Ctrl+C. No screen of SoftwareOS ends with it.
+    Interrupt,
     Char(char),
     Unknown,
 }
@@ -83,6 +85,7 @@ fn decode(bytes: &[u8]) -> Option<(Key, usize)> {
     let key = match bytes {
         [b'\r' | b'\n', ..] => Key::Enter,
         [b'\t', ..] => Key::Tab,
+        [3, ..] => Key::Interrupt,
         [8 | 127, ..] => Key::Backspace,
         [c @ b' '..=b'~', ..] => Key::Char(*c as char),
         [27, b'[', b'[', rest @ ..] => return rest.first().map(|_| (Key::Unknown, 4)),
@@ -390,9 +393,10 @@ mod tests {
             [Enter, Enter, Tab, Backspace, Backspace]
         );
         assert_eq!(keys(b"a \x1b"), [Char('a'), Char(' '), Escape]);
-        // Function keys, Alt with a letter, Ctrl+C and other bytes never act as text.
+        // Function keys, Alt with a letter, control keys and other bytes never act as text.
         assert_eq!(keys(b"\x1b[[Ax"), [Unknown, Char('x')]);
-        assert_eq!(keys(b"\x1b[15~\x1bg\x03\xc3"), [Unknown; 4]);
+        assert_eq!(keys(b"\x1b[15~\x1bg\x04\xc3"), [Unknown; 4]);
+        assert_eq!(keys(b"\x03"), [Interrupt]);
         assert_eq!(keys(b"\x1b\x1b"), [Escape, Escape]);
         assert_eq!(keys(b"\x1b[5"), []);
     }
