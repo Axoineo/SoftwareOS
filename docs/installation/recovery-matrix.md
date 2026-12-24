@@ -11,7 +11,7 @@ SPDX-License-Identifier: CC-BY-4.0
 
 | Partition | MiB | Mounted | Holds | Written by |
 | --- | ---: | --- | --- | --- |
-| `esp` | 512 | — | Signed systemd-boot and the slot A UKI. `timeout 0`, `editor no`. | D01 build |
+| `esp` | 512 | — | Signed systemd-boot and the slot A UKI. `timeout 0`, `editor no`. After the first boot also two secret seed files. | D01 build. The boot loader or its stub adds the seed files at the first boot. |
 | `system-a` | 8192 | `/` read-only through `/dev/mapper/root` | The verified root | D01 build |
 | `verity-a` | 128 | — | The dm-verity hash tree. The UKI holds the root hash. | D01 build |
 | `system-b`, `verity-b` | 8192, 128 | — | Empty. No update writes them yet. | Nothing |
@@ -103,21 +103,21 @@ make vm-state DISK="$LOGIN_DISK" DISK_SHA256="$LOGIN_DISK_SHA256" ACCEL=kvm
 
 ### Proposed guest checks for I02
 
-These follow the pattern of the D03 maintenance guest: boot the isolated D02 installer kernel with a probe in its ramdisk, attach a copy of an installed disk and power off. None exists yet.
+[`recovery.py`](../../tests/vm/recovery.py) is written to run checks 1, 5 and 6 and the damaged `/home` of check 4 on private copies. **It has not run in a guest yet**, see its [handoff](../handoffs/I02-recovery-runner.md). The other checks have no runner. They can follow the same pattern or that of the D03 maintenance guest.
 
-1. **Forgotten password** — On a copy of an enrolled installation, remove `/var/lib/softwareos/account` from the maintenance guest. Boot alone and expect the first-boot prompt, a new password and the old project and preferences under `/home/live`. This would document the only account recovery the current code allows.
+1. **Forgotten password** — Put the home of an enrolled installation on a fresh copy of the recorded disk. Boot alone and expect the first-boot prompt, a new password and the old project and preferences under `/home/live`. This would document the only account recovery the current code allows. Runner case `restored`.
 2. **Interrupted header write** — Stop the installer after the backup header. Expect `sfdisk` to report the state, a retry to fail with `existing-data` and the runner to discard the disk.
 3. **Retry after a body interruption** — Retry on the same target with the same image and expect the full-disk digest to match. With another image expect `readback`.
 4. **Full or damaged `/var` or `/home` at boot** — Fill or damage the partition on a copy, or mark it as having errors, boot alone and record what tty1 and the serial port show. The installed journal is in memory only, so nothing of it can be read after power-off.
-5. **Damaged hash tree or UKI** — Change one block of `verity-a` or one byte of the UKI on a copy and require a refusal before switch-root.
-6. **Changed VM UUID** — Boot an enrolled copy with another `-uuid` and expect the identity refusal and an intact home.
+5. **Damaged hash tree or UKI** — Change one block of `verity-a` or one byte of the UKI on a copy and require a refusal before switch-root. Runner cases `hash-tree` and `boot-file`.
+6. **Changed VM UUID** — Boot an enrolled copy with another `-uuid` and expect the identity refusal and an intact home. Runner case `identity`.
 
 ## Gaps for review
 
 In order of risk to user data:
 
-1. **No home recovery after a root failure.** A changed root block stops every boot, reinstalling needs a blank disk and nothing exports `/home`. The only way to the files is attaching the disk to another system, which hits the shared partition UUIDs in item 3.
-2. **No account recovery.** A forgotten password leaves the home unreachable from the installed system. Proposed check 1 would show whether removing the account state is a safe procedure.
+1. **No home recovery after a root failure.** A changed root block stops every boot, reinstalling needs a blank disk and nothing exports `/home`. Attaching the disk to another system hits the shared partition UUIDs in item 3. For virtual disks, the [recovery steps](deployment-record.md#recovery-steps) read the raw file instead and were tried on private copies. Physical disks have no procedure.
+2. **No account recovery.** A forgotten password leaves the home unreachable from the installed system. [Step 3 of the recovery steps](deployment-record.md#3-return-to-the-recorded-deployment-and-keep-the-home) moves the home to a fresh copy of the recorded disk, which should ask for a new password. No guest has booted the result, see proposed check 1.
 3. **Shared partition UUIDs.** Two disks from one image in one PC can mix `/var` and `/home`. Only the instructions prevent it.
 4. **No file system check at boot.** Nothing checks `/var` or `/home`, even after ext4 has recorded errors. `e2fsck` is on the installed root. Check order 2 in `/etc/fstab` would make systemd run it before mounting. It returns at once on a clean file system.
 5. **Boot loop on physical hardware.** `panic=1` restarts at once, so the dm-verity message cannot be read and no log survives.
