@@ -516,6 +516,26 @@ S01 covered workspace checks only. At its completion B01, C01 and P01 became dep
 
 **Gaps** — Synthetic layouts only. The EGL probe and netlink bodies are still covered only by the opt-in live test and a physical run. H01 remains open.
 
+## H01 · Evidence review · Opus
+
+**23 December 2026** on `h01/evidence-review` from `62e2243`, item 1 of the standing Opus assignment. [The review](tools/check_hardware_evidence.py) reads one saved schema 1 hardware report offline and says whether it holds the evidence H01 needs from a physical PC: a host report with no sign of a VM, a native GPU with firmware evidence, a hardware renderer on that GPU's render node, a connected and enabled output with a valid EDID on that GPU, and one connector on that GPU unplugged and replugged with a matching DRM uevent for each change. Fixture reports, VMs, software or virtual renderers, unrelated uevents and malformed, oversized or self-contradicting reports never count. Each gap has a fixed reason and no report text is printed. **COMPLETE never qualifies a PC.** The [handoff](docs/handoffs/H01-evidence.md) gives the interface, every reason and two decisions for Codex.
+
+**Unit evidence** — 90 new tests feed the review reports from `tools/hardware.py`'s own `collect()` on synthetic machines, plus edited, damaged and unreadable variants. They cover every reason, the same-GPU rule on a hybrid machine, every value replaced by other types, every string replaced by a terminal escape and identifiers that never reach the output, and a run in isolated mode. Of 73 faults planted one at a time, 71 failed a test. The other two are redundant checks behind another check.
+
+`make check` passed 503 Python tests (90 new, with the 2 expected failures in `test_hardware_edge_cases.py` and the opt-in live EGL test skipped) and 40 Rust tests, with the optional Arch query ignored. `python3 -B tests/build/independent.py` passed 38 Rust tests. REUSE lint passed for 250 files. Rust and REUSE ran from the main checkout's private `out/tooling/` at the lowest CPU and I/O priority with a private `TMPDIR`. Logs are in `out/h01-evidence/` in the worktree.
+
+**Gaps** — Synthetic reports only. No physical report exists yet. An unread kernel log is a recorded limitation rather than a gap, because the live user cannot read it. The review is not wired into the selector or checklist, which Codex owns. H01 remains open until a documented physical PC passes the graphics and file workflows on the selected profile.
+
+## I02 · Inventory comparison · Opus
+
+**24 December 2026** on `i02/inventory-compare` from `62e2243`, item 2 of the standing Opus assignment on the coordination board and preparation for I02. [The comparison](tools/compare_inventory.py) reads saved B02 package lists, saved pacman databases in D01's installed layout and the lock offline. It reports missing, extra, drifted, duplicate, build-only and malformed entries, and links a D01 or D03 `build.json` and B02's `SHA256SUMS` to the lock, ISO and files. It mounts, extracts, builds and boots nothing. The [handoff](docs/handoffs/I02-inventory.md) documents the expected differences and the procedure for I02 qualification.
+
+**Unit evidence** — 66 new tests use synthetic lists, databases, locks, build records and checksum files. They include symbolic links, pipes and paths swapped between check and open, untrusted text with terminal escapes and contract tests against the checked-in lock and the B02 and D01 source. Of 50 faults planted in a scratch copy of the tool, the tests caught 49. The remaining one is equivalent. Read-only runs on saved files matched B02 build `z_uxju44` and the D01 build made from it, and reported the five firmware packages a newer lock adds.
+
+`make check` passed 479 Python tests (66 new, with 2 expected failures and the opt-in live EGL test skipped) and 40 Rust tests, with the optional Arch query ignored. `python3 -B tests/build/independent.py` passed 38 Rust tests. REUSE lint found 250 of 250 files compliant.
+
+**Gaps** — No installed root has been read, because D01 keeps only the raw disk and mounting is out of scope. I02 stays open until D02, D03 and H01 pass and a candidate is qualified.
+
 ## I02 · Recovery matrix · Opus
 
 **24 December 2026** on `i02/recovery-plan` from `62e2243`, item 3 of the standing Opus assignment on the coordination board and preparation for I02. [The recovery matrix](docs/installation/recovery-matrix.md) maps each credible failure of the D01 disk, the D02 installer and D03 login and state to its evidence, the effect on data, the gaps and a check that repeats on disposable media. It proposes six guest checks for I02 and lists nine gaps for review, led by the lack of any way to reach `/home` after a root verification failure. The [handoff](docs/handoffs/I02-recovery.md) holds the requests for Codex.
