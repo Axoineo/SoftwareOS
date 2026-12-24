@@ -5,18 +5,21 @@ SPDX-License-Identifier: CC-BY-4.0
 
 # First start, network and software from the internet
 
-**Proposed for review on 24 December 2026.** After the [first run on a real PC](../hardware/h01-2026-12-24.md) the maintainer asked for a faster and quieter start and for software from the internet. They also asked to compare these ideas with the plan before any code. Nothing here is built. The [decision records](../adr/0001.md), the [backlog](../../SoftwareOS/backlog.json) and the release count are unchanged.
+**Proposed for review on 24 December 2026.** After the [first run on a real PC](../hardware/h01-2026-12-24.md) the maintainer asked for a faster and quieter start and for software from the internet. They also asked to compare these ideas with the plan before any code, and then chose the recommended route. Built so far are the [text screens](#software-list), a [quiet start without the copy into memory](#start) and [SoftwareOS's own name](#name) in place of Arch's. Nothing connects, downloads or installs software yet. The [decision records](../adr/0001.md), the [backlog](../../SoftwareOS/backlog.json) and the release count are unchanged.
 
 ## Comparison
 
 | Idea | Fits the plan? | Proposal |
 | --- | --- | --- |
-| A faster start | Yes | Stop copying the system into memory. On the test PC that copy took 2 minutes and 8 seconds. |
-| The PC maker's logo, the SoftwareOS logo and a loading circle in place of text | Yes | Plymouth, as in Fedora. Text appears only when the start stops. |
+| A faster start | Yes | Built. The system no longer copies itself into memory. On the test PC that copy took 2 minutes and 8 seconds. It also no longer rebuilds a cache that the image already has, which took 12 seconds more at the stick's speed. |
+| The PC maker's logo, the SoftwareOS logo and a loading circle in place of text | Yes | The list of checks is gone. Plymouth, as in Fedora, can add the picture next. |
+| SoftwareOS's name wherever a person looks, not Arch's | Yes | Built, as Ubuntu does with Debian |
 | No applications in the ISO | Yes | 1.23 GB in place of 3.64 GB. A separate test image keeps Blender and Wireshark. |
 | Software from the internet | Yes, the [roadmap](../../ROADMAP.md) has it in phase 5 | Test the way of delivery now, because the system updates depend on it |
+| A list kept by SoftwareOS itself | Later | The PC takes Flathub's list and keeps a copy. |
 | `yay` as the source | **No** | Flatpak with Flathub, after a pilot with fixed limits |
-| A list of all available software | **Partly** | Show what passes fixed checks. Show the rest on request, with the reason. |
+| A list of all available software | **Partly** | Show what passes fixed checks. A search also finds the rest and says why it is not available. |
+| A text screen for this list, not a graphical one | Yes, but the roadmap says "graphical selector" in phase 3 | Built. The roadmap line should follow. |
 | Connect to a network first | **Partly** | Ask for it first. The network stays off until a person connects. |
 | No way on without a primary application | **Partly** | Required, with one way on while there is no internet |
 | Everything from the USB stick | **No** | A live session keeps downloads in memory and loses them at shutdown. The full flow belongs to the installed system. |
@@ -25,12 +28,14 @@ SPDX-License-Identifier: CC-BY-4.0
 
 The screen follows the [Fedora example](https://discussion.fedoraproject.org/t/fedora-boot-screen-shows-both-fedora-logo-and-lenovo-logo-how-to-remove-lenovo-logo-2025-edition/151279) that the maintainer chose. The PC maker's logo stays where the firmware put it, the loading circle is below it, and the SoftwareOS logo is at the bottom.
 
-- **Speed.** Add `copytoram=n` to the default entry. The stick then stays plugged in, as with other live systems, and 3.3 GiB of memory stay free for the application. A second entry keeps the copy for people who want to remove the stick.
-- **Boot menu.** Today it waits 15 seconds. Hide it, wait 3 seconds and open it with Esc.
+- **Speed, built.** The first entry of the boot menu has `copytoram=n`. The stick then stays plugged in, as with other live systems, and 3.3 GiB of memory stay free for the application. The entry "SoftwareOS in memory" keeps the copy for people who want to remove the stick.
+- **Ready caches, built.** A live system forgets its last start, so systemd took every start for the first one after an update. It opened 886 library files to build a cache that the image already had, byte for byte the same. The image now marks this cache and the log catalog as current.
+- **No list of checks, built.** The first entry also has `quiet`. Until the picture exists, the screen shows only "Starting SoftwareOS...". Errors still appear. The entry "SoftwareOS with messages" shows everything.
+- **Boot menu.** It waits 5 seconds in place of Archiso's 15. Next, hide it, wait 3 seconds and open it with Esc.
 - **Logo.** It comes from the PC's own firmware, through the ACPI table BGRT. SoftwareOS ships no logo of another company. The test PC has one from HP. A PC without one shows the SoftwareOS logo in its place.
 - **Cost.** Plymouth is one package, a download of 1.1 MB. It ends before the first application starts.
 
-| What happens | What the screen shows |
+| What happens | What the screen shows once the picture is there |
 | --- | --- |
 | A normal start | Logos and the loading circle. Esc switches to the messages and back. |
 | The start takes more than a minute | One line under the circle: "Still starting. Press Esc for details." |
@@ -39,17 +44,18 @@ The screen follows the [Fedora example](https://discussion.fedoraproject.org/t/f
 | The kernel stops | The kernel's own message |
 | Something fails that does not stop the start | Nothing during the start. The hardware report lists it. |
 
-Another entry, "Start with messages", starts without the picture. It is the way back if the picture itself causes trouble on a PC. Ventoy shows its own menu and a few lines before SoftwareOS starts, and SoftwareOS cannot change those.
+The entry "SoftwareOS with messages" also starts without the picture. It is the way back if the picture itself causes trouble on a PC. Ventoy shows its own menu and a few lines before SoftwareOS starts, and SoftwareOS cannot change those.
 
 | Measured on 24 December, without the copy | Drive at 27 MiB/s, like the USB stick | Drive without a limit |
 | --- | --- | --- |
 | Kernel to selector | 22 s | 13 s |
+| Kernel to the selector's login, before and after the marks | 18.8 s and 6.6 s | 8.7 s and 5.9 s |
 | Blender, first and second start | 24 s and 12 s | 21 s and 8 s |
 | Wireshark, first and second start | 6 s and 5 s | 8 s and 4 s |
 
-These are single runs in a guest with software rendering, not on the test PC. They include the moment the test needs to notice the screen.
+These are single runs in a guest with software rendering, not on the test PC. They include the moment the test needs to notice the screen, except for the second row. That one is from 25 December and from the guest's own log. The guest got the marks through its overlay, because no built image has them yet.
 
-**Done when** the picture adds at most one second, a guest has shown every row of the table with the screens, both entries start on the test PC, and a report names what still takes time. The goal in [BENCHMARKS.md](../../BENCHMARKS.md) is eight seconds from kernel entry, so leaving out the copy is the first step and not the last. QEMU's firmware has a logo of its own, so guests can test both kinds of PC.
+**Done when** the picture adds at most one second, a guest has shown every row of the table with the screens, both entries start on the test PC, and a report names what still takes time. The goal in [BENCHMARKS.md](../../BENCHMARKS.md) is eight seconds from kernel entry to the selector. The guest now logs the selector in after 6.6 seconds, so the goal looks possible. Only the PC can show it. QEMU's firmware has a logo of its own, so guests can test both kinds of PC.
 
 ## Image without applications
 
@@ -86,6 +92,7 @@ The first application also brings shared libraries and graphics drivers. Later o
 | Files | Open, save, close and reopen as in A01 and A02, with the application's own dialogs |
 | Session | Closing the application ends all its processes, as in [ADR 0007](../adr/0007.md) |
 | Without a network | Both start after a restart |
+| Fewer rights | GIMP, which asks for every device, opens, edits and saves without them |
 | Interrupted download, full disk | The state from before still works |
 
 If a limit fails and cannot be fixed, SoftwareOS uses the fallback for a small number of applications.
@@ -94,19 +101,49 @@ Flathub [reviews submissions](https://docs.flathub.org/docs/for-app-authors/requ
 
 ## Software list
 
-Alphabetical, with the up and down keys, Page Up and Page Down. Typing searches. Enter selects an application, and the first one selected is the primary one. Tab moves on to Continue. Each line shows the name, version, download for this PC including missing libraries, space on disk and one label.
+The maintainer first saw a graphical sketch and chose a text screen. That fits the promise of minimum overhead: it needs no graphics session, adds no package and still works when a graphics driver fails. The design takes its parts from other systems.
+
+| Setup screen | Taken over | Left out |
+| --- | --- | --- |
+| [Ubuntu Server](https://canonical-subiquity.readthedocs-hosted.com/en/latest/tutorial/screen-by-screen.html) | Title bar, one sentence of help, `[ ]` marks, Continue and Back at the bottom | A page of its own for each entry |
+| [Arch](https://ostechnix.com/archinstall-4-0-textual-tui-release/) | Search, and details of the highlighted entry | A second column |
+| [FreeBSD](https://docs.freebsd.org/en/books/handbook/bsdinstall/) | One list with a short text for each entry | Boxes, shadows and colored letters |
+
+The list is alphabetical. The arrow keys, Page Up, Page Down, Home and End move in it. Typing searches in names, in IDs, which often hold a shorter name, and in summaries. Enter chooses an application. The first one is the primary application, marked `[P]`, and more get `[x]`. Without it, the next one becomes the primary. Tab moves on to Continue. Each line shows the name, the version and the download for this PC, including missing libraries. Below the list stand a summary, one label and the total with its space on disk.
+
+[The screen](../../crates/selector/examples/software/list.rs) and its tests are built, and [the start screen](../../crates/selector/src/main.rs) uses the same parts. No image contains the list yet, because it has no source of software. A [trial program](../../crates/selector/examples/software/main.rs) shows it in any terminal with a list from a file. The console font has no Asian or accented letters, so 13 of 3,397 names appear in plain letters.
 
 | Label | Applications | Rule |
 | --- | --- | --- |
 | Tested | None yet | A SoftwareOS test opened, saved, closed and reopened a file with this version |
-| Should work | 1,949 | Speaks Wayland, uses maintained libraries, stays inside its sandbox and does not ask for every device |
-| Not yet, shown on request | 1,448 | 687 need X11, for example Krita, VLC and KiCad. 457 want every device, 156 start programs outside their sandbox, 143 use libraries without support and 5 have no window. |
+| Should run | 1,949 | Speaks Wayland, uses maintained libraries, stays inside its sandbox and does not ask for every device |
+| Should run with fewer rights | 561 | The same, but it asks for every device (434), for programs outside its sandbox (97) or for both (30). It gets neither. GIMP, Firefox and Kdenlive would run without cameras and other devices, for example. |
+| Not available yet, found only by a search | 887 | 706 need X11, for example Krita, VLC and KiCad. 174 use libraries without support and 7 have no window. |
 
-- **No server of our own.** After connecting, the PC loads Flathub's signed list and applies the rules itself. Only the "Tested" marks come with SoftwareOS.
+- **From Flathub, with a copy on the PC.** After connecting, the PC loads Flathub's index and descriptions, about 13 MB together, applies the rules itself and keeps the result, about 0.2 MB. Later it asks for changes when someone opens the list, at most once a day. New versions arrive that way without work on our side. Without internet the copy still opens and shows its date, and downloads wait.
+- **Rules, not a list by hand.** Fedora had its own short list of Flathub applications and [gave it up](https://fedoraproject.org/wiki/Changes/UnfilteredFlathub), because people were confused by the small choice. Flatpak can also [hold a filter](https://docs.flatpak.org/en/latest/flatpak-command-reference.html) with the IDs that passed, so nothing else installs even if the screen has a fault.
+- **A list of our own can come later.** A daily job would apply the same rules and publish one small signed file. Each PC would load 0.2 MB in place of 13 MB, and "Tested" marks could change without a new image. It needs a signing key, a fixed address and someone who looks after it. The maintainer decided to wait. The screen and the rules would stay the same.
 - **This PC counts too.** An application that does not fit into the free space or memory cannot be chosen, and the list says why.
-- **Data never becomes a command.** The selector passes one application ID with a fixed pattern to one fixed program, which checks it again. Flatpak checks the signature with a key from the image. Every device and programs outside the sandbox stay forbidden, whatever an application asks for.
+- **Data never becomes a command.** The selector passes one application ID with a fixed pattern to one fixed program, which checks it again. Flatpak checks the signature with a key from the image. Every device and programs outside the sandbox stay forbidden, whatever an application asks for. `flatpak run` can take both rights away at the start.
 
-Two additions would open more of the list. They should start only when an application needs them, and wait for the pilot. Xwayland is a download of 2 MB for those 687 applications. PipeWire is 22 MB for the 1,541 that use sound.
+Two additions would open more of the list. They should start only when an application needs them, and wait for the pilot. Xwayland is a download of 2 MB for 656 of the 706 applications. PipeWire is 22 MB for the 1,541 that use sound.
+
+## Name
+
+People see SoftwareOS and not Arch, as Ubuntu does with Debian. The name is not laid over Arch's. In each place there is one file, and it is SoftwareOS's own. The image takes nothing from the example profiles that Archiso ships. [Arch's policy](https://terms.archlinux.org/docs/trademark-policy/) asks for the same: a system with larger changes does not call itself by Arch's name and may say that it is based on Arch Linux. The [README](../../README.md) and the [branding policy](../../TRADEMARKS.md) say so.
+
+| Place | Before | Now |
+| --- | --- | --- |
+| Boot menu | Archiso's menu with the name replaced | A small menu of our own, for UEFI |
+| Start | `Welcome to Arch Linux!` and lines with `archiso` | `Starting SoftwareOS...` |
+| Login line | `SoftwareOS 7.3.8-arch1-1 (tty1)` | `SoftwareOS (tty1)` |
+| Start screen | Version `17:5.3.1-2` | Version `5.3.1` |
+| Hardware report | Kernel `7.3.8-arch1-1` | Kernel `7.3.8`. The JSON keeps the full name. |
+| Folder on the stick | `arch` | `sos` |
+| The system's own record, `os-release` | Arch Linux | SoftwareOS, in one file for the stick, the installed disk and its boot file |
+| Logos in the system | Four pictures of Arch's logo | None. The start picture brings SoftwareOS's own. |
+
+Arch's name stays in package names, licenses, `ID_LIKE=arch`, which programs read, and the release names of the kernel and systemd, `7.3.8-arch1-1` and `262.2-1-arch`. A quiet start shows neither. "SoftwareOS with messages" shows both. Other names need our own builds of these two, and [ADR 0001](../adr/0001.md) uses Arch's packages.
 
 ## Network and first start
 
@@ -134,6 +171,14 @@ Wi-Fi needs a choice by test. `iwd` is the smallest candidate with 0.9 MB. The t
 
 So the ISO should start fast, check the hardware and install SoftwareOS. The same list works in both places, and on the stick it offers only what fits into memory. Installing on a real disk stays closed until H01 and I02 have passed and the maintainer approves it.
 
+## Why people would choose SoftwareOS
+
+Users and sponsors will ask why they should leave an established distribution. A name and a clean start are not an answer. A measurement is: on the same PC, with the same application and the same file, SoftwareOS leaves more memory and processor time to the application.
+
+[BENCHMARKS.md](../../BENCHMARKS.md) compares only with a minimal Arch system so far. That finds our own overhead, but few people use such a system. The proposal adds Ubuntu and Fedora with their normal desktops, installed on the same PC. That is possible after step 5 below. Nothing of it is measured yet. All of these systems use nearly the same kernel and drivers, so a render will probably take about as long everywhere. The difference should show in free memory, in work in the background and in the time until the application is ready.
+
+Until then every new part has to pay for itself. Network, Flatpak and the start picture each have a limit above or get one in their ticket, and a part that misses it does not go in.
+
 ## What would change
 
 | Record | Change |
@@ -142,14 +187,16 @@ So the ISO should start fast, check the hardware and install SoftwareOS. The sam
 | [ADR 0003](../adr/0003.md) | From a closed list to one reviewed source with fixed rules |
 | [ADR 0006](../adr/0006.md) | From no network to a network on request |
 | [ADR 0007](../adr/0007.md) | A second fixed way to start an application, through Flatpak |
+| [Roadmap](../../ROADMAP.md) | Phase 3 says "graphical selector". It becomes the text screen. |
+| [Benchmarks](../../BENCHMARKS.md) | Ubuntu and Fedora join minimal Arch as systems to compare with |
 | [Update proposal](application-updates.md) | The pilot answers its third point and moves F01 even earlier |
 
 | Order | Ticket | Result | Needs |
 | --- | --- | --- | --- |
-| 1 | New, B03 | Fast and quiet start. The same image has the repaired window buttons, so one more run on the PC can also close H01. | Plymouth, 1.1 MB |
-| 2 | F01, moved forward | Measured decision on Flatpak | Flatpak, 36 MB. Both applications with their libraries, 1.4 GB. |
+| 1 | New, B03 | Fast and quiet start. The copy, the messages and the repeated work on caches are gone. The picture and the hidden menu are left. The same image has the repaired window buttons, so one more run on the PC can also close H01. | Plymouth, 1.1 MB |
+| 2 | F01, moved forward | Measured decision on Flatpak | Flatpak, 36 MB. Both applications with their libraries, 1.4 GB. GIMP for the check of its rights, 0.5 GB. |
 | 3 | New, N01 | Network on request | H01's PC and its Wi-Fi stick |
-| 4 | New, C02 | Software list, first start and the ISO without applications | 2 and 3 |
+| 4 | New, C02 | A source for the software list, the first start and the ISO without applications | 2 and 3 |
 | 5 | I02, then the first real disk | Daily use becomes possible | H01 and the maintainer's approval |
 | 6 | R01 to R05, I03 | Signed system updates | 3 and 5 |
 
@@ -157,17 +204,19 @@ So the ISO should start fast, check the hardware and install SoftwareOS. The sam
 
 **The release bar.** Three new tickets and F01 before the release make it 15 of 30, so it falls from 58 % to 50 %. No finished work is lost.
 
-## Decisions for the maintainer
+## Decisions
 
-1. Build step 1 now, with the download of Plymouth from the pinned Arch archive?
-2. Take Flatpak with Flathub as the candidate in place of `yay`, and run the pilot next?
-3. Hide "Not yet" applications until someone asks for them?
-4. Allow "Continue without software" while there is no internet?
-5. Accept this order and the four ticket changes?
+**Made on 24 December 2026.** The look of the start, text screens in place of graphical ones, Flathub after a pilot in place of `yay`, no list of our own for now, and SoftwareOS's name wherever a person looks. For the rest the maintainer asked to follow the recommended route. Until they object, that means:
+
+1. A search also shows software that cannot run yet, with the reason.
+2. "Continue without software" exists while there is no internet.
+3. The order above and its four ticket changes.
+
+**Still open.** Each download needs a yes of its own: Plymouth for step 1, then Flatpak and three applications for step 2. The first real disk needs one too.
 
 ## Limits of this comparison
 
-- The counts come from Flathub's list of 15 December and Arch's lists of 23 December 2026, both already on the development PC. An application that breaks several rules is counted once.
-- Nothing from Flathub has been downloaded or started on SoftwareOS. "Should work" is a rule, not a result.
+- The counts come from Flathub's list of 15 December and Arch's lists of 23 December 2026, both already on the development PC. An application that breaks several rules is counted once. "Asks for every device" and "asks for programs outside its sandbox" count only when nothing else is against it.
+- Nothing from Flathub has been downloaded or started on SoftwareOS. "Should run" is a rule, not a result. That also holds for GIMP, Firefox and Kdenlive with fewer rights.
 - Sizes from Arch count what a system without applications still needs. Sizes from Flathub include the libraries and graphics drivers of the version that each application uses.
 - The PC maker's logo was read from the test PC's firmware. The start picture itself has not run there.

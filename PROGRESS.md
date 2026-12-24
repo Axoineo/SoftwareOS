@@ -706,8 +706,22 @@ The automated run did not pass. Tesseract read “Wireshark” as “Uireshark�
 - **Failed on the PC** — The mouse could not close, move or resize any window. One mouse rule in `tests/graphics/rc.xml` had turned off all of labwc's default rules, and the guest tests used only the keyboard.
 - **Fixed** — The file now lists every button, drag and shortcut a person needs, with Alt+Tab to switch windows. The new `make vm-windows` uses a virtual mouse. The tested program fails it in both applications at the same point as the PC. The repaired one passes in both.
 - **Open** — H01 is not qualified yet. One short run with the next image is left: the window buttons, ten counted switches and photos of two file checks.
-- **Slow start** — Copying the 3.3 GiB system into memory took 2 minutes and 8 seconds from the USB stick. The [proposal for the first start](docs/proposals/first-run.md) removes that copy and compares the maintainer's other ideas with the plan. Nothing in it is built.
+- **Slow start** — Copying the 3.3 GiB system into memory took 2 minutes and 8 seconds from the USB stick. The [proposal for the first start](docs/proposals/first-run.md) removes that copy and compares the maintainer's other ideas with the plan. The [first parts](#b02-and-u01--own-live-profile-quiet-start-and-text-screens--opus) are built.
 
 **Tests** — All parts of `make check` passed, with 786 Python tests, 1 opt-in skip and 56 Rust tests. The independent checks passed. `make graphics-test` passed its twelve starts with the new rules. REUSE lint passed for 290 files.
 
 **Gaps** — The repaired program has run only in guests, on top of the tested image. See the [handoff](docs/handoffs/H01-first-run.md).
+
+## B02 and U01 · Own live profile, quiet start and text screens · Opus
+
+**24 December 2026** on `live/first-run`, after the [first physical run](#h01--first-physical-run--opus). The maintainer asked for a quiet start, a simple text screen in place of a graphical one, and SoftwareOS's identity in place of Arch's, without duplicates and without layers on top of Arch. No second person has reviewed this, and no PC has run it.
+
+- **Own profile** — [`profiles/live/`](profiles/live/) is complete now. The builder no longer copies Archiso's example and edits it. The boot menu, the definition of the medium and the name record are SoftwareOS's own files. Arch's record and logos are never installed, and the installed disk's boot file uses the same record. `syslinux`, a loader for older firmware, left the lock. All other 502 packages are unchanged.
+- **Quiet start** — The first entry of the boot menu shows "Starting SoftwareOS..." and errors only, waits 5 seconds in place of 15 and leaves the system on the stick, so 3.3 GiB of memory stay free for the application. Two more entries show every message or copy the system into memory.
+- **Ready caches** — Every live start used to rebuild a library cache that the image already has, byte for byte the same. The builder now marks this cache and the log catalog as current, and the image audit requires both marks. With the drive limited to 27 MiB/s, like the USB stick, a guest logged the selector in after 6.6 s in place of 18.8 s. Without a limit it was 5.9 s in place of 8.7 s.
+- **Text screens** — The selector has a title bar and a highlighted line. Arrow keys and one Enter start an application. Before, that took a number and two Enters. Letters act at once. Keys pressed while the system starts or while an application is open are dropped.
+- **Software list** — A [trial](crates/selector/examples/software/main.rs) of the list for a later first start, with search, one primary application and more optional ones. It needs 4 MB of memory with 3,396 entries. No image contains it, and it downloads nothing.
+
+**Tests** — All parts of `make check` passed, with 789 Python tests, 1 opt-in skip, 75 Rust tests and 1 ignored. The independent checks and `make graphics-test` passed, and so did REUSE lint for 297 files. A trial image passed its inspection and the guest checks of the start, the hardware report, a failing start, the window buttons, 20 switches between applications, two installations and the recovery of an installed disk. In the quiet start no screen names Arch.
+
+**Gaps** — The trial image lacks the four Vulkan drivers, because their packages are on a disk that is not open. The image for the PC still has to be built, and Ventoy has not started the new boot menu yet. The start picture, the network and a source of software are open. See the [handoff](docs/handoffs/H01-first-run.md) and the [proposal](docs/proposals/first-run.md).
