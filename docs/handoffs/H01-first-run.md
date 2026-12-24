@@ -56,23 +56,23 @@ The maintainer also asked for a quiet start with logos, a network and software f
 
 ### Evidence for these parts
 
-The trial image `aa545bcb…` has the code of commit `45c2d58`, without the four Vulkan drivers, because their packages are on a disk that is not open. The ready caches came later, in `335051f`. All guests used KVM, one at a time. Logs are in the worktree's private `out/choose/sequence/` and `out/trial/out/`.
+The trial image `3ea12dc5…` of 25 December has the code of commit `9f72ef3` with the marks for the ready caches. It lacks the four Vulkan drivers, because their packages are on a disk that is not open. All guests used KVM, one at a time. Logs are in the worktree's private `out/choose/sequence/` and `out/trial/out/`.
 
 | Check | Result |
 | --- | --- |
 | Checksums and inspection | Passed inventory, repository, live root and security checks |
-| Every file name against the tested image | None added, 281 gone. 234 belong to `syslinux` and 38 to the four drivers. The other 9 are Arch's name files and logos and a link for the time zone. The list comes from a trial image with an earlier selector program. |
-| "SoftwareOS", the quiet start | "Starting SoftwareOS...", then the start screen 8.2 s after Enter in the boot menu, without a limit for the drive and without the marks below. No screen names Arch. |
+| Every file name against the tested image | None added, 281 gone. 234 belong to `syslinux` and 38 to the four drivers. The other 9 are Arch's name files and logos and a link for the time zone. The list comes from an earlier trial image. |
+| "SoftwareOS", the quiet start | "Starting SoftwareOS...", then the start screen 6.9 s after Enter in the boot menu, without a limit for the drive. The image before, without the marks, took 8.2 s. One run each. No screen names Arch. |
 | "SoftwareOS with messages" | Every message appears, then the selector |
-| Ready caches, with the marks added through the guest's overlay | The selector logs in after 6.6 s in place of 18.8 s with the drive at 27 MiB/s, and after 5.9 s in place of 8.7 s without a limit. One run each. The skipped work had written the same two files again, byte for byte, and no accounts. |
-| `make vm-hardware` | Passed, `run-_rtaeoyq`: every key of the menu, the graphics check, the report and the display watch. At 1280x800 the report fits on one page. |
-| `make vm-hardening` | Passed, `run-5lzfyc8m`: the live system, a missing medium, a requested shell and the emergency mode |
-| `make vm-windows` | Passed in Blender and Wireshark, `run-vql9m9i2`. This is the first image that contains the repaired window buttons. |
-| `make smoke` | Passed, `run-jb2gw3yf`: 22 launches with 20 switches and one interrupted launch, every file intact. An earlier run, `run-naoop799`, stopped at launch 20. Blender's message about the missing Vulkan came after the project and took the key that closes Blender. The test now closes the message first, and a guest with this order on purpose passed. |
-| `make login-image` and `make vm-state` | Passed, `run-pph6gix5`: two independent installations with login, saved preferences and recovery |
-| `make vm-recovery` | Passed all nine cases, `recovery-_6br0qhv`, among them a damaged system, boot file and home, an ended login, a start as an NVMe, SATA and USB disk and a second SoftwareOS disk |
+| Ready caches, with the marks added to an older image through the guest's overlay | The selector logs in after 6.6 s in place of 18.8 s with the drive at 27 MiB/s, and after 5.9 s in place of 8.7 s without a limit. One run each. The skipped work had written the same two files again, byte for byte, and no accounts. |
+| `make vm-hardware` | Passed, `run-ittr2mrn`: every key of the menu, the graphics check, the report and the display watch. At 1280x800 the report fits on one page, so only unit tests turn its pages. A first run, `run-fd61ih3v`, stopped at a correct start screen, because this test read it in a mode of its own that skipped the list. It now reads it like every other screen. |
+| `make vm-hardening` | Passed, `run-qob6ve1j`: the live system, a missing medium, a requested shell and the emergency mode |
+| `make vm-windows` | Passed in Blender and Wireshark, `run-tdiaxyl8`. The image contains the repaired window buttons. |
+| `make smoke` | Passed, `run-7bbh9v_o`: 22 launches with 20 switches and one interrupted launch, every file intact. A run on the image before, `run-naoop799`, stopped at launch 20. Blender's message about the missing Vulkan came after the project and took the key that closes Blender. The test now closes the message first, and a guest with this order on purpose passed. |
+| `make login-image` and `make vm-state` | Passed, `run-l8ia3fhm`: two independent installations with login, saved preferences and recovery |
+| `make vm-recovery` | Passed all nine cases, `recovery-i246qzs_`, among them a damaged system, boot file and home, an ended login, a start as an NVMe, SATA and USB disk and a second SoftwareOS disk |
 
-**Tests** — All parts of `make check` passed, with 789 Python tests, 1 opt-in skip, 75 Rust tests and 1 ignored. The independent checks passed. `make graphics-test` passed its twelve starts. REUSE lint passed for 297 files. The first of the two large commits also passes its Python tests alone.
+**Tests** — All parts of `make check` passed, with 789 Python tests, 1 opt-in skip, 77 Rust tests and 1 ignored. The independent checks passed. `make graphics-test` passed its twelve starts. REUSE lint passed for 297 files. The first of the two large commits also passes its Python tests alone.
 
 ## What the runs do not show
 

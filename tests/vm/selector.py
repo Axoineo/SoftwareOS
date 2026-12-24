@@ -52,8 +52,7 @@ def screen(proc, folder, label, expected, timeout, *, last_line=False):
     while time.monotonic() < deadline:
         request(proc, "screendump", filename=frame.name, format="png")
         text = subprocess.check_output(
-            ["tesseract", str(frame), "stdout", "-l", "eng", "--psm",
-             "4" if label == "ready" else "6"],
+            ["tesseract", str(frame), "stdout", "-l", "eng", "--psm", "6"],
             text=True, stderr=subprocess.DEVNULL, timeout=15,
         )
         frame.with_suffix(".txt").write_text(text)

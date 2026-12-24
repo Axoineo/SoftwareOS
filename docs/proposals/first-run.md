@@ -53,7 +53,7 @@ The entry "SoftwareOS with messages" also starts without the picture. It is the 
 | Blender, first and second start | 24 s and 12 s | 21 s and 8 s |
 | Wireshark, first and second start | 6 s and 5 s | 8 s and 4 s |
 
-These are single runs in a guest with software rendering, not on the test PC. They include the moment the test needs to notice the screen, except for the second row. That one is from 25 December and from the guest's own log. The guest got the marks through its overlay, because no built image has them yet.
+These are single runs in a guest with software rendering, not on the test PC. They include the moment the test needs to notice the screen, except for the second row. That one is from 25 December and from the guest's own log. The guest got the marks through its overlay. The trial image built later has them, and its start screen appeared 6.9 seconds after Enter in the boot menu, in place of 8.2.
 
 **Done when** the picture adds at most one second, a guest has shown every row of the table with the screens, both entries start on the test PC, and a report names what still takes time. The goal in [BENCHMARKS.md](../../BENCHMARKS.md) is eight seconds from kernel entry to the selector. The guest now logs the selector in after 6.6 seconds, so the goal looks possible. Only the PC can show it. QEMU's firmware has a logo of its own, so guests can test both kinds of PC.
 
