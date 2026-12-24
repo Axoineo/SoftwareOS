@@ -1,0 +1,498 @@
+# SPDX-FileCopyrightText: Copyright © 2026 Axoineo
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+"""Run every recovery case with small real file systems and a stand-in for QEMU. No guest."""
+from contextlib import redirect_stdout
+import io
+import json
+import os
+from pathlib import Path
+import secrets
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+from unittest.mock import patch
+
+import boot
+import recovery
+import state
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "build"))
+import installed
+
+disk = recovery.disk
+CLOCK = time.monotonic
+HASH = "ab" * 32
+LAYOUT = {"esp": 1, "system-a": 1, "verity-a": 1, "state": 8, "home": 136}
+
+# Answers the monitor on stdio, shows one screen after another and advances at every Enter key.
+GUEST = """
+import json, sys
+step = json.loads(sys.argv[1])
+json.dump(sys.argv[2:], open("options.json", "w"))
+open("serial.log", "wb").write(step["serial"].encode())
+say = lambda value: print(json.dumps(value), flush=True)
+say({"QMP": {}})
+for line in sys.stdin:
+    request = json.loads(line)
+    command, args = request["execute"], request["arguments"]
+    if command == "send-key" and step["echo"]:
+        open("serial.log", "ab").write(args["keys"][0]["data"].encode())
+    if command == "send-key" and args["keys"][0]["data"] == "ret":
+        step["screens"].pop(0)
+    if command == "screendump":
+        open(args["filename"], "w").write(step["screens"][0])
+    if command == "system_powerdown":
+        open("serial.log", "ab").write(step["goodbye"].encode())
+    say({"event": "SOMETHING"})
+    say({"return": {}})
+    if command in ("system_powerdown", "quit") or step["ends"]:
+        sys.exit(step["status"])
+"""
+ENROLL = ["SoftwareOS first boot. Choose a password for live.\nNew password:", "Repeat password:"]
+LOGIN = ["softwareos login:", "Password:"]
+MENU = "SoftwareOS installed selector\n1 example (pinned) order (name)\nchoice:"
+FIRST = [*ENROLL, *LOGIN, "Login incorrect\nsoftwareos login:", "Password:", MENU,
+         "preferences saved", "selected example", MENU]
+BOLD = "\x1b[0;1;39m{}\x1b[0m"
+FAILED, DEPEND = "[\x1b[0;1;31mFAILED\x1b[0m] ", "[\x1b[0;1;38;5;185mDEPEND\x1b[0m] "
+NO_ACCOUNT = (FAILED + "Failed to start " + BOLD.format("Prepare the SoftwareOS local account")
+              + ".\r\n" + DEPEND + "Dependency failed for " + BOLD.format("Getty on tty1")
+              + ".\r\n")
+NO_HOME = (FAILED + "Failed to mount " + BOLD.format("/home") + ".\r\n"
+           + "\nSoftwareOS stopped because a system service failed.\r\nPress Enter to restart.\r\n")
+
+
+def refusal(block):
+    return (f"[    2.608236][  T124] device-mapper: verity: 254:2: metadata block {block} is "
+            "corrupted\r\n[    2.608265][  T124] Kernel panic - not syncing: dm-verity device "
+            "corrupted\r\n")
+
+
+def write(media, name, path, text):
+    """Add a file with its folders, unless it exists."""
+    if recovery.Disk(media, disk.plan(0)).debugfs(name, f"cat {path}"):
+        return
+    offset = disk.plan(0)[name].start * disk.MIB
+    with tempfile.TemporaryDirectory() as tmp:
+        Path(tmp, "data").write_text(text)
+        folders = [str(folder) for folder in reversed(Path(path).parents)][1:]
+        Path(tmp, "commands").write_text("".join(f"mkdir {folder}\n" for folder in folders)
+                                         + f"write data {path}\n")
+        subprocess.run(["debugfs", "-w", "-f", "commands", f"{media}?offset={offset}"], cwd=tmp,
+                       check=True, capture_output=True)
+
+
+def enroll(media):
+    for path in recovery.ACCOUNT:
+        write(media, "state", path, secrets.token_hex(16))
+    write(media, "home", recovery.PREFERENCES, secrets.token_hex(16))
+
+
+def remove(media, name, path):
+    offset = disk.plan(0)[name].start * disk.MIB
+    subprocess.run(["debugfs", "-w", "-R", f"rm {path}", f"{media}?offset={offset}"], check=True,
+                   capture_output=True)
+
+
+def step(screens=("",), serial="", change=None, ends=False):
+    return {"screens": list(screens), "serial": serial, "change": change, "ends": ends,
+            "status": 0, "echo": False, "goodbye": "reboot: Power down"}
+
+
+def steps():
+    """What a working system shows in each boot of each case."""
+    again = [*LOGIN, MENU]
+    return {
+        "used": [step(FIRST, change=enroll)],
+        "restored": [step([*ENROLL, *LOGIN, MENU], change=enroll)],
+        "identity": [step(serial=NO_ACCOUNT), step(again)],
+        "hash-tree": [step(serial=refusal(130), ends=True)],
+        "boot-file": [step(serial=refusal(1), ends=True)],
+        "damaged-home": [step(serial=NO_HOME), step(again)]}
+
+
+@unittest.skipUnless(all(map(shutil.which, ("mke2fs", "debugfs", "e2fsck"))), "needs e2fsprogs")
+class RecoveryTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.folder = Path(tempfile.mkdtemp())
+        cls.addClassCleanup(shutil.rmtree, cls.folder)
+        start, cls.parts = 1, {}
+        for name, size in LAYOUT.items():
+            cls.parts[name] = disk.Partition(name, start, size, disk.LINUX, "fixture")
+            start += size
+        cls.source = cls.folder / "installed.raw"
+        with cls.source.open("wb") as stream:
+            stream.truncate((start + 1) * disk.MIB)
+            stream.seek(disk.MIB + 5000)
+            stream.write(b"\0MZ\0" + cls.command_line(True).encode() + b"\0")
+        for name in ("state", "home"):
+            part = cls.parts[name]
+            subprocess.run(["mke2fs", "-q", "-F", "-t", "ext4", "-b", "4096", "-L", name,
+                            "-E", f"offset={part.start * disk.MIB}", cls.source,
+                            f"{part.size * 256}"], check=True, capture_output=True)
+        cls.source.chmod(0o444)
+        cls.digest = boot.digest(cls.source)
+        for name in ("code.fd", "vars.fd"):
+            (cls.folder / name).write_bytes(name.encode())
+
+    @staticmethod
+    def command_line(login):
+        return installed.command_line(disk.plan(20480), HASH, login)
+
+    def setUp(self):
+        self.out = Path(tempfile.mkdtemp(dir=self.folder))
+        self.addCleanup(shutil.rmtree, self.out)
+        self.waited, self.variables = 0, {}
+
+    def sleep(self, seconds):
+        self.waited += seconds
+
+    def run_cases(self, plan, *names, source=None, digest=None, verify=False, free=1 << 40):
+        """Run the cases with a clock that jumps ahead instead of sleeping. The source is
+        hashed only when a test is about that. No test depends on this computer's free space."""
+        queue = [one for name in ("used", *(names or recovery.CASES)) for one in plan[name]]
+
+        def qemu(media, rom, variables, accel, *, installed, persistent):
+            self.assertTrue(installed and persistent)
+            self.assertEqual(rom, self.folder / "code.fd")
+            self.assertFalse(media.samefile(self.source))
+            now = queue.pop(0)
+            if now["change"]:
+                now["change"](media)
+            self.assertEqual((variables.name, accel), ("private.fd", "kvm"))
+            self.variables.setdefault(variables.parent.name, variables.read_bytes())
+            if variables.parent.name == "used":
+                variables.write_bytes(b"used")  # As the firmware does
+            text = json.dumps({key: now[key] for key in now if key != "change"})
+            return [sys.executable, "-I", "-c", GUEST, text, "-serial", "stdio"]
+
+        def tesseract(command, **options):
+            self.assertEqual(command[0], "tesseract")
+            return Path(command[1]).read_text()
+
+        environment = {"DISK": str(source or self.source), "ACCEL": "kvm",
+                       "DISK_SHA256": digest or self.digest}
+        resolve = recovery.installer.resolve
+        usage = shutil.disk_usage(self.out)._replace(free=free)
+        with patch.dict(os.environ, environment), patch.object(recovery, "OUT", self.out), \
+                patch.object(resolve, "verify_file", side_effect=resolve.verify_file
+                             if verify else None), \
+                patch.object(disk, "plan", return_value=self.parts), \
+                patch.object(shutil, "disk_usage", return_value=usage), \
+                patch.object(disk, "inspect_disk"), patch.object(boot, "qemu_command", qemu), \
+                patch.object(boot, "firmware", return_value=(self.folder / "code.fd",
+                                                             self.folder / "vars.fd")), \
+                patch.object(subprocess, "check_output", tesseract), \
+                patch("time.sleep", self.sleep), \
+                patch("time.monotonic", lambda: CLOCK() + self.waited), \
+                redirect_stdout(io.StringIO()) as output:
+            recovery.main(names)
+        self.assertEqual(queue, [])
+        return output.getvalue()
+
+    def report(self):
+        return json.loads(next(self.out.glob("*/report.json")).read_text())
+
+    def options(self, name):
+        """The QEMU options of one boot, such as identity/other."""
+        words = json.loads(next(self.out.glob(f"*/{name}/options.json")).read_text())
+        return dict(zip(words[::2], words[1::2]))
+
+    def fails(self, message, plan, *names, error=RuntimeError):
+        with self.assertRaisesRegex(error, message):
+            self.run_cases(plan, *names)
+        self.assertEqual(list(self.out.glob("*/report.json")), [])
+
+    def test_every_case_passes_and_is_reported(self):
+        output = self.run_cases(steps(), verify=True)
+        report = self.report()
+        self.assertEqual(report["recovery"], dict.fromkeys(recovery.CASES, "PASS"))
+        self.assertEqual(report["source"], {
+            "bytes": self.source.stat().st_size, "sha256": self.digest,
+            "layout": [[p.name, p.start, p.size] for p in self.parts.values()]})
+        self.assertEqual(len(report["firmware_sha256"]), 2)
+        self.assertIn("Passed restored identity hash-tree boot-file damaged-home", output)
+        self.assertEqual(boot.digest(self.source), self.digest)
+        self.assertEqual(list(self.out.rglob("*.raw")), [])  # Passed cases leave no disk
+
+    def test_only_the_original_machine_reuses_its_uuid(self):
+        self.run_cases(steps())
+        boots = {name: self.options(name) for name in (
+            "used/first", "restored/first", "identity/other", "identity/original",
+            "hash-tree/changed", "boot-file/changed", "damaged-home/damaged",
+            "damaged-home/repaired")}
+        machine = boots["used/first"]["-uuid"]
+        self.assertEqual({name for name, options in boots.items() if options["-uuid"] != machine},
+                         {"restored/first", "identity/other"})
+        for name, options in boots.items():
+            self.assertEqual((options["-serial"], options["-qmp"]), ("file:serial.log", "stdio"),
+                             name)
+
+    def test_firmware_variables_stay_with_their_machine(self):
+        self.run_cases(steps())
+        fresh = {name for name, data in self.variables.items() if data == b"vars.fd"}
+        self.assertEqual(fresh, {"used", "restored"})
+        self.assertEqual({self.variables[name] for name in recovery.CASES if name != "restored"},
+                         {b"used"})
+        self.assertEqual((self.folder / "vars.fd").read_bytes(), b"vars.fd")
+
+    def test_project_belongs_to_the_session_account(self):
+        media = recovery.Disk(self.source, self.parts).copy(self.out / "one.raw")
+        with patch.object(disk, "plan", return_value=self.parts):
+            enroll(media.path)
+        self.addCleanup(os.umask, os.umask(0o077))  # debugfs copies the mode of the new file
+        media.add_project(self.out)
+        listing = media.debugfs("home", f"stat {recovery.PROJECT}").decode()
+        self.assertRegex(listing, r"Type: regular\s+Mode:\s+0644")
+        self.assertRegex(listing, r"User:\s+1000\s+Group:\s+1000")
+        self.assertEqual(media.fsck("-n"), 0)
+
+    def test_chosen_cases_only(self):
+        self.run_cases(steps(), "hash-tree")
+        self.assertEqual(self.report()["recovery"], {"hash-tree": "PASS"})
+
+    def test_refused_root_must_fail_in_the_changed_block_before_mounting(self):
+        def mounted(name):
+            offset = self.parts[name].start * disk.MIB
+            return lambda media: subprocess.run(
+                ["debugfs", "-w", "-R", "set_super_value mnt_count 9", f"{media}?offset={offset}"],
+                check=True, capture_output=True)
+
+        for changes in ({"serial": refusal(131)}, {"serial": ""}, {"status": 1},
+                        {"serial": refusal(130).split("\n")[0]},
+                        {"serial": refusal(130).split("\n")[1] + refusal(130).split("\n")[0]},
+                        {"serial": refusal(130).replace("metadata", "data")},
+                        {"serial": "Mounted " + BOLD.format("/home") + ".\n" + refusal(130)},
+                        {"serial": "softwareos login:" + refusal(130)}):
+            with self.subTest(changes=changes):
+                plan = steps()
+                plan["hash-tree"][0].update(changes)
+                self.fails("root was not refused", plan, "hash-tree")
+        for name in ("state", "home"):
+            plan = steps()
+            plan["hash-tree"][0]["change"] = mounted(name)
+            self.fails("user partition was mounted", plan, "hash-tree")
+
+    def test_changed_bytes_are_the_ones_the_case_names(self):
+        found = {}
+
+        def look(media):
+            with media.open("rb") as stream, self.source.open("rb") as source:
+                for name in ("esp", "verity-a"):
+                    part = self.parts[name]
+                    for one in (stream, source):
+                        one.seek(part.start * disk.MIB)
+                    pairs = zip(stream.read(disk.MIB), source.read(disk.MIB))
+                    found[name] = [(at, new) for at, (new, old) in enumerate(pairs) if new != old]
+
+        for name in ("hash-tree", "boot-file"):
+            plan = steps()
+            plan[name][0]["change"] = look
+            self.run_cases(plan, name)
+            changed = "verity-a" if name == "hash-tree" else "esp"
+            self.assertEqual({key for key, value in found.items() if value}, {changed})
+            (at, value), = found[changed]
+            if name == "hash-tree":
+                self.assertEqual((at, value), (130 * 4096, 1))
+            else:
+                start = 5004 + self.command_line(True).index(HASH)
+                self.assertEqual((at, value), (start, ord("0")))
+
+    def test_login_must_be_refused(self):
+        for name, index in (("identity", 0), ("damaged-home", 0)):
+            for changes, message in (({"serial": ""}, "did not fail as expected"),
+                                     ({"screens": ["softwareos login:"]}, "login is offered"),
+                                     ({"screens": ["New password:"]}, "login is offered")):
+                with self.subTest(name=name, changes=changes):
+                    plan = steps()
+                    plan[name][index].update(changes)
+                    self.fails(message, plan, name)
+            plan = steps()
+            plan[name][index]["serial"] += "softwareos login: "
+            self.fails("login is offered", plan, name)
+            plan = steps()
+            plan[name][index]["serial"] = plan[name][index]["serial"].split("\r\n")[0]
+            self.fails("did not fail as expected", plan, name)
+
+    def test_lost_or_changed_user_files_fail_every_case(self):
+        def lose(media):
+            remove(media, "home", recovery.PROJECT)
+
+        def replace(media):
+            lose(media)
+            write(media, "home", recovery.PROJECT, "another project")
+
+        plan = steps()
+        plan["identity"][1]["change"] = replace
+        self.fails("identity changed the user's files", plan, "identity")
+        shutil.rmtree(self.out)
+        self.out.mkdir()
+        for name, index in (("restored", 0), ("identity", 1), ("hash-tree", 0),
+                            ("damaged-home", 1)):
+            with self.subTest(name=name):
+                plan = steps()
+                change = plan[name][index]["change"]
+                plan[name][index]["change"] = lambda media, first=change: (
+                    first and first(media), lose(media))
+                self.fails("saved file on home is missing|partition was mounted", plan, name)
+                kept, = self.out.rglob("disk.raw")  # A failed case keeps its disk
+                shutil.rmtree(self.out)
+                self.out.mkdir()
+
+    def test_home_must_be_sound_even_if_its_files_can_be_read(self):
+        def unsound(media):
+            offset = self.parts["home"].start * disk.MIB
+            subprocess.run(["debugfs", "-w", "-R",
+                            f"set_inode_field {recovery.PROJECT} links_count 5",
+                            f"{media}?offset={offset}"], check=True, capture_output=True)
+            self.assertTrue(recovery.Disk(media, self.parts).read("home", recovery.PROJECT))
+
+        plan = steps()
+        plan["identity"][1]["change"] = unsound
+        self.fails("home is damaged", plan, "identity")
+
+    def test_restored_disk_needs_a_new_account(self):
+        plan = steps()
+        plan["restored"][0]["change"] = None
+        self.fails("saved file on state is missing", plan, "restored")
+        account = {}
+
+        def first(media):
+            enroll(media)
+            offset = self.parts["state"].start
+            with media.open("rb") as stream:
+                stream.seek(offset * disk.MIB)
+                account["state"] = stream.read(self.parts["state"].size * disk.MIB)
+
+        def old_account(media):
+            with media.open("r+b") as stream:
+                stream.seek(self.parts["state"].start * disk.MIB)
+                stream.write(account["state"])
+
+        plan = steps()
+        plan["used"][0]["change"], plan["restored"][0]["change"] = first, old_account
+        self.fails("old account is still in use", plan, "restored")
+
+    def test_account_must_survive_a_refused_start(self):
+        def other(media):
+            remove(media, "state", recovery.ACCOUNT[0])
+            write(media, "state", recovery.ACCOUNT[0], "another password")
+
+        plan = steps()
+        plan["identity"][1]["change"] = other
+        self.fails("the account changed", plan, "identity")
+
+    def test_unclean_power_off_and_password_echo(self):
+        for name in ("restored", "identity"):
+            for changes in ({"status": 1}, {"goodbye": ""}):
+                plan = steps()
+                plan[name][0].update(changes)
+                self.fails("guest shutdown failed", plan, name)
+        plan = steps()
+        plan["restored"][0]["echo"] = True
+        self.fails("unexpected password echo", plan, "restored")
+
+    def test_restored_disk_shows_the_first_boot_and_the_old_preferences(self):
+        plain = "SoftwareOS installed selector\n1 example order (use)\nchoice:"
+        for name, screens in (("enroll", [*LOGIN, MENU]),
+                              ("enroll", ["", ENROLL[1], *LOGIN, MENU]),
+                              ("preferences", [*ENROLL, *LOGIN, plain]),
+                              ("preferences", [*ENROLL, *LOGIN, plain + " pinned"])):
+            with self.subTest(screens=screens):
+                plan = steps()
+                plan["restored"][0]["screens"] = screens
+                self.fails(f"did not see .*/{name}.png", plan, "restored", error=TimeoutError)
+
+    def test_bad_input_starts_nothing(self):
+        link = self.out / "link.raw"
+        link.symlink_to(self.source)
+        other = self.out / "check.raw"
+        shutil.copyfile(self.source, other)
+        with other.open("r+b") as stream:
+            stream.seek(disk.MIB + 5000)
+            stream.write(b"\0MZ\0" + self.command_line(False).encode() + b"\0" * 40)
+        odd = self.out / "odd.raw"
+        shutil.copyfile(self.source, odd)
+        with odd.open("ab") as stream:
+            stream.write(b"x")
+        nothing = {"used": []}
+        for message, options in (
+                ("trusted DISK_SHA256", {"source": link}),
+                ("trusted DISK_SHA256", {"source": self.out}),
+                ("trusted DISK_SHA256", {"digest": "x"}),
+                ("mismatched SHA-256", {"digest": "0" * 64}),
+                ("unaligned disk size", {"source": odd}),
+                ("not a login image", {"source": other, "digest": boot.digest(other)})):
+            with self.subTest(message=message, options=options), \
+                    self.assertRaisesRegex(ValueError, message):
+                self.run_cases({**nothing, "restored": []}, "restored", verify=True, **options)
+        with self.assertRaisesRegex(ValueError, "choose from restored"):
+            self.run_cases({**nothing, "other": []}, "other")
+        with patch.object(recovery.os, "geteuid", return_value=0), \
+                self.assertRaisesRegex(ValueError, "unprivileged"):
+            self.run_cases({**nothing, "restored": []}, "restored")
+        with self.assertRaisesRegex(ValueError, "needs 3 GiB of free space"):
+            self.run_cases({**nothing, "restored": []}, "restored", free=2 << 30)
+        self.assertEqual(list(self.out.glob("*/*/first")), [])
+
+
+class ContractTests(unittest.TestCase):
+    """The runner waits for texts and places that other files define."""
+
+    def test_messages(self):
+        profile = ROOT / "profiles/installed/state"
+        service = (profile / "identity.service").read_text()
+        name, = [line[12:] for line in service.splitlines() if line.startswith("Description=")]
+        self.assertRegex(f"Failed to start {name}.".encode(), recovery.NO_ACCOUNT[0])
+        builder = (ROOT / "build/installed.py").read_text()
+        self.assertIn("[Unit]\\nRequires=softwareos-identity.service", builder)
+        self.assertIn("/home ext4 nosuid,nodev 0 0", builder)
+        prompt = ROOT / "profiles/live/airootfs/usr/lib/softwareos/recovery"
+        self.assertRegex(prompt.read_bytes(), recovery.NO_HOME[1])
+        self.assertIn('STATE = Path("/var/lib/softwareos/account")',
+                      (profile / "identity.py").read_text())
+        self.assertEqual({Path(path).parent for path in recovery.ACCOUNT},
+                         {Path("/lib/softwareos/account")})
+
+    def test_command_line_and_hash_block(self):
+        parts = disk.plan(20480)
+        line = installed.command_line(parts, HASH, True).encode()
+        self.assertEqual(recovery.CMDLINE.fullmatch(line)[1], HASH.encode())
+        groups = parts["system-a"].size * disk.MIB // 4096 // 128
+        self.assertEqual(1 + 1 + groups // 128, 130)
+
+    def test_log_escapes_are_removed(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            Path(tmp, "serial.log").write_text(NO_ACCOUNT + NO_HOME)
+            log = recovery.serial(Path(tmp))
+        for message in recovery.NO_ACCOUNT + recovery.NO_HOME:
+            self.assertRegex(log, message)
+        self.assertEqual(recovery.serial(Path("/nonexistent")), b"")
+
+    def test_shared_steps(self):
+        """The home moves as step 3 of the recovery steps says."""
+        text = (ROOT / "docs/installation/deployment-record.md").read_text()
+        home = disk.plan(20480)["home"]
+        with patch.object(subprocess, "run") as run:
+            recovery.Disk(Path("new"), disk.plan(20480)).take_home(
+                recovery.Disk(Path("old"), None))
+        command = run.call_args.args[0]
+        for word in (f"skip={home.start}", f"seek={home.start}", "bs=1M", "conv=notrunc"):
+            self.assertIn(word, command)
+            self.assertIn(word, text)
+        self.assertIn(f"count={home.size}", command)
+        self.assertIn("-b 32768 -B 4096", text)
+
+    def test_login_runner_is_the_reviewed_one(self):
+        self.assertIs(recovery.state, state)
+        self.assertIs(recovery.boot, boot)
+
+
+if __name__ == "__main__":
+    unittest.main()

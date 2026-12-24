@@ -531,3 +531,103 @@ The automated run did not pass. Tesseract read “Wireshark” as “Uireshark�
 `make check` passed 364 Python tests (26 new, with 2 expected failures and the opt-in live EGL test skipped) and 40 Rust tests, with the optional Arch query ignored. `python3 -B tests/build/independent.py` passed 38 Rust tests. REUSE lint passed for 241 files. Rust and REUSE ran from the main checkout's private `out/tooling/` at the lowest CPU and I/O priority with a private `TMPDIR`. Logs are in `out/h01-edge/` in this worktree.
 
 **Gaps** — Synthetic layouts only. The EGL probe and netlink bodies are still covered only by the opt-in live test and a physical run. H01 remains open.
+
+## H01 · Evidence review · Opus
+
+**23 December 2026** on `h01/evidence-review` from `62e2243`, item 1 of the standing Opus assignment. [The review](tools/check_hardware_evidence.py) reads one saved schema 1 hardware report offline and says whether it holds the evidence H01 needs from a physical PC: a host report with no sign of a VM, a native GPU with firmware evidence, a hardware renderer on that GPU's render node, a connected and enabled output with a valid EDID on that GPU, and one connector on that GPU unplugged and replugged with a matching DRM uevent for each change. Fixture reports, VMs, software or virtual renderers, unrelated uevents and malformed, oversized or self-contradicting reports never count. Each gap has a fixed reason and no report text is printed. **COMPLETE never qualifies a PC.** The [handoff](docs/handoffs/H01-evidence.md) gives the interface, every reason and two decisions for Codex.
+
+**Unit evidence** — 90 new tests feed the review reports from `tools/hardware.py`'s own `collect()` on synthetic machines, plus edited, damaged and unreadable variants. They cover every reason, the same-GPU rule on a hybrid machine, every value replaced by other types, every string replaced by a terminal escape and identifiers that never reach the output, and a run in isolated mode. Of 73 faults planted one at a time, 71 failed a test. The other two are redundant checks behind another check.
+
+`make check` passed 503 Python tests (90 new, with the 2 expected failures in `test_hardware_edge_cases.py` and the opt-in live EGL test skipped) and 40 Rust tests, with the optional Arch query ignored. `python3 -B tests/build/independent.py` passed 38 Rust tests. REUSE lint passed for 250 files. Rust and REUSE ran from the main checkout's private `out/tooling/` at the lowest CPU and I/O priority with a private `TMPDIR`. Logs are in `out/h01-evidence/` in the worktree.
+
+**Gaps** — Synthetic reports only. No physical report exists yet. An unread kernel log is a recorded limitation rather than a gap, because the live user cannot read it. The review is not wired into the selector or checklist, which Codex owns. H01 remains open until a documented physical PC passes the graphics and file workflows on the selected profile.
+
+## I02 · Inventory comparison · Opus
+
+**24 December 2026** on `i02/inventory-compare` from `62e2243`, item 2 of the standing Opus assignment on the coordination board and preparation for I02. [The comparison](tools/compare_inventory.py) reads saved B02 package lists, saved pacman databases in D01's installed layout and the lock offline. It reports missing, extra, drifted, duplicate, build-only and malformed entries, and links a D01 or D03 `build.json` and B02's `SHA256SUMS` to the lock, ISO and files. It mounts, extracts, builds and boots nothing. The [handoff](docs/handoffs/I02-inventory.md) documents the expected differences and the procedure for I02 qualification.
+
+**Unit evidence** — 66 new tests use synthetic lists, databases, locks, build records and checksum files. They include symbolic links, pipes and paths swapped between check and open, untrusted text with terminal escapes and contract tests against the checked-in lock and the B02 and D01 source. Of 50 faults planted in a scratch copy of the tool, the tests caught 49. The remaining one is equivalent. Read-only runs on saved files matched B02 build `z_uxju44` and the D01 build made from it, and reported the five firmware packages a newer lock adds.
+
+`make check` passed 479 Python tests (66 new, with 2 expected failures and the opt-in live EGL test skipped) and 40 Rust tests, with the optional Arch query ignored. `python3 -B tests/build/independent.py` passed 38 Rust tests. REUSE lint found 250 of 250 files compliant.
+
+**Gaps** — No installed root has been read, because D01 keeps only the raw disk and mounting is out of scope. I02 stays open until D02, D03 and H01 pass and a candidate is qualified.
+
+## I02 · Recovery matrix · Opus
+
+**24 December 2026** on `i02/recovery-plan` from `62e2243`, item 3 of the standing Opus assignment on the coordination board and preparation for I02. [The recovery matrix](docs/installation/recovery-matrix.md) maps each credible failure of the D01 disk, the D02 installer and D03 login and state to its evidence, the effect on data, the gaps and a check that repeats on disposable media. It proposes six guest checks for I02 and lists nine gaps for review, led by the lack of any way to reach `/home` after a root verification failure. The [handoff](docs/handoffs/I02-recovery.md) holds the requests for Codex.
+
+**Unit evidence** — 10 new tests cover recovery paths no existing test reached. A retry after an interrupted install completes an exact copy with the same image, and stops before any header with another image or after a partial header write. A first-boot enrollment cut before its commit enrolls again. 11 failed preconditions or damaged account state refuse before any prompt, write or mount. A full or read-only `/var` at first boot fails closed and enrolls after repair, and an enrolled account needs no write to `/var`. Login falls back to defaults when the preference store cannot open its folder. 19 faults were planted in scratch copies of the product code. The new file caught all 19 and the existing D02 and D03 suites caught one.
+
+`make check` passed 423 Python tests (10 new, with 2 expected failures and the opt-in live EGL test skipped) and 40 Rust tests, with the optional Arch query ignored. `python3 -B tests/build/independent.py` passed 38 Rust tests. REUSE lint found 250 of 250 files compliant.
+
+**Gaps** — No guest ran. The proposed guest checks and the product decisions in the handoff are open. An installed system also keeps no journal after power-off, because it inherits the live setting, and never checks the `/var` and `/home` file systems at boot. I02 stays open until D02, D03 and H01 pass and its own recovery tests run.
+
+## I02 · Installed disk size report · Opus
+
+**24 December 2026** on `i02/size-report` from `62e2243`, a self-identified gap after the standing Opus list. I02 needs a size calculation and ADR 0008 asks for measured installed footprints. [The size report](tools/installed_size.py) reads a saved raw disk offline and read-only, checks both GPTs against `build/disk.py`'s plan and reports FAT32, ext4 and dm-verity use per partition. The minimum disk is 18178 MiB. Both saved 20 GiB development disks, D01 `build-myx_miw5` and D03 `build-pjdwm69k`, matched the plan. Their root uses 5861 of 8192 MiB (72 %) and the SHA-256 tree 64.5 of 128 MiB. The [handoff](docs/handoffs/I02-size.md) has the full table and the size formula.
+
+**Unit evidence** — 30 new tests use sparse disks whose GPT, FAT32, ext4 and dm-verity headers the tests write. They cover damaged and inconsistent tables and file systems, 300 random metadata changes, unreadable paths, a read-only open within a fixed read budget and the command line. All 34 faults planted in a scratch copy of the tool were caught, 6 of them after new tests.
+
+`make check` passed 443 Python tests (30 new, with 2 expected failures and the opt-in live EGL test skipped) and 40 Rust tests, with the optional Arch query ignored. `python3 -B tests/build/independent.py` passed 38 Rust tests. REUSE lint found 250 of 250 files compliant.
+
+**Gaps** — Development disks only. I02's size calculation still needs the qualified candidate's disk and a decision on root headroom for larger profiles.
+
+## I02 · Paired benchmark check · Opus
+
+**24 December 2026** on `i02/benchmark-pairs` from `62e2243`, a self-identified gap after the standing Opus list. I02 compares installed and live performance, and the report validator checks one report at a time. [The paired check](tools/compare_benchmarks.py) validates two groups of Q01 reports with the merged validator. It then requires the same sampler settings, target, hardware, conditions and workload, as [BENCHMARKS.md](BENCHMARKS.md) asks, and one software configuration per group. Report means are compared without thresholds. A metric is marked for investigation only when five or more trials per group separate by over 5 %. The [handoff](docs/handoffs/I02-bench-pairs.md) gives the rules and verdicts.
+
+**Unit evidence** — 37 new tests start from a 120-interval report written by the real sampler on the validator's fake host. They cover each mismatch, gap and note, duplicate and invalid reports, group statistics, escaped hostile text, a single read per report and the command line. All 39 faults planted in a scratch copy of the tool were caught, 4 of them after new tests.
+
+**Saved reports** — The 12 Blender and 10 Wireshark selector reports of the I01 guest run are `UNCONFIRMED` because no control was recorded. The Q01 host run against an I01 guest report is `INCOMPARABLE` on settings, sampler, target and memory. The files were read in place and left unchanged.
+
+`make check` passed 450 Python tests (37 new, with 2 expected failures and the opt-in live EGL test skipped) and 40 Rust tests, with the optional Arch query ignored. `python3 -B tests/build/independent.py` passed 38 Rust tests. REUSE lint found 250 of 250 files compliant.
+
+**Gaps** — No existing report records the controls, so no pair is comparable yet. No guest or timed run took place, and this is not a performance result.
+
+## I02 · Installed settings · Opus
+
+**24 December 2026** on `i02/installed-settings` from `62e2243`, a self-identified gap after the standing Opus list. I02 compares the installed and live systems. [The settings page](docs/installation/live-settings.md) lists all 17 live files, 15 kept and 2 removed, and every change the installed builder makes for the D01 and D03 disks. [The test](tests/build/test_installed_settings.py) checks both tables against the real builder code, so a new setting cannot reach an installed disk unlisted.
+
+**Found** — The installed tty1 loses the live restart policy, so six quick Ctrl+D presses end the only console until a restart. The restart prompt still speaks of a live session and says that no disk was changed. Both are expected failures with a proposed change in the [handoff](docs/handoffs/I02-settings.md). The volatile journal and the serial-only boot console need a decision before an installed disk runs on a PC.
+
+**Unit evidence** — 7 new tests, 2 of them expected failures. They caught 23 of 24 faults planted in a scratch copy, and `test_closure.py` catches the other. Five existing suites caught 10 of the 21 product faults. `make check` passed 420 Python tests (7 new, with 4 expected failures and the opt-in live EGL test skipped) and 40 Rust tests, with the optional Arch query ignored. `python3 -B tests/build/independent.py` passed 38 Rust tests. REUSE lint found 250 of 250 files compliant.
+
+**Gaps** — No guest booted. The findings come from the builder, a saved D03 disk and a host run of the login program. I02 remains open.
+
+## I02 · Installed performance plan · Opus
+
+**24 December 2026** on `i02/performance-plan` from `62e2243`, a self-identified gap after the standing Opus list. I02 asks for the installed performance suite, but `make smoke` adds its workloads and observer through a live overlay that a verified root does not have. [The plan](docs/installation/performance-run.md) gives every file a place in the home folder, proposes a run on a private disk copy and moves result checks to after power-off.
+
+**Tried without a guest** — With programs copied read-only from a saved D03 disk and run in an isolated sandbox, Blender built and rendered the A01 project from the home folder and the reviewed colour check passed. Files placed in a copy of the home partition left a clean file system. The observer's user service passed the disk's own systemd check. The [handoff](docs/handoffs/I02-performance.md) lists the runner changes for Codex.
+
+**Gaps** — No guest ran and nothing was measured. The Save As and Wireshark dialogs, the selector and a real login are untested on an installed disk. I02 remains open.
+
+## I02 · Deployment record · Opus
+
+**24 December 2026** on `i02/deployment-record` from `02b81e5`, a self-identified gap. I02 must document a known-good deployment and recovery steps, but nothing said what a deployment is or showed that a build record, its disk and the saved guest runs belong together. [The record](docs/installation/deployment-record.md) defines a deployment, says when one is known-good, has a blank sheet for I02 and gives recovery steps for virtual disks. [The check](tools/check_deployment.py) compares build records, saved disks and D01, D02 and D03 reports offline and read-only, including every block of the root and hash tree.
+
+**Saved disks** — The D03 login build `build-pjdwm69k` and its D01 sibling `build-myx_miw5` are `CONSISTENT` with the merged lock and three saved runs. Both installed roots hold the lock's 484 packages. Both used D03 installations still hold the exact root, hash tree and boot files they were installed with.
+
+**Found** — No single disk has all three kinds of evidence, because the D01 and D02 runners accept only a storage-check disk. The first boot writes two secret seed files to the ESP, so a used copy is private and its SHA-256 no longer matches the build. A rebuild from the same ISO is a different deployment, so the image itself must be kept. The [handoff](docs/handoffs/I02-deployment.md) asks Codex to decide the first point.
+
+**Recovery** — On private copies, the check named the one damaged root block, the home folder was read without a working root and moved to a fresh copy of the recorded disk, and a home with an erased superblock was repaired. The files were identical each time. The commands were run as the page gives them, but no guest booted a result.
+
+**Unit evidence** — 50 new tests use sparse disks with real FAT32 files, boot file structures and a complete hash tree. They cover every reason, damage on each hash level, used copies, malformed records and reports, and random byte changes. All 98 faults planted in scratch copies of the tool were caught, 4 of them after stricter tests.
+
+`make check-plan`, `make lint` and `make test` passed 703 Python tests (50 new, with 4 expected failures and the opt-in live EGL test skipped) and 40 Rust tests, with the optional Arch query ignored. `python3 -B tests/build/independent.py` passed 38 Rust tests. REUSE lint found 271 of 271 files compliant.
+
+**Gaps** — Development disks only, so no deployment is known-good. No guest has booted a restored disk, and physical disks have no recovery procedure. I02 remains open.
+
+## I02 · Recovery test runner · Opus
+
+**24 December 2026** on `i02/deployment-record`, a self-identified gap. I02 asks for data recovery tests, and the recovery matrix only proposed them. [The runner](tests/vm/recovery.py) sets up an account, preferences and a project on a private copy of a login disk, then restores or damages further copies while no guest runs, boots them and compares the user's files byte for byte. **No guest has run it yet**, so it is not I02 evidence.
+
+**Cases** — The old home on a fresh disk must ask for a new password and keep the files. Another VM UUID must give no login, and the original one must still work. One changed bit in the hash tree and one changed digit of the boot file's root hash must each stop the boot before `/var` or `/home` is mounted. A home without its superblock must give no login and work again after an offline repair.
+
+**On real disks, without a guest** — All five cases ran on private copies of the saved 20 GiB D03 disks, with a stand-in for each guest. The deployment check named exactly the damage each case made, the erased home was repaired and the user's files were identical every time. The runner's patterns also match the serial logs of four saved D03 boots and the D01 refusal.
+
+**Unit evidence** — 20 new tests run whole recovery runs on small disks with real ext4 file systems and a stand-in for the QEMU monitor. All 69 faults planted in scratch copies of the runner were caught, 4 of them after stricter tests.
+
+`make check-plan`, `make lint`, `make test` and `make build` passed 723 Python tests (20 new, with 4 expected failures and the opt-in live EGL test skipped) and 40 Rust tests, with the optional Arch query ignored. `python3 -B tests/build/independent.py` passed 38 Rust tests. REUSE lint found 274 of 274 files compliant.
+
+**Gaps** — The first guest run, a Makefile target and the full `/var`, recorded ext4 error and installer retry checks are open. The [handoff](docs/handoffs/I02-recovery-runner.md) lists what the first run can still show. I02 remains open.
