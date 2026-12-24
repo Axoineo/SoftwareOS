@@ -20,6 +20,9 @@
     "linux-firmware-intel",
     "linux-firmware-nvidia",
     "linux-firmware-radeon",
+    "vulkan-intel",
+    "vulkan-nouveau",
+    "vulkan-radeon",
     "mkinitcpio",
     "mkinitcpio-archiso",
     "pv",
@@ -7215,6 +7218,66 @@
       "signature_sha256": "0616c2367ef7727402312d3d5407f1a5e131405532f4347a9ad954cc31a5dd04",
       "licenses": [
         "Apache-2.0"
+      ],
+      "live": true
+    },
+    {
+      "name": "vulkan-intel",
+      "version": "1:26.3.2-1",
+      "base": "mesa",
+      "arch": "x86_64",
+      "repo": "extra",
+      "filename": "vulkan-intel-1:26.3.2-1-x86_64.pkg.tar.zst",
+      "sha256": "86182154e86409c1e8bce2c6b4e6fe7c990f34e244121320f28bf80357da3423",
+      "signer": "83BC8889351B5DEBBB68416EB8AC08600F108CDF",
+      "signature_sha256": "65a4acf7f0cafdc0ed81e2c0f39ae16149bea3314a59d0d55e9e87b3f0a0dea4",
+      "licenses": [
+        "MIT AND BSD-3-Clause AND SGI-B-2.0"
+      ],
+      "live": true
+    },
+    {
+      "name": "vulkan-mesa-implicit-layers",
+      "version": "1:26.3.2-1",
+      "base": "mesa",
+      "arch": "x86_64",
+      "repo": "extra",
+      "filename": "vulkan-mesa-implicit-layers-1:26.3.2-1-x86_64.pkg.tar.zst",
+      "sha256": "d59713d88374dcdbc5bb2f470b439242fa88c224348c62b2847cc355fc274194",
+      "signer": "83BC8889351B5DEBBB68416EB8AC08600F108CDF",
+      "signature_sha256": "2900841e914e53cd40f4e201a249224897338085ecb7edaee7e988a0d4f4a4e5",
+      "licenses": [
+        "MIT AND BSD-3-Clause AND SGI-B-2.0"
+      ],
+      "live": true
+    },
+    {
+      "name": "vulkan-nouveau",
+      "version": "1:26.3.2-1",
+      "base": "mesa",
+      "arch": "x86_64",
+      "repo": "extra",
+      "filename": "vulkan-nouveau-1:26.3.2-1-x86_64.pkg.tar.zst",
+      "sha256": "544a2815427361b7b7e297664be7fb382c53714ed8fae9a97d93db9815c7f85d",
+      "signer": "83BC8889351B5DEBBB68416EB8AC08600F108CDF",
+      "signature_sha256": "81fa11c7aa3dc9c818654f96f6ac69af4887d0650d014322573b04fb7bf51b4f",
+      "licenses": [
+        "MIT AND BSD-3-Clause AND SGI-B-2.0"
+      ],
+      "live": true
+    },
+    {
+      "name": "vulkan-radeon",
+      "version": "1:26.3.2-1",
+      "base": "mesa",
+      "arch": "x86_64",
+      "repo": "extra",
+      "filename": "vulkan-radeon-1:26.3.2-1-x86_64.pkg.tar.zst",
+      "sha256": "05bd377abcb3bd2b3003de43826cc3ddca0dfb5f06067ec4400523bc44270df9",
+      "signer": "83BC8889351B5DEBBB68416EB8AC08600F108CDF",
+      "signature_sha256": "37d113e9da4f002fe64f1b2db50c31432db3c0de02ed52f3265462c9de61cc42",
+      "licenses": [
+        "MIT AND BSD-3-Clause AND SGI-B-2.0"
       ],
       "live": true
     },

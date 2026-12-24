@@ -12,6 +12,7 @@ from unittest.mock import Mock, patch
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools"))
+import hardware
 import hardware_console as console
 
 
@@ -90,3 +91,14 @@ class ConsoleTests(unittest.TestCase):
         self.assertEqual(len({packages[name]["version"] for name in required}), 1)
         for name in required:
             self.assertIn("LicenseRef-WHENCE", packages[name]["licenses"])
+
+    def test_every_native_gpu_has_a_vulkan_driver_of_the_locked_mesa(self):
+        """On NVIDIA cards from 2018 on, Mesa's OpenGL also needs one."""
+        lock = json.loads((ROOT / "locks/arch-x86_64.json").read_text())
+        packages = {p["name"]: p for p in lock["packages"] if p["live"]}
+        native = [name for name, support in hardware.DRIVER_SUPPORT.items() if support == "native"]
+        for driver in native:
+            with self.subTest(driver=driver):
+                name = "vulkan-" + hardware.VULKAN_DRIVERS[driver][0]
+                self.assertIn(name, lock["roots"])
+                self.assertEqual(packages[name]["version"], packages["mesa"]["version"])

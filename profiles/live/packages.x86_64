@@ -11,6 +11,11 @@ linux-firmware-amdgpu
 linux-firmware-intel
 linux-firmware-nvidia
 linux-firmware-radeon
+
+# Vulkan drivers of the locked Mesa. On NVIDIA cards from 2018 on, OpenGL needs one too.
+vulkan-intel
+vulkan-nouveau
+vulkan-radeon
 mkinitcpio
 mkinitcpio-archiso
 pv

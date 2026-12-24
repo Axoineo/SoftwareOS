@@ -17,7 +17,7 @@ SPDX-License-Identifier: CC-BY-4.0
 | --- | --- |
 | 1 | Fixed. The image was built again from `9e972d0`, SHA-256 `5600b8e736c5b1466d83051791a5afdd299000ecbf54d443cf70ff7f19307ebc`. It passed inspection and completed `make vm-hardware`. The report in `out/h01/run-aiipqtjf/` says `passed` for that SHA-256. It replaces the image that never booted. |
 | 2 | Fixed. A failed H or D shows how the helper ended and its last three error lines, or names the 150-second limit. Printable text only, last 250 characters. |
-| 3 | Fixed. If labwc ends before its socket appears, it starts once more with Pixman and the notice says "GPU failed so software rendering was used". See [the check on two real GPUs](#two-real-gpus). |
+| 3 | Fixed. If labwc ends before its socket appears, or offers no screen while a display is connected, it starts once more with Pixman and the notice says "GPU failed so software rendering was used". See [the check on two real GPUs](#two-real-gpus). |
 | 4 | Fixed. The summary prints the subsystem ID, BIOS vendor, CPU model, the full tool SHA-256 and the firmware versions that the driver reports. The sheet names the screen line or other source for each value. Memory size, Secure Boot and the mode in use are not in the report, and the sheet says where else to read them. |
 
 No second person has reviewed these fixes.
@@ -31,6 +31,8 @@ The development host has an Intel HD Graphics 530 (`i915`) and an NVIDIA T400 (p
 | NVIDIA, `gles2` | Mesa offered only software rendering, wlroots refused it and labwc ended with status 1 and "unable to create renderer". No socket appeared. This is the failure that finding 3 describes. |
 | NVIDIA, `pixman` | labwc ran and its socket appeared. |
 | Intel, `gles2` | labwc rendered on "Mesa Intel(R) HD Graphics 530 (SKL GT2)". Blender opened the P01 project with OpenGL 4.6 on the same GPU and showed its seven objects. |
+| Intel, with the Vulkan drivers added | labwc rendered as before. Blender chose Vulkan on the same GPU and showed the project. |
+| Intel, OpenGL forced through the Vulkan driver | labwc kept running but offered no screen, because Mesa could not create the display's buffer. Blender ran without a visible window. The session now notices this. Its new check answered no here, and yes for `gles2` and `pixman`. |
 
 **Found on the way** — wlroots takes the GPU that showed the firmware's screen as its renderer. In a PC like this one a display on the motherboard's output would still be rendered by the NVIDIA card. The session now puts the GPU with the display first. Eight faults planted in the new code were caught, two of them after stricter tests.
 
@@ -62,4 +64,4 @@ Run these in the primary checkout. They only read.
 
 ## Next safe action
 
-Choose the GPU for the physical run. On the development PC the monitor is on the NVIDIA T400, where this image should fall back to software rendering, and that cannot close H01. The Intel GPU rendered in the sandbox, but its two standard outputs are DisplayPort and the monitor's cable is HDMI. Adding Mesa's Vulkan driver for NVIDIA to the lock would avoid the cable change. It needs a download, a new image and the same checks.
+Choose the GPU for the physical run. On the development PC the monitor is on the NVIDIA T400. The maintainer approved Mesa's Vulkan drivers on 24 December, and the lock now has them, so the cable can stay there. Mesa's OpenGL on that card needs the NVIDIA one. It has not been tried on the card. The Intel GPU rendered in the sandbox and remains the second choice, but its two standard outputs are DisplayPort and the monitor's cable is HDMI.
