@@ -231,7 +231,7 @@ The runner verifies the copied payload before extending the file and attaches it
 
 Run `make vm-windows` with the same variables. It uses a virtual mouse to close, maximize, move and resize the windows of every application in the live profile.
 
-On the live tty1 selector, type a letter and press Enter.
+On the live tty1 selector, press a letter. It acts at once.
 
 | Key | Action |
 | --- | --- |
@@ -239,7 +239,7 @@ On the live tty1 selector, type a letter and press Enter.
 | D | Watch displays for 60 seconds. Disconnect and reconnect an external display once during that interval, allowing time for detection between changes. Wait for the report. |
 | G | Check the compositor and test window. Returning to the selector tests cleanup. This alone cannot verify GPU acceleration. |
 
-Use Enter for the next page and Q followed by Enter to leave the report early. The latest JSON for each action is private to the live account at `/run/user/1000/softwareos-hardware.json` and `/run/user/1000/softwareos-display.json`. These files disappear when the session runtime is removed. The console does not export files to another disk. Record the ISO digest and photograph the necessary pages before shutting down. Keep raw hardware evidence private.
+Use Enter for the next page and Esc to leave the report early. The latest JSON for each action is private to the live account at `/run/user/1000/softwareos-hardware.json` and `/run/user/1000/softwareos-display.json`. These files disappear when the session runtime is removed. The console does not export files to another disk. Record the ISO digest and photograph the necessary pages before shutting down. Keep raw hardware evidence private.
 
 Use the [physical checklist and result sheet](docs/hardware/qualification.md) to record hardware, monitor and application evidence. Confirm the active display and accelerated application renderer refer to the GPU under test. A spare GPU with a working render node does not establish that the display used it. If a connector cannot report a hotplug event, record that limitation and arrange a second test on a suitable port. Keep the ticket open while required evidence is missing.
 

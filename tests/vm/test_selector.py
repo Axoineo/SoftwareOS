@@ -46,9 +46,9 @@ class SelectorTests(unittest.TestCase):
     def test_hardware_checks_watch_displays_and_return_to_the_menu(self, keys, screen):
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp)
-            (folder / "hardware.txt").write_text("Hardware report. Enter for next page")
+            (folder / "hardware.txt").write_text("Hardware report, page 1 of 2")
             (folder / "hardware-2.txt").write_text("Session copy")
-            (folder / "display.txt").write_text("Hardware report. Session copy")
+            (folder / "display.txt").write_text("Session copy\nHardware report, page 1 of 1")
             selector.hardware_checks(None, folder)
             self.assertEqual([call.args[2] for call in screen.call_args_list],
                              ["hardware", "hardware-2", "hardware-closed", "watch", "display",

@@ -6,6 +6,7 @@ import argparse
 import json
 import os
 from pathlib import Path
+import re
 import select
 import shutil
 import subprocess
@@ -96,14 +97,14 @@ def exercise(proc, folder, graphics=False):
     missing = set(catalog[ids[-1]]["packages"]) - installed
     # Enter may launch a real session once packages are installed. Leave that to
     # application qualification, which knows how to close the program safely.
-    last = "missing packages" if missing else f"enter starts {names[-1]}"
+    last = "missing packages" if missing else f"{names[-1]} is ready to start"
     confirm = ([(["ret"], "availability", "unavailable - missing packages")] if missing else [])
     for command, label, expected in [
         (["down"] * (len(ids) - 1), "last", last),
         *confirm,
         (["esc"], "cancel", "selection cancelled"),
         (["end"], "end", last),
-        (["home"], "first", f"enter starts {names[0]}"),
+        (["home"], "first", f"{names[0]} is ready to start"),
         (["1"], "number", "then press enter"),
         (["r"], "reload", "reload requested"),
     ]:
@@ -136,18 +137,17 @@ def hardware_checks(proc, folder):
         keys(proc, key)
         if key == "d":
             screen(proc, folder, "watch", ["displays for 60 seconds"], 20)
-        screen(proc, folder, label, ["hardware report", "to return"], timeout)
+        screen(proc, folder, label, ["hardware report, page 1 of"], timeout)
         text = (folder / f"{label}.txt").read_text().lower()
         if "unreadable" in text:
             raise RuntimeError("hardware report was unreadable")
         # The session copy is reported after the last line of the summary. A
         # first-page screenshot alone cannot show whether saving succeeded.
-        for page in range(2, 11):
-            if "next page" not in text:
-                break
+        pages = re.search(r"page 1 of (\d+)", text)
+        for page in range(2, int(pages[1]) + 1):
             keys(proc, "ret")
             name = f"{label}-{page}"
-            screen(proc, folder, name, [f"{page} of", "to return"], 15)
+            screen(proc, folder, name, [f"page {page} of"], 15)
             text = (folder / f"{name}.txt").read_text().lower()
         if "session copy" not in text:
             raise RuntimeError(f"missing evidence of a saved {label} report")

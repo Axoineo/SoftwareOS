@@ -14,7 +14,7 @@ use settings::Settings;
 mod supervisor;
 use supervisor::{Choice, State, Supervisor};
 mod terminal;
-use terminal::{Key, Keys, Page, Style, cell, window};
+use terminal::{ARROWS, Key, Keys, Page, Style, cell, window};
 
 /// Give the console's blue the brand color. Only tty1 understands this sequence.
 const PALETTE: &str = "\x1b]P40808ff";
@@ -91,29 +91,36 @@ fn menu(supervisor: &Supervisor, notice: &str, settings: &Settings, size: (usize
             page.body.text("Not ready - selection disabled");
             page.body.text(message);
         }
-        page.foot.text("R Retry after the problem is fixed");
+        page.foot.keys(&[], "Press R to retry");
         return page;
     };
-    page.foot
-        .line(Style::Plain, "Ready   live (UID 1000)   seat0   tty1");
-    let mut keys = String::from("R Reload   G Graphics check");
+    let mut status = String::from("Ready   live (UID 1000)   seat0   tty1");
+    let mut keys = vec![(ARROWS, "Move"), ("R", "Reload"), ("G", "Graphics check")];
     if settings.enabled {
-        let order = if settings.alphabetical {
-            "name"
+        status += if settings.alphabetical {
+            "   sorted by name"
         } else {
-            "catalog"
+            "   sorted by catalog"
         };
-        keys += &format!("   P Pin   O Order ({order})");
+        keys.extend([("P", "Pin"), ("O", "Order")]);
     }
-    page.foot.line(Style::Plain, &keys);
+    page.foot.line(Style::Plain, &status);
+    if page.roomy() {
+        page.foot.space();
+    }
     if hardware::available() {
-        page.foot
-            .line(Style::Plain, "H Hardware report   D Watch displays");
+        keys.extend([("H", "Hardware report"), ("D", "Watch displays")]);
     }
+    let entry = &entries[*current];
+    let (detail, next) = if entry.missing.is_empty() {
+        let detail = format!("{} is ready to start.", entry.app.name);
+        (detail, "Press Enter to start")
+    } else {
+        let detail = format!("Missing packages: {}", entry.missing.join(", "));
+        (detail, "Press Enter to check again")
+    };
+    page.foot.keys(&keys, next);
 
-    page.body
-        .text("Move with the arrow keys and press Enter to start an application.");
-    page.body.space();
     let name = page.width().saturating_sub(34);
     let columns = |marker: &str, title: &str, version: &str, state: &str| {
         let (title, version) = (cell(title, name), cell(version, 20));
@@ -139,12 +146,7 @@ fn menu(supervisor: &Supervisor, notice: &str, settings: &Settings, size: (usize
             .line(style, &columns(marker, entry.app.name, version, state));
     }
     page.body.space();
-    let entry = &entries[*current];
-    page.body.text(&if entry.missing.is_empty() {
-        format!("Installed. Enter starts {}.", entry.app.name)
-    } else {
-        format!("Missing packages: {}", entry.missing.join(", "))
-    });
+    page.body.text(&detail);
     page
 }
 

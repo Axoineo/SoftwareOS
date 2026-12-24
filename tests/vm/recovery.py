@@ -266,7 +266,7 @@ def sign_in(proc, folder, secret, *, first=False):
     screen("password", "pass", prompt=True)
     state.type_line(proc, secret)
     # Only an installed system can pin applications.
-    screen("authenticated", "enter starts", "p pin", timeout=60)
+    screen("authenticated", "is ready to start", "sorted by", timeout=60)
 
 
 def power_off(proc, folder, secret=None):
@@ -324,7 +324,7 @@ def restored(run, folder):
         control(proc, "d")
         selector.screen(proc, boots, "asks-again", ("first boot", "128 printable"), 20)
         sign_in(proc, boots, secret, first=True)
-        selector.screen(proc, boots, "preferences", ("pinned", "order (na"), 35)
+        selector.screen(proc, boots, "preferences", ("pinned", "sorted by na"), 35)
         power_off(proc, boots, secret)
     if media.account() == run.account:
         raise RuntimeError("the old account is still in use")

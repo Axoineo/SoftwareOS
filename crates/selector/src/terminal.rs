@@ -11,6 +11,11 @@ use std::process::{Command, Stdio};
 const WIDTH: usize = 100;
 /// From this height on, a page has room for more space between its parts.
 const ROOMY: usize = 30;
+/// Between two keys at the bottom of a page
+const GAP: usize = 3;
+/// The only signs on a page that are not ASCII. The kernel's own console fonts have them.
+pub const ARROWS: &str = "\u{2191} \u{2193}";
+pub const UP: &str = "\u{2191}";
 
 pub fn stty(args: &[&str]) -> io::Result<String> {
     let result = Command::new("/usr/bin/stty")
@@ -70,7 +75,6 @@ pub enum Key {
     End,
     Enter,
     Tab,
-    BackTab,
     Backspace,
     Escape,
     /// Ctrl+C. No screen of SoftwareOS ends with it.
@@ -100,7 +104,6 @@ fn decode(bytes: &[u8]) -> Option<(Key, usize)> {
                 (b'F', _) | (b'~', b"4" | b"8") => Key::End,
                 (b'~', b"5") => Key::PageUp,
                 (b'~', b"6") => Key::PageDown,
-                (b'Z', _) => Key::BackTab,
                 _ => Key::Unknown,
             };
             return Some((key, end + 3));
@@ -214,12 +217,26 @@ pub enum Style {
     Title,
     Faint,
     Current,
+    Key,
+    Next,
 }
 
-pub struct Line {
-    pub style: Style,
-    pub indent: usize,
-    pub text: String,
+impl Style {
+    fn code(self) -> &'static str {
+        match self {
+            Style::Plain => "",
+            Style::Title | Style::Next => "\x1b[1;37;44m",
+            Style::Faint => "\x1b[90m",
+            Style::Current | Style::Key => "\x1b[7m",
+        }
+    }
+}
+
+/// One row, from left to right
+type Line = Vec<(Style, String)>;
+
+fn length(parts: &[(Style, String)]) -> usize {
+    parts.iter().map(|(_, text)| text.chars().count()).sum()
 }
 
 /// Lines from top to bottom, never wider than the text column.
@@ -229,17 +246,19 @@ pub struct Lines {
 }
 
 impl Lines {
-    pub fn push(&mut self, line: Line) {
-        self.lines.push(line);
+    /// Some parts in one row, cut at the end of the column.
+    fn row(&mut self, mut parts: Line) {
+        let mut free = self.width;
+        for (_, text) in &mut parts {
+            *text = text.chars().take(free).collect();
+            free -= text.chars().count();
+        }
+        self.lines.push(parts);
     }
 
     /// One line across the column, cut if it is too long.
     pub fn line(&mut self, style: Style, text: &str) {
-        self.push(Line {
-            style,
-            indent: 0,
-            text: cell(text, self.width),
-        });
+        self.row(vec![(style, cell(text, self.width))]);
     }
 
     pub fn space(&mut self) {
@@ -264,6 +283,30 @@ impl Lines {
             }
         }
         self.line(Style::Plain, &line);
+    }
+
+    /// The keys that work now, each before its action, and at the right edge a box that names
+    /// the key for the next step. The keys are fixed texts, because they are not cleaned.
+    pub fn keys(&mut self, keys: &[(&'static str, &'static str)], next: &str) {
+        let mut row = Line::new();
+        for (key, action) in keys {
+            let item = [
+                (Style::Key, format!(" {key} ")),
+                (Style::Plain, format!(" {action}{:GAP$}", "")),
+            ];
+            if length(&row) + length(&item) > self.width + GAP {
+                self.row(std::mem::take(&mut row));
+            }
+            row.extend(item);
+        }
+        let next = format!("[ {} ]", clean(next));
+        if !row.is_empty() && length(&row) + next.len() > self.width {
+            self.row(std::mem::take(&mut row));
+        }
+        let space = self.width.saturating_sub(length(&row) + next.len());
+        row.push((Style::Plain, " ".repeat(space)));
+        row.push((Style::Next, next));
+        self.row(row);
     }
 }
 
@@ -334,24 +377,22 @@ impl Page {
         let mut current = 1;
         for (row, line) in self.lines().into_iter().enumerate() {
             write!(out, "\x1b[{};1H", row + 1)?;
-            if let Some(line) = line {
-                let left = margin + line.indent;
-                let text = &line.text;
-                match line.style {
-                    Style::Plain => write!(out, "{:left$}{text}", "")?,
+            let mut left = margin;
+            for (style, text) in line.into_iter().flatten() {
+                match style {
                     // The color reaches both edges of the screen.
-                    Style::Title => write!(out, "\x1b[1;37;44m{:left$}{text}\x1b[K\x1b[0m", "")?,
-                    Style::Faint => write!(out, "{:left$}\x1b[90m{text}\x1b[0m", "")?,
-                    Style::Current => {
-                        write!(out, "{:left$}\x1b[7m{text}\x1b[0m", "")?;
-                        current = row + 1;
-                    }
+                    Style::Title => write!(out, "{}{:left$}{text}\x1b[K", style.code(), "")?,
+                    _ => write!(out, "{:left$}{}{text}", "", style.code())?,
                 }
-                if line.style == Style::Title {
-                    continue;
+                write!(out, "\x1b[0m")?;
+                if *style == Style::Current {
+                    current = row + 1;
                 }
+                left = 0;
             }
-            write!(out, "\x1b[K")?;
+            if !matches!(line.and_then(|line| line.first()), Some((Style::Title, _))) {
+                write!(out, "\x1b[K")?;
+            }
         }
         // Screen readers and braille displays follow the hidden cursor.
         write!(out, "\x1b[{current};{}H", margin + 1)?;
@@ -363,10 +404,24 @@ impl Page {
 impl Page {
     /// The words on the screen, as a person reads them.
     pub fn plain(&self) -> String {
-        let lines = self.lines().into_iter().flatten();
-        lines
-            .map(|line| line.text.trim_end().to_owned() + "\n")
-            .collect()
+        let line = |line: &Line| {
+            let text: String = line
+                .iter()
+                .map(|(style, text)| match style {
+                    Style::Key => text.trim(),
+                    _ => text,
+                })
+                .collect();
+            text.trim_end().to_owned() + "\n"
+        };
+        self.lines().into_iter().flatten().map(line).collect()
+    }
+
+    /// The first text with this style
+    pub fn styled(&self, wanted: Style) -> Option<&str> {
+        let mut parts = self.lines().into_iter().flatten().flatten();
+        let part = parts.find(|(style, _)| *style == wanted);
+        part.map(|(_, text)| text.trim_end())
     }
 }
 
@@ -383,7 +438,7 @@ mod tests {
     fn console_keys_are_decoded() {
         use Key::*;
         assert_eq!(keys(b"\x1b[A\x1b[B\x1b[C\x1b[D"), [Up, Down, Right, Left]);
-        assert_eq!(keys(b"\x1bOA\x1b[H\x1bOF\x1b[Z"), [Up, Home, End, BackTab]);
+        assert_eq!(keys(b"\x1bOA\x1b[H\x1bOF\x1b[Z"), [Up, Home, End, Unknown]);
         assert_eq!(
             keys(b"\x1b[1~\x1b[4~\x1b[5~\x1b[6~\x1b[2~\x1b[3~"),
             [Home, End, PageUp, PageDown, Unknown, Unknown]
@@ -424,11 +479,8 @@ mod tests {
         let mut page = Page::new((25, 24), "Test");
         let message = "cannot open /a/very/long/path/without/spaces now";
         page.body.text(message);
-        let lines: Vec<_> = page.lines()[2..]
-            .iter()
-            .flatten()
-            .map(|l| l.text.trim())
-            .collect();
+        let text = page.plain();
+        let lines: Vec<_> = text.lines().skip(2).collect();
         assert!(lines.iter().all(|line| line.len() <= 20));
         assert_eq!(lines.concat().replace(' ', ""), message.replace(' ', ""));
     }
@@ -444,6 +496,27 @@ mod tests {
     }
 
     #[test]
+    fn keys_stand_in_one_row_with_the_next_step_at_its_end() {
+        let foot = |columns: usize| {
+            let mut page = Page::new((10, columns), "Test");
+            let keys = [(ARROWS, "Move"), ("Enter", "Choose"), ("Esc", "Back")];
+            page.foot.keys(&keys, "Press Tab to continue");
+            assert_eq!(page.styled(Style::Next), Some("[ Press Tab to continue ]"));
+            page.plain().lines().skip(2).collect::<Vec<_>>().join("\n")
+        };
+        let next = "[ Press Tab to continue ]";
+        let keys = "\u{2191} \u{2193} Move   Enter Choose   Esc Back";
+        assert_eq!(foot(80), format!("{keys}{:11}{next}", ""));
+        // A narrow console needs more rows, and no key loses its action.
+        assert_eq!(foot(60), format!("{keys}\n{:31}{next}", ""));
+        let (first, second) = keys.split_at(keys.find("   Esc").unwrap());
+        assert_eq!(
+            foot(40),
+            format!("{first}\n{}\n{:11}{next}", second.trim(), "")
+        );
+    }
+
+    #[test]
     fn every_page_fits_its_console() {
         for size in [(25, 80), (67, 240), (10, 40), (3, 5), (1, 1)] {
             let mut page = Page::new(size, "Test");
@@ -452,7 +525,11 @@ mod tests {
             }
             page.body.line(Style::Current, "current");
             page.foot.text("kept at the bottom");
+            page.foot
+                .keys(&[(ARROWS, "Move"), ("Esc", "Back")], "Press Tab");
             assert_eq!(page.lines().len(), size.0);
+            let mut lines = page.lines().into_iter().flatten();
+            assert!(lines.all(|line| length(line) <= page.width()), "{size:?}");
             let mut out = Vec::new();
             page.show(&mut out).unwrap();
             let text = String::from_utf8(out).unwrap();

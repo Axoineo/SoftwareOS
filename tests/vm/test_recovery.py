@@ -53,7 +53,7 @@ for line in sys.stdin:
     if pressed and step["echo"]:
         open("serial.log", "ab").write(pressed[0].encode())
     exits += pressed == ["ctrl", "d"]
-    menu = "Enter starts" in step["screens"][0] and pressed in (["o"], ["p"])
+    menu = "ready to start" in step["screens"][0] and pressed in (["o"], ["p"])
     if menu or pressed == ["ret"] or pressed == ["ctrl", "d"] and exits in step["exits"]:
         step["screens"].pop(0)
     if command == "screendump":
@@ -68,9 +68,9 @@ for line in sys.stdin:
 ENROLL = ["SoftwareOS first boot. Choose a password for live.\nNew password:", "Repeat password:"]
 AGAIN = ENROLL[0] + "\nUse 12 to 128 printable characters without a colon.\nNew password:"
 LOGIN = ["softwareos login:", "Password:"]
-PLAIN = "Example\nInstalled. Enter starts Example.\nR Reload P Pin O Order (use)"
-SAVED = PLAIN.replace("(use)", "(name)") + "\nPreferences saved"
-MENU = "Example Pinned\nInstalled. Enter starts Example.\nR Reload P Pin O Order (name)"
+PLAIN = "Example\nExample is ready to start.\nReady seat0 tty1 sorted by catalog"
+SAVED = PLAIN.replace("catalog", "name") + "\nPreferences saved"
+MENU = "Example Pinned\nExample is ready to start.\nReady seat0 tty1 sorted by name"
 FIRST = [*ENROLL, *LOGIN, "Login incorrect\nsoftwareos login:", "Password:", MENU,
          SAVED, MENU]
 MOUNTED = "[\x1b[0;32m  OK  \x1b[0m] Mounted \x1b[0;1;39m/home\x1b[0m.\r\n"

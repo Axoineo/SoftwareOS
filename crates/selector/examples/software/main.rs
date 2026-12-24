@@ -93,12 +93,9 @@ fn main() -> io::Result<()> {
     };
     drop(raw);
     print!("\x1b[2J\x1b[H");
-    match answer {
-        Answer::Back => println!("Back, nothing chosen."),
-        Answer::Continue(ids) => println!(
-            "Primary first: {}\nThis is only a trial of the screen. Nothing was downloaded.",
-            ids.join(", ")
-        ),
+    if let Answer::Continue(ids) = answer {
+        println!("Primary first: {}", ids.join(", "));
     }
+    println!("This is only a trial of the screen. Nothing was downloaded.");
     Ok(())
 }

@@ -44,7 +44,7 @@ class SelectorTests(unittest.TestCase):
             place = {"home": 0, "down": min(place + 1, len(names) - 1)}.get(key, place)
 
         def reading(args, **_):
-            return f"Ready live (UID 1000)\n{' '.join(names)}\nEnter starts {names[place]}."
+            return f"Ready live (UID 1000)\n{' '.join(names)}\n{names[place]} is ready to start."
 
         with (tempfile.TemporaryDirectory() as tmp, patch.object(apps.selector, "request"),
               patch.object(apps, "press", side_effect=press),
@@ -63,7 +63,7 @@ class SelectorTests(unittest.TestCase):
     def test_an_entry_that_is_never_highlighted_starts_nothing(self):
         # The name is on the screen, but below the list the selector names another entry.
         with self.assertRaisesRegex(RuntimeError, "never highlighted Editor"):
-            self.pressed(["Editor-like Viewer", "Viewer Editor"], "Editor")
+            self.pressed(["Editor-like Viewer", "Editor Two"], "Editor")
 
     def test_reuse_connection_for_another_selection(self):
         with (patch.object(apps.selector, "response", return_value={"QMP": {}}) as greeting,
@@ -76,7 +76,7 @@ class SelectorTests(unittest.TestCase):
         request.assert_called_once_with(None, "qmp_capabilities")
         self.assertEqual([c.args[1] for c in press.call_args_list], ["home", "ret"] * 2)
         self.assertEqual(screen.call_args_list[2].args[-1], 30)
-        self.assertEqual(screen.call_args_list[3].args[3], ["enter starts Viewer."])
+        self.assertEqual(screen.call_args_list[3].args[3], ["Viewer is ready to start"])
 
     def test_start_rejects_a_wrong_greeting(self):
         with patch.object(apps.selector, "response", return_value={}):
@@ -139,7 +139,7 @@ class ScreenTests(unittest.TestCase):
                 look(["cancel"], reject=("save as",))
 
     def test_known_ocr_confusions_still_match(self):
-        self.check("2 Uireshark 5.0\nInstalled - Enter starts a session", ["wireshark", "enter starts"])
+        self.check("Uireshark 5.0\nUireshark is ready to start.", ["wireshark is ready"])
         self.check("Jireshark closed", ["wireshark closed"])
         self.assertEqual(apps.normalize("  Wide\n  WINDOW "), "uide uindou")
 

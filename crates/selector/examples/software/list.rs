@@ -5,7 +5,7 @@
 //! follow. The caller loads the list and acts on the answer. Nothing here opens a file or a
 //! network connection.
 
-use super::terminal::{Key, Line, Page, Style, cell, sides, window};
+use super::terminal::{ARROWS, Key, Page, Style, cell, sides, window};
 use std::collections::BTreeSet;
 
 const VERSION: usize = 16;
@@ -45,13 +45,6 @@ pub enum Answer {
     Continue(Vec<String>),
 }
 
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Focus {
-    List,
-    Continue,
-    Back,
-}
-
 pub struct Chooser {
     software: Vec<Software>,
     libraries: Vec<Size>,
@@ -59,7 +52,8 @@ pub struct Chooser {
     found: Vec<usize>,
     current: usize,
     chosen: Vec<usize>,
-    focus: Focus,
+    /// The second page shows what was chosen. Only an answer from there leads on.
+    checking: bool,
     height: usize,
     notice: String,
 }
@@ -74,7 +68,7 @@ impl Chooser {
             found: Vec::new(),
             current: 0,
             chosen: Vec::new(),
-            focus: Focus::List,
+            checking: false,
             height: 1,
             notice: String::new(),
         };
@@ -114,59 +108,51 @@ impl Chooser {
         self.current = 0;
     }
 
-    /// Act on a key. The answer comes from one of the two buttons.
+    /// Act on a key, and return the answer once there is one.
     pub fn press(&mut self, key: Key) -> Option<Answer> {
         self.notice.clear();
+        if self.checking {
+            match key {
+                Key::Enter => {
+                    let ids = self.chosen.iter();
+                    let ids = ids.map(|index| self.software[*index].id.clone());
+                    return Some(Answer::Continue(ids.collect()));
+                }
+                Key::Escape => self.checking = false,
+                _ => {}
+            }
+            return None;
+        }
         let last = self.found.len().saturating_sub(1);
-        match (key, self.focus) {
-            // Typing always searches, wherever the highlight is.
-            (Key::Char(' '), _) if self.search.is_empty() => {}
-            (Key::Char(letter), _) => {
-                self.focus = Focus::List;
+        match key {
+            Key::Char(' ') if self.search.is_empty() => {}
+            Key::Char(letter) => {
                 self.search.push(letter);
                 self.find();
             }
-            (Key::Backspace, _) => {
-                self.focus = Focus::List;
+            Key::Backspace => {
                 self.search.pop();
                 self.find();
             }
-            (Key::Escape, _) => {
-                self.focus = Focus::List;
+            Key::Escape if self.search.is_empty() => return Some(Answer::Back),
+            Key::Escape => {
                 self.search.clear();
                 let item = self.found.get(self.current).copied();
                 self.find();
                 let place = self.found.iter().position(|index| Some(*index) == item);
                 self.current = place.unwrap_or(0);
             }
-            (Key::Up, Focus::List) => self.current = self.current.saturating_sub(1),
-            (Key::Down, Focus::List) => self.current = (self.current + 1).min(last),
-            (Key::PageUp, Focus::List) => self.current = self.current.saturating_sub(self.height),
-            (Key::PageDown, Focus::List) => self.current = (self.current + self.height).min(last),
-            (Key::Home, Focus::List) => self.current = 0,
-            (Key::End, Focus::List) => self.current = last,
-            (Key::Enter, Focus::List) => self.choose(),
-            (Key::Tab, Focus::List) | (Key::Up | Key::BackTab, Focus::Back) => {
-                self.focus = Focus::Continue;
-            }
-            (Key::BackTab, Focus::List) | (Key::Down | Key::Tab, Focus::Continue) => {
-                self.focus = Focus::Back;
-            }
-            (Key::Up | Key::BackTab, Focus::Continue) | (Key::Tab, Focus::Back) => {
-                self.focus = Focus::List;
-            }
-            (Key::Enter, Focus::Continue) if self.chosen.is_empty() => {
-                self.focus = Focus::List;
+            Key::Up => self.current = self.current.saturating_sub(1),
+            Key::Down => self.current = (self.current + 1).min(last),
+            Key::PageUp => self.current = self.current.saturating_sub(self.height),
+            Key::PageDown => self.current = (self.current + self.height).min(last),
+            Key::Home => self.current = 0,
+            Key::End => self.current = last,
+            Key::Enter => self.choose(),
+            Key::Tab if self.chosen.is_empty() => {
                 self.notice = "Choose at least one application first.".into();
             }
-            (Key::Enter, Focus::Continue) => {
-                let ids = self
-                    .chosen
-                    .iter()
-                    .map(|index| self.software[*index].id.clone());
-                return Some(Answer::Continue(ids.collect()));
-            }
-            (Key::Enter, Focus::Back) => return Some(Answer::Back),
+            Key::Tab => self.checking = true,
             _ => {}
         }
         None
@@ -176,26 +162,14 @@ impl Chooser {
         let Some(&index) = self.found.get(self.current) else {
             return;
         };
-        let name = &self.software[index].name;
-        self.notice = if let Check::Blocked(_) = self.software[index].check {
-            format!("{name} cannot be chosen.")
+        let item = &self.software[index];
+        if let Check::Blocked(_) = item.check {
+            self.notice = format!("{} cannot be chosen.", item.name);
         } else if let Some(place) = self.chosen.iter().position(|chosen| *chosen == index) {
             self.chosen.remove(place);
-            match self.chosen.first() {
-                Some(next) if place == 0 => format!(
-                    "{name} removed. {} is the primary application now.",
-                    self.software[*next].name
-                ),
-                _ => format!("{name} removed."),
-            }
         } else {
             self.chosen.push(index);
-            if self.chosen.len() == 1 {
-                format!("{name} is your primary application. Choose more or press Tab.")
-            } else {
-                format!("{name} added.")
-            }
-        };
+        }
     }
 
     /// What some applications need together. A shared library counts once.
@@ -235,120 +209,147 @@ impl Chooser {
         }
     }
 
-    fn total(&self, width: usize) -> String {
-        let names: Vec<_> = self
-            .chosen
-            .iter()
-            .map(|index| &*self.software[*index].name)
-            .collect();
-        let Some((primary, more)) = names.split_first() else {
+    fn mark(&self, index: usize) -> &'static str {
+        match self.chosen.iter().position(|chosen| *chosen == index) {
+            Some(0) => "[P]",
+            Some(_) => "[x]",
+            None if matches!(self.software[index].check, Check::Blocked(_)) => "",
+            None => "[ ]",
+        }
+    }
+
+    /// What all chosen applications need
+    fn total(&self) -> String {
+        let size = self.size(self.chosen.iter().copied());
+        let (download, disk) = (bytes(size.download), bytes(size.disk));
+        format!("Download {download}, {disk} on disk")
+    }
+
+    /// The answer to the last key if there is one, else what was chosen
+    fn status(&self, width: usize) -> String {
+        if !self.notice.is_empty() {
+            return self.notice.clone();
+        }
+        let mut names = self.chosen.iter().map(|i| &*self.software[*i].name);
+        let Some(primary) = names.next() else {
             return "Nothing chosen yet.".into();
         };
         let mut text = format!("Primary: {primary}");
+        let more: Vec<_> = names.collect();
         if !more.is_empty() {
             text += &format!("   Also: {}", more.join(", "));
         }
-        let size = self.size(self.chosen.iter().copied());
-        let size = format!(
-            "Download {}, {} on disk",
-            bytes(size.download),
-            bytes(size.disk)
-        );
-        sides(&text, &size, width)
+        sides(&text, &self.total(), width)
     }
 
     pub fn page(&mut self, size: (usize, usize)) -> Page {
+        if self.checking {
+            self.check(size)
+        } else {
+            self.list(size)
+        }
+    }
+
+    fn list(&mut self, size: (usize, usize)) -> Page {
         let mut page = Page::new(size, "Choose your software");
         let width = page.width();
-        page.body.text(
-            "Type to search, move with the arrow keys and press Enter to choose. \
-             The first one becomes your primary application.",
-        );
+        page.body
+            .text("The first one you choose is your primary application. More are optional.");
         page.body.space();
         let place = match self.found.len() {
             0 => "None found".into(),
             count => format!("{} of {count}", self.current + 1),
         };
-        let search = format!("Search: {}_", self.search);
+        let search = format!("Type to search: {}_", self.search);
         page.body.line(Style::Plain, &sides(&search, &place, width));
         if page.roomy() {
             page.body.space();
         }
-        let name = width.saturating_sub(6 + 2 + VERSION + 2 + SIZE);
-        let columns = |mark: &str, title: &str, version: &str, size: &str| {
-            let (title, version) = (cell(title, name), cell(version, VERSION));
-            format!("{mark:<6}{title}  {version}  {size:>SIZE$}")
-        };
-        page.body
-            .line(Style::Faint, &columns("", "Name", "Version", "Download"));
+        page.body.line(Style::Faint, &heading(width));
 
         let here = self.found.get(self.current).copied();
         page.foot.space();
-        page.foot.line(
-            Style::Plain,
-            here.map_or("", |index| &self.software[index].summary),
-        );
-        let detail = here.map_or("Press Esc to clear the search.".into(), |i| self.detail(i));
+        let summary = here.map_or("", |index| &self.software[index].summary);
+        page.foot.line(Style::Plain, summary);
+        let detail = here.map_or(String::new(), |index| self.detail(index));
         page.foot.line(Style::Plain, &detail);
         page.foot.space();
-        page.foot.line(Style::Plain, &self.total(width));
-        page.foot.line(Style::Plain, &self.notice);
-        if page.roomy() {
-            page.foot.space();
-        }
-        // The way out of a long list stands beside the button, not only in a sentence far above.
-        let way = match self.focus {
-            Focus::List => "  press Tab",
-            _ => "",
+        page.foot.line(Style::Plain, &self.status(width));
+        page.foot.space();
+        let enter = match here {
+            Some(index) if self.chosen.contains(&index) => "Remove",
+            _ => "Choose",
         };
-        for (focus, button, way) in [
-            (Focus::Continue, "[ Continue ]", way),
-            (Focus::Back, "[ Back     ]", ""),
-        ] {
-            let indent = width.saturating_sub(button.len()) / 2;
-            let text = format!("{button}{way}");
-            page.foot.push(Line {
-                style: highlight(self.focus == focus),
-                indent,
-                text: cell(&text, text.len().min(width - indent)),
-            });
-        }
+        let escape = match &*self.search {
+            "" => "Back",
+            _ => "Clear search",
+        };
+        let keys = [(ARROWS, "Move"), ("Enter", enter), ("Esc", escape)];
+        page.foot.keys(&keys, "Press Tab to continue");
 
         self.height = page.free().max(1);
         for place in window(self.current, self.found.len(), page.free()) {
             let index = self.found[place];
             let item = &self.software[index];
             let blocked = matches!(item.check, Check::Blocked(_));
-            let marker = if place == self.current { ">" } else { " " };
-            let mark = match self.chosen.iter().position(|chosen| *chosen == index) {
-                Some(0) => "[P]",
-                Some(_) => "[x]",
-                None if blocked => "",
-                None => "[ ]",
-            };
             let size = if blocked {
                 String::new()
             } else {
                 bytes(self.adds(index).download)
             };
-            let style = match highlight(place == self.current && self.focus == Focus::List) {
-                Style::Plain if blocked => Style::Faint,
-                style => style,
+            let (marker, style) = match place == self.current {
+                true => (">", Style::Current),
+                false if blocked => (" ", Style::Faint),
+                false => (" ", Style::Plain),
             };
-            let mark = format!("{marker} {mark}");
-            page.body
-                .line(style, &columns(&mark, &item.name, &item.version, &size));
+            let mark = format!("{marker} {}", self.mark(index));
+            page.body.line(
+                style,
+                &columns(width, &mark, &item.name, &item.version, &size),
+            );
+        }
+        page
+    }
+
+    /// Everything that was chosen, on one page before anything starts
+    fn check(&self, size: (usize, usize)) -> Page {
+        let mut page = Page::new(size, "Check your software");
+        let width = page.width();
+        page.body
+            .text("Nothing is downloaded before you confirm. [P] is your primary application.");
+        page.body.space();
+        page.body.line(Style::Faint, &heading(width));
+        page.foot.space();
+        let count = match self.chosen.len() {
+            1 => "1 application".into(),
+            count => format!("{count} applications"),
+        };
+        page.foot
+            .line(Style::Plain, &sides(&count, &self.total(), width));
+        page.foot.space();
+        page.foot
+            .keys(&[("Esc", "Change")], "Press Enter to confirm");
+        for place in window(0, self.chosen.len(), page.free()) {
+            let (index, before) = (self.chosen[place], &self.chosen[..place]);
+            // Each one adds to those above it, so that the column sums up to the total.
+            let size = |items: &[usize]| self.size(items.iter().copied()).download;
+            let adds = bytes(size(&self.chosen[..=place]) - size(before));
+            let (item, mark) = (&self.software[index], format!("  {}", self.mark(index)));
+            let line = columns(width, &mark, &item.name, &item.version, &adds);
+            page.body.line(Style::Plain, &line);
         }
         page
     }
 }
 
-fn highlight(current: bool) -> Style {
-    if current {
-        Style::Current
-    } else {
-        Style::Plain
-    }
+fn columns(width: usize, mark: &str, name: &str, version: &str, size: &str) -> String {
+    let name = cell(name, width.saturating_sub(6 + 2 + VERSION + 2 + SIZE));
+    let version = cell(version, VERSION);
+    format!("{mark:<6}{name}  {version}  {size:>SIZE$}")
+}
+
+fn heading(width: usize) -> String {
+    columns(width, "", "Name", "Version", "Download")
 }
 
 fn bytes(count: u64) -> String {
@@ -404,11 +405,9 @@ mod tests {
         Chooser::new(software, vec![library(300), library(50)])
     }
 
-    /// The highlighted row or button
+    /// The highlighted row
     fn current(page: &Page) -> String {
-        let mut lines = page.lines().into_iter().flatten();
-        let line = lines.find(|line| line.style == Style::Current).unwrap();
-        line.text.trim_end().to_owned()
+        page.styled(Style::Current).unwrap().to_owned()
     }
 
     fn type_text(chooser: &mut Chooser, text: &str) {
@@ -449,7 +448,8 @@ mod tests {
             "Version",
             "Download",
             "1 of 4",
-            "Search: _",
+            "Type to search: _",
+            "\u{2191} \u{2193} Move   Enter Choose   Esc Back",
         ] {
             assert!(text.contains(part), "{part}");
         }
@@ -489,7 +489,7 @@ mod tests {
         press(&mut chooser, &[Key::Escape]);
         type_text(&mut chooser, "picturesx");
         let text = screen(&mut chooser);
-        assert!(text.contains("None found") && text.contains("Press Esc to clear"));
+        assert!(text.contains("None found") && text.contains("Esc Clear search"));
         press(
             &mut chooser,
             &[
@@ -513,7 +513,7 @@ mod tests {
         press(&mut chooser, &[Key::End, Key::Enter]);
         let text = screen(&mut chooser);
         assert!(text.contains("> [P] Viewer") && text.contains("Primary: Viewer"));
-        assert!(text.contains("Viewer is your primary application."));
+        assert!(text.contains("Enter Remove"));
         press(&mut chooser, &[Key::Home, Key::Enter, Key::Down]);
         let text = screen(&mut chooser);
         assert!(text.contains("  [x] Album") && text.contains("Primary: Viewer   Also: Album"));
@@ -527,34 +527,40 @@ mod tests {
         };
         assert_eq!(continued(&mut chooser), ids(&["Viewer", "Album"]));
         // Removing it hands the role to the next choice.
-        press(&mut chooser, &[Key::Up, Key::End, Key::Enter]);
-        assert!(screen(&mut chooser).contains("Album is the primary application now."));
+        press(&mut chooser, &[Key::Escape, Key::End, Key::Enter]);
+        assert!(screen(&mut chooser).contains("Primary: Album  "));
         assert_eq!(continued(&mut chooser), ids(&["Album"]));
-        press(&mut chooser, &[Key::Up, Key::Home, Key::Enter]);
-        assert!(screen(&mut chooser).contains("Album removed."));
+        press(&mut chooser, &[Key::Escape, Key::Home, Key::Enter]);
         assert!(screen(&mut chooser).contains("Nothing chosen yet."));
     }
 
     #[test]
-    fn continue_needs_a_choice_and_back_does_not() {
+    fn the_box_names_the_next_step_and_escape_goes_back() {
         let mut chooser = chooser();
-        assert!(screen(&mut chooser).contains("[ Continue ]  press Tab\n"));
+        let next = |chooser: &mut Chooser| {
+            let page = chooser.page(CONSOLE);
+            page.styled(Style::Next).unwrap().to_owned()
+        };
+        assert_eq!(next(&mut chooser), "[ Press Tab to continue ]");
         press(&mut chooser, &[Key::Tab]);
-        assert_eq!(current(&chooser.page(CONSOLE)), "[ Continue ]");
-        assert!(!screen(&mut chooser).contains("press Tab"));
-        press(&mut chooser, &[Key::Enter]);
         assert!(screen(&mut chooser).contains("Choose at least one application first."));
-        assert!(current(&chooser.page(CONSOLE)).contains("Album"));
-        press(&mut chooser, &[Key::Tab, Key::Down, Key::Down]);
-        assert_eq!(current(&chooser.page(CONSOLE)), "[ Back     ]");
-        assert_eq!(chooser.press(Key::Enter), Some(Answer::Back));
-        // Tab goes around, Shift+Tab goes back, and typing returns to the list.
-        press(&mut chooser, &[Key::Tab]);
-        assert!(current(&chooser.page(CONSOLE)).contains("Album"));
-        press(&mut chooser, &[Key::BackTab, Key::BackTab]);
-        assert_eq!(current(&chooser.page(CONSOLE)), "[ Continue ]");
-        type_text(&mut chooser, "v");
-        assert!(current(&chooser.page(CONSOLE)).contains("Viewer"));
+
+        type_text(&mut chooser, "photo");
+        press(&mut chooser, &[Key::Enter, Key::Tab]);
+        assert_eq!(next(&mut chooser), "[ Press Enter to confirm ]");
+        let text = screen(&mut chooser);
+        for part in ["Check your software", "Esc Change", "\n1 application  "] {
+            assert!(text.contains(part), "{part}");
+        }
+        // Only Enter confirms. Esc shows the list as it was, and there it goes one step back.
+        press(&mut chooser, &[Key::Tab, Key::Down, Key::Char('x')]);
+        assert_eq!(next(&mut chooser), "[ Press Enter to confirm ]");
+        press(&mut chooser, &[Key::Escape]);
+        assert!(screen(&mut chooser).contains("Type to search: photo_"));
+        assert!(current(&chooser.page(CONSOLE)).starts_with("> [P] photo editor "));
+        press(&mut chooser, &[Key::Escape]);
+        assert!(screen(&mut chooser).contains("Type to search: _"));
+        assert_eq!(chooser.press(Key::Escape), Some(Answer::Back));
     }
 
     #[test]
@@ -582,13 +588,23 @@ mod tests {
         let text = screen(&mut chooser);
         assert!(text.contains("Download 470 MB, 1.1 GB on disk\n"), "{text}");
         assert!(text.contains("Tested on SoftwareOS."));
+        // On the second page the column sums up to the total.
+        press(&mut chooser, &[Key::Tab]);
+        let text = screen(&mut chooser);
+        let rows = text.lines().filter(|line| line.starts_with("  ["));
+        let rows: Vec<_> = rows
+            .map(|row| row.split_whitespace().collect::<Vec<_>>())
+            .collect();
+        assert_eq!(rows[0], ["[P]", "Viewer", "1.2", "320", "MB"]);
+        assert_eq!(rows[1], ["[x]", "photo", "editor", "1.2", "150", "MB"]);
+        assert!(text.contains("2 applications ") && text.contains("Download 470 MB, 1.1 GB"));
     }
 
     #[test]
     fn a_long_list_moves_by_page_on_every_console() {
         let all = (0..500).map(|n| item(&format!("App {n:03}"), n + 1, &[], Check::Expected));
         let mut chooser = Chooser::new(all.collect(), Vec::new());
-        for (size, rows) in [((25, 80), 10), ((67, 240), 47), ((24, 80), 9)] {
+        for (size, rows) in [((25, 80), 12), ((67, 240), 50), ((24, 80), 11)] {
             press(&mut chooser, &[Key::Home]);
             assert_eq!(chooser.page(size).plain().matches("[ ] App").count(), rows);
             press(&mut chooser, &[Key::PageDown]);
@@ -596,10 +612,15 @@ mod tests {
             press(&mut chooser, &[Key::End, Key::PageUp]);
             assert!(current(&chooser.page(size)).contains(&format!("App {:03}", 499 - rows)));
         }
-        // Even a console that is too small shows no broken row.
+        // Even a console that is too small shows no broken row, on either page.
+        press(&mut chooser, &[Key::Enter]);
         for size in [(12, 30), (5, 10), (1, 1)] {
-            assert_eq!(chooser.page(size).lines().len(), size.0);
-            press(&mut chooser, &[Key::Down, Key::PageDown]);
+            for keys in [[Key::Down, Key::PageDown], [Key::Tab, Key::Escape]] {
+                assert_eq!(chooser.page(size).lines().len(), size.0);
+                press(&mut chooser, &keys[..1]);
+                assert_eq!(chooser.page(size).lines().len(), size.0);
+                press(&mut chooser, &keys[1..]);
+            }
         }
         assert!(
             Chooser::new(Vec::new(), Vec::new())

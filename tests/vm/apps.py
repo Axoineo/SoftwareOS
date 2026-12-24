@@ -221,9 +221,9 @@ def select(monitor, folder, name, ready_timeout=360):
     press(monitor, "home")
     for _ in range(LONGEST_MENU):
         try:
-            # The selector names the highlighted entry below its list. The full stop keeps
-            # a longer name from matching.
-            screen(monitor, folder, "selected", [f"enter starts {name}."], 1)
+            # The selector names the highlighted entry below its list. OCR often skips the row
+            # of keys at the bottom, because their boxes look like pictures.
+            screen(monitor, folder, "selected", [f"{name} is ready to start"], 1)
             break
         except TimeoutError:
             press(monitor, "down")

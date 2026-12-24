@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: Copyright © 2026 Axoineo
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-use super::terminal::{self, Key, Keys, Page, Style};
+use super::terminal::{self, Key, Keys, Page, Style, UP};
 use super::{in_scope, last_lines};
 use std::io::{self, BufRead, Write};
 use std::os::unix::process::ExitStatusExt;
@@ -79,15 +79,19 @@ fn display(
             page.body.line(Style::Plain, line);
         }
         let number = format!("Hardware report, page {} of {}", index + 1, last + 1);
-        let keys_here = match (index, last) {
-            (0, 0) => "Enter to return",
-            (0, _) => "Enter for next page   Q to return",
-            _ if index == last => "Up for previous page   Enter to return",
-            _ => "Enter for next page   Up for previous page   Q to return",
+        let mut keys_here = Vec::new();
+        if index > 0 {
+            keys_here.push((UP, "Previous page"));
+        }
+        let next = if index < last {
+            keys_here.push(("Esc", "Return"));
+            "Press Enter for next page"
+        } else {
+            "Press Enter to return"
         };
         page.foot.space();
         page.foot.line(Style::Plain, &number);
-        page.foot.line(Style::Plain, keys_here);
+        page.foot.keys(&keys_here, next);
         page.show(out)?;
         match keys.next()? {
             Some(Key::Enter) if index == last => break,
@@ -137,12 +141,15 @@ mod tests {
         let report = "summary\n".repeat(20) + "last line\n";
         let (shown, left) = pages(b"Q\n", &report, small);
         assert_eq!(shown.len(), 1);
-        assert!(shown[0].contains("1 of 2") && shown[0].contains("next page   Q to"));
+        assert!(shown[0].contains("1 of 2") && shown[0].contains("[ Press Enter for next page ]"));
+        assert!(shown[0].contains("Return") && !shown[0].contains("Previous page"));
         assert!(!shown[0].contains("last line"));
         assert_eq!(left, Some(Key::Enter), "the menu decides about later keys");
         let (shown, left) = pages(b"\n\n", &report, small);
         assert!(shown[1].contains("2 of 2") && shown[1].contains("last line"));
-        assert!(shown[1].contains("Enter to return"));
+        assert!(
+            shown[1].contains("Previous page") && shown[1].contains("[ Press Enter to return ]")
+        );
         assert_eq!((shown.len(), left), (2, None));
         // Back, a key without a meaning, forward past the end and Esc.
         let (shown, _) = pages(b"\x1b[B\x1b[A?\x1b[6~\x1b[6~\x1b", &report, small);

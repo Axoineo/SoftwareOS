@@ -107,7 +107,8 @@ fn preferences_reorder_available_choices_without_changing_their_launch_state() {
         "Installed application selector",
         "Pinned",
         "P Pin",
-        "O Order (name)",
+        "O Order",
+        "sorted by name",
         "Storage full",
     ] {
         assert!(text.contains(term), "{term}");
@@ -165,7 +166,8 @@ fn console_shows_versions_missing_dependencies_and_keys() {
         "  4.5",
         "  Viewer",
         "Missing",
-        "Installed. Enter starts Editor.",
+        "Editor is ready to start.",
+        "[ Press Enter to start ]",
         "R Reload",
         "G Graphics check",
     ] {
@@ -174,7 +176,7 @@ fn console_shows_versions_missing_dependencies_and_keys() {
     assert!(!text.contains("4.5-1"));
     supervisor.press(Key::Down, catalog);
     let text = screen(&supervisor, "");
-    assert!(text.contains("> Viewer") && !text.contains("Enter starts"));
+    assert!(text.contains("> Viewer") && text.contains("[ Press Enter to check again ]"));
     assert!(text.contains("Missing packages: viewer-ui, viewer-data"));
 }
 
@@ -258,7 +260,7 @@ fn only_a_confirmed_installed_entry_requests_a_launch() {
 fn error_blocks_selection_and_retry_restores_only_a_valid_catalog() {
     let mut supervisor = Supervisor::new(bad_catalog);
     let text = screen(&supervisor, "");
-    assert!(text.contains("selection disabled") && text.contains("R Retry"));
+    assert!(text.contains("selection disabled") && text.contains("[ Press R to retry ]"));
     for key in [Key::Enter, Key::Down, Key::Escape, Key::Char('g')] {
         assert_eq!(supervisor.press(key, catalog), "Press R to retry");
         assert!(supervisor.take_launch().is_none());
