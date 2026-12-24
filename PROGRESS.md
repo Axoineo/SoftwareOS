@@ -585,3 +585,19 @@ S01 covered workspace checks only. At its completion B01, C01 and P01 became dep
 **Tried without a guest** — With programs copied read-only from a saved D03 disk and run in an isolated sandbox, Blender built and rendered the A01 project from the home folder and the reviewed colour check passed. Files placed in a copy of the home partition left a clean file system. The observer's user service passed the disk's own systemd check. The [handoff](docs/handoffs/I02-performance.md) lists the runner changes for Codex.
 
 **Gaps** — No guest ran and nothing was measured. The Save As and Wireshark dialogs, the selector and a real login are untested on an installed disk. I02 remains open.
+
+## I02 · Deployment record · Opus
+
+**24 December 2026** on `i02/deployment-record` from `02b81e5`, a self-identified gap. I02 must document a known-good deployment and recovery steps, but nothing said what a deployment is or showed that a build record, its disk and the saved guest runs belong together. [The record](docs/installation/deployment-record.md) defines a deployment, says when one is known-good, has a blank sheet for I02 and gives recovery steps for virtual disks. [The check](tools/check_deployment.py) compares build records, saved disks and D01, D02 and D03 reports offline and read-only, including every block of the root and hash tree.
+
+**Saved disks** — The D03 login build `build-pjdwm69k` and its D01 sibling `build-myx_miw5` are `CONSISTENT` with the merged lock and three saved runs. Both installed roots hold the lock's 484 packages. Both used D03 installations still hold the exact root, hash tree and boot files they were installed with.
+
+**Found** — No single disk has all three kinds of evidence, because the D01 and D02 runners accept only a storage-check disk. The first boot writes two secret seed files to the ESP, so a used copy is private and its SHA-256 no longer matches the build. A rebuild from the same ISO is a different deployment, so the image itself must be kept. The [handoff](docs/handoffs/I02-deployment.md) asks Codex to decide the first point.
+
+**Recovery** — On private copies, the check named the one damaged root block, the home folder was read without a working root and moved to a fresh copy of the recorded disk, and a home with an erased superblock was repaired. The files were identical each time. The commands were run as the page gives them, but no guest booted a result.
+
+**Unit evidence** — 50 new tests use sparse disks with real FAT32 files, boot file structures and a complete hash tree. They cover every reason, damage on each hash level, used copies, malformed records and reports, and random byte changes. All 98 faults planted in scratch copies of the tool were caught, 4 of them after stricter tests.
+
+`make check-plan`, `make lint` and `make test` passed 703 Python tests (50 new, with 4 expected failures and the opt-in live EGL test skipped) and 40 Rust tests, with the optional Arch query ignored. `python3 -B tests/build/independent.py` passed 38 Rust tests. REUSE lint found 271 of 271 files compliant.
+
+**Gaps** — Development disks only, so no deployment is known-good. No guest has booted a restored disk, and physical disks have no recovery procedure. I02 remains open.

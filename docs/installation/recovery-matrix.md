@@ -11,7 +11,7 @@ SPDX-License-Identifier: CC-BY-4.0
 
 | Partition | MiB | Mounted | Holds | Written by |
 | --- | ---: | --- | --- | --- |
-| `esp` | 512 | — | Signed systemd-boot and the slot A UKI. `timeout 0`, `editor no`. | D01 build |
+| `esp` | 512 | — | Signed systemd-boot and the slot A UKI. `timeout 0`, `editor no`. After the first boot also two secret seed files. | D01 build. The boot stub adds the seed files. |
 | `system-a` | 8192 | `/` read-only through `/dev/mapper/root` | The verified root | D01 build |
 | `verity-a` | 128 | — | The dm-verity hash tree. The UKI holds the root hash. | D01 build |
 | `system-b`, `verity-b` | 8192, 128 | — | Empty. No update writes them yet. | Nothing |
@@ -116,8 +116,8 @@ These follow the pattern of the D03 maintenance guest: boot the isolated D02 ins
 
 In order of risk to user data:
 
-1. **No home recovery after a root failure.** A changed root block stops every boot, reinstalling needs a blank disk and nothing exports `/home`. The only way to the files is attaching the disk to another system, which hits the shared partition UUIDs in item 3.
-2. **No account recovery.** A forgotten password leaves the home unreachable from the installed system. Proposed check 1 would show whether removing the account state is a safe procedure.
+1. **No home recovery after a root failure.** A changed root block stops every boot, reinstalling needs a blank disk and nothing exports `/home`. Attaching the disk to another system hits the shared partition UUIDs in item 3. For virtual disks, the [recovery steps](deployment-record.md#recovery-steps) read the raw file instead and were tried on private copies. Physical disks have no procedure.
+2. **No account recovery.** A forgotten password leaves the home unreachable from the installed system. Proposed check 1 would show whether removing the account state is a safe procedure. [Step 3 of the recovery steps](deployment-record.md#3-return-to-the-recorded-deployment-and-keep-the-home) moves the home to a fresh copy of the recorded disk instead. No guest has booted the result.
 3. **Shared partition UUIDs.** Two disks from one image in one PC can mix `/var` and `/home`. Only the instructions prevent it.
 4. **No file system check at boot.** Nothing checks `/var` or `/home`, even after ext4 has recorded errors. `e2fsck` is on the installed root. Check order 2 in `/etc/fstab` would make systemd run it before mounting. It returns at once on a clean file system.
 5. **Boot loop on physical hardware.** `panic=1` restarts at once, so the dm-verity message cannot be read and no log survives.
