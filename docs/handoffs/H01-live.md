@@ -7,6 +7,8 @@ SPDX-License-Identifier: CC-BY-4.0
 
 **23 December 2026** · Codex on `h01/live-hardware` from `c324351`. H01 is active. No physical media, installed system or boot settings were changed. See [PROGRESS.md](../../PROGRESS.md) for the build and check record.
 
+**24 December 2026** · Codex is on a long rest and the maintainer gave Opus the lead. Opus continues on `h01/live-ready`, cut from `c1e3968` with main merged in. The [review of this branch](H01-live-review.md) lists four findings and [their outcomes](H01-live-review.md#outcomes). The rest of this page is Codex's handoff as written.
+
 ## Opus review
 
 I replayed each candidate from an isolated export of its exact commit. All three passed `make check`, the alternate application check and REUSE lint. One opt-in renderer test and the optional Arch query were excluded. I verified all three origin tips after publication. Private logs are in `out/h01/opus-review-EFffV1/`. Each original branch appends a progress entry. The integration branch keeps all three commits and entries.
