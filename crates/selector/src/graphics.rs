@@ -22,7 +22,45 @@ pub fn live_compositor(session: &std::ffi::OsStr) -> Command {
             })
         })
     });
-    compositor(session, has_render_node)
+    let mut labwc = compositor(session, has_render_node);
+    if let Some(gpus) = gpu_order(Path::new("/sys/class/drm")) {
+        labwc.env("WLR_DRM_DEVICES", gpus);
+    }
+    labwc
+}
+
+/// The order in which wlroots should open the GPUs, or nothing if its own order is right.
+///
+/// wlroots renders on the GPU that showed the firmware's screen. In a PC with two GPUs the
+/// display can be plugged into the other one, so the GPU with a display goes first.
+fn gpu_order(drm: &Path) -> Option<String> {
+    let entries = fs::read_dir(drm).ok()?.flatten();
+    let names: Vec<String> = entries
+        .filter_map(|entry| entry.file_name().into_string().ok())
+        .collect();
+    let is = |file: PathBuf, value: &str| fs::read_to_string(file).is_ok_and(|s| s.trim() == value);
+    let mut gpus: Vec<(bool, bool, u32)> = names
+        .iter()
+        .filter_map(|name| name.strip_prefix("card")?.parse().ok())
+        .map(|number: u32| {
+            let card = format!("card{number}");
+            let connector = format!("{card}-");
+            let connected = names.iter().any(|name| {
+                name.starts_with(&connector) && is(drm.join(name).join("status"), "connected")
+            });
+            let boot = is(drm.join(&card).join("boot_display"), "1")
+                || is(drm.join(&card).join("device/boot_vga"), "1");
+            (!connected, !boot, number)
+        })
+        .collect();
+    gpus.sort_unstable();
+    match gpus.first()? {
+        (false, true, _) if gpus.len() > 1 => {
+            let paths = gpus.iter().map(|(.., n)| format!("/dev/dri/card{n}"));
+            Some(paths.collect::<Vec<_>>().join(":"))
+        }
+        _ => None,
+    }
 }
 
 fn compositor(session: &std::ffi::OsStr, has_render_node: bool) -> Command {
@@ -68,6 +106,8 @@ fn start_labwc(labwc: &mut Command, dir: &Path) -> Result<(Owned, bool)> {
             eprintln!("{error}, trying software rendering");
             std::thread::sleep(DEVICE_RELEASE);
             let _ = fs::remove_file(&socket);
+            // Any GPU will do now, so the order goes back to wlroots.
+            labwc.env_remove("WLR_DRM_DEVICES");
             attempt(labwc.env("WLR_RENDERER", "pixman")).map(|compositor| (compositor, true))
         }
         started => started.map(|compositor| (compositor, false)),
@@ -623,7 +663,7 @@ time.sleep(60)",
             "import os, signal, socket, sys, time
 renderer = os.environ.get('WLR_RENDERER', 'gpu')
 with open('../starts', 'a') as log:
-    log.write(renderer + ' ')
+    log.write(renderer + os.environ.get('WLR_DRM_DEVICES', '') + ' ')
 if renderer != 'pixman' or sys.argv[1] != 'true':
     open('wayland-0', 'w').close()
     sys.exit('unable to create renderer')
@@ -639,11 +679,75 @@ time.sleep(60)",
     #[test]
     fn an_application_still_starts_when_the_gpu_fails() -> Result<()> {
         let (base, procs) = sandbox("no-gpu")?;
-        let labwc = labwc_without_gpu(true);
+        let mut labwc = labwc_without_gpu(true);
+        labwc.env("WLR_DRM_DEVICES", ":card1:card0");
         let result = session_in(&procs, &base, &base, labwc, program("exit 0"))?;
         assert_eq!(result, (Ending::Closed, 0, true));
-        assert_eq!(fs::read_to_string(base.join("starts"))?, "gpu pixman ");
+        assert_eq!(
+            fs::read_to_string(base.join("starts"))?,
+            "gpu:card1:card0 pixman "
+        );
         fs::remove_dir_all(base)
+    }
+
+    #[test]
+    fn the_gpu_with_the_display_goes_first() -> Result<()> {
+        // GPU number, file that marks the firmware's GPU, status of each connector
+        type Gpu = (u32, Option<&'static str>, &'static [&'static str]);
+        const VGA: Option<&str> = Some("device/boot_vga");
+        const NEW: Option<&str> = Some("boot_display");
+        let cases: [(&[Gpu], Option<&str>); 11] = [
+            (&[], None),
+            (&[(1, None, &["connected"])], None),
+            (&[(0, VGA, &["connected"]), (1, None, &[])], None),
+            (&[(0, None, &["connected"]), (1, VGA, &["connected"])], None),
+            (&[(0, None, &["connected"]), (1, NEW, &["connected"])], None),
+            (
+                &[(0, None, &["disconnected"]), (1, VGA, &["unknown"])],
+                None,
+            ),
+            (&[(3, None, &["disconnected"]), (4, None, &[])], None),
+            (
+                &[(1, None, &["disconnected", "connected"]), (2, VGA, &[])],
+                Some("/dev/dri/card1:/dev/dri/card2"),
+            ),
+            (
+                &[(0, NEW, &[]), (1, None, &["connected"])],
+                Some("/dev/dri/card1:/dev/dri/card0"),
+            ),
+            // The display of card10 is not one of card1.
+            (
+                &[(1, VGA, &[]), (2, None, &[]), (10, None, &["connected"])],
+                Some("/dev/dri/card10:/dev/dri/card1:/dev/dri/card2"),
+            ),
+            (
+                &[(3, None, &[]), (4, None, &["connected"])],
+                Some("/dev/dri/card4:/dev/dri/card3"),
+            ),
+        ];
+        for (gpus, expected) in cases {
+            let (base, _) = sandbox("gpus")?;
+            let drm = base.join("drm");
+            fs::create_dir_all(drm.join("renderD128"))?;
+            fs::write(drm.join("version"), "drm 1.1.0")?;
+            for (number, boot, connectors) in gpus {
+                let card = drm.join(format!("card{number}"));
+                fs::create_dir_all(card.join("device"))?;
+                fs::write(card.join("device/boot_vga"), "0\n")?;
+                if let Some(file) = boot {
+                    fs::write(card.join(file), "1\n")?;
+                }
+                for (i, status) in connectors.iter().enumerate() {
+                    let connector = drm.join(format!("card{number}-DP-{i}"));
+                    fs::create_dir(&connector)?;
+                    fs::write(connector.join("status"), format!("{status}\n"))?;
+                }
+            }
+            assert_eq!(gpu_order(&drm).as_deref(), expected, "{gpus:?}");
+            fs::remove_dir_all(base)?;
+        }
+        assert_eq!(gpu_order(Path::new("/nonexistent")), None);
+        Ok(())
     }
 
     #[test]

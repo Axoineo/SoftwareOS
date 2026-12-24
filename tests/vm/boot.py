@@ -52,8 +52,7 @@ def verify_iso(iso, expected):
     return actual
 
 
-def qemu_command(media, rom, variables, accel, *, installed=False, persistent=False, usb=False,
-                 gpu="VGA"):
+def qemu_command(media, rom, variables, accel, *, installed=False, persistent=False, usb=False):
     if accel not in ("tcg", "kvm"):
         raise ValueError("ACCEL must be tcg or kvm")
     # QEMU parses commas as option separators, even without a shell.
@@ -64,9 +63,6 @@ def qemu_command(media, rom, variables, accel, *, installed=False, persistent=Fa
         raise ValueError("USB tests use only a read-only live image")
     if persistent and not installed:
         raise ValueError("persistent writes require a disposable installed guest")
-    # The second card has a render node like a real GPU, but this emulation has no OpenGL.
-    if gpu not in ("VGA", "vmware-svga"):
-        raise ValueError("unknown virtual graphics card")
     if usb:
         target = f"if=none,id=stick,format=raw,readonly=on,file={drive(media)}"
     elif installed:
@@ -78,7 +74,7 @@ def qemu_command(media, rom, variables, accel, *, installed=False, persistent=Fa
         "qemu-system-x86_64", "-no-user-config", "-nodefaults", "-no-reboot",
         "-machine", "q35", "-accel", accel, "-cpu", "host" if accel == "kvm" else "max",
         "-m", "1536", "-smp", "2", "-nic", "none", "-monitor", "none",
-        "-device", gpu, "-display", "none", "-serial", "stdio",
+        "-device", "VGA", "-display", "none", "-serial", "stdio",
         "-boot", "order=c,strict=on" if installed or usb else "order=d,strict=on",
         "-sandbox", "on,obsolete=deny,elevateprivileges=deny,spawn=deny,resourcecontrol=deny",
         "-drive", f"if=pflash,unit=0,format=raw,readonly=on,file={drive(rom)}",

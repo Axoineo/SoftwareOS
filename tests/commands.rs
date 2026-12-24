@@ -56,7 +56,6 @@ fn help_describes_available_and_pending_commands() {
         "vm-selector",
         "vm-graphics",
         "vm-hardware",
-        "vm-fallback",
         "vm-hardening",
         "vm-blender",
         "vm-wireshark",

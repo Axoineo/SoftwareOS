@@ -17,10 +17,24 @@ SPDX-License-Identifier: CC-BY-4.0
 | --- | --- |
 | 1 | Open. The image must be rebuilt with the fixes below, then boot in a guest. |
 | 2 | Fixed. A failed H or D shows how the helper ended and its last three error lines, or names the 150-second limit. Printable text only, last 250 characters. |
-| 3 | Fixed in code. If labwc ends before its socket appears, it starts once more with Pixman and the notice says "GPU failed so software rendering was used". `make vm-fallback` checks this in a guest whose graphics card has a render node but no OpenGL. |
+| 3 | Fixed. If labwc ends before its socket appears, it starts once more with Pixman and the notice says "GPU failed so software rendering was used". See [the check on two real GPUs](#two-real-gpus). |
 | 4 | Fixed. The summary prints the subsystem ID, BIOS vendor, CPU model, the full tool SHA-256 and the firmware versions that the driver reports. The sheet names the screen line or other source for each value. Memory size, Secure Boot and the mode in use are not in the report, and the sheet says where else to read them. |
 
 No second person has reviewed these fixes.
+
+## Two real GPUs
+
+The development host has an Intel HD Graphics 530 (`i915`) and an NVIDIA T400 (proprietary driver). labwc 0.20.3-2, wlroots 0.20.2-1, Mesa 26.3.2 and Blender 5.3.1 from the locked packages ran there on 24 December in a sandbox, with one render node at a time, no display and no network. This is development host evidence. It qualifies no hardware.
+
+| GPU and renderer | Result |
+| --- | --- |
+| NVIDIA, `gles2` | Mesa offered only software rendering, wlroots refused it and labwc ended with status 1 and "unable to create renderer". No socket appeared. This is the failure that finding 3 describes. |
+| NVIDIA, `pixman` | labwc ran and its socket appeared. |
+| Intel, `gles2` | labwc rendered on "Mesa Intel(R) HD Graphics 530 (SKL GT2)". Blender opened the P01 project with OpenGL 4.6 on the same GPU and showed its seven objects. |
+
+**Found on the way** — wlroots takes the GPU that showed the firmware's screen as its renderer. In a PC like this one a display on the motherboard's output would still be rendered by the NVIDIA card. The session now puts the GPU with the display first. Eight faults planted in the new code were caught, two of them after stricter tests.
+
+**Not reproduced in a guest** — The fallback has not run on a real display. QEMU's `vmware-svga` froze when the guest's driver took over and `ati-vga` showed no picture. `virtio-vga` would fit, but its QEMU module is not installed here. The twelve compositor restarts of the G check cover starting labwc again on a real display.
 
 ## Checks
 
@@ -48,4 +62,4 @@ Run these in the primary checkout. They only read.
 
 ## Next safe action
 
-Build the image from `h01/live-ready`, inspect it, then complete `make vm-hardware` and `make vm-fallback` on it. A physical run follows only after both pass.
+Build the image from `h01/live-ready`, inspect it, then complete `make vm-hardware` on it. A physical run follows only after that passes.

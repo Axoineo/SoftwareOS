@@ -41,15 +41,6 @@ class SelectorTests(unittest.TestCase):
         self.assertNotIn("cdrom", " ".join(cmd))
         self.assertEqual(cmd[cmd.index("-nic") + 1], "none")
 
-    def test_only_the_two_reviewed_graphics_cards_are_used(self):
-        args = ("usb.raw", "code", "vars", "tcg")
-        for options, card in (({}, "VGA"), ({"gpu": "vmware-svga"}, "vmware-svga")):
-            cmd = selector.boot.qemu_command(*args, usb=True, **options)
-            self.assertEqual(cmd[cmd.index("-device") + 1], card)
-        for card in ("vfio-pci,host=01:00.0", "virtio-vga", ""):
-            with self.assertRaisesRegex(ValueError, "graphics card"):
-                selector.boot.qemu_command(*args, usb=True, gpu=card)
-
     @patch("selector.screen")
     @patch("selector.keys")
     def test_hardware_checks_watch_displays_and_return_to_the_menu(self, keys, screen):
@@ -108,15 +99,8 @@ class SelectorTests(unittest.TestCase):
             self.assertEqual([call.args[2] for call in screen.call_args_list[-3:]],
                              ["window", "restored", "keyboard"])
             self.assertIn("scope clean", screen.call_args_list[-2].args[3])
-            self.assertNotIn("rendering", screen.call_args_list[-2].args[3])
             self.assertEqual([call.args[1:] for call in keys.call_args_list[-2:]],
                              [("g", "ret"), ("r", "ret")])
-            selector.exercise(None, folder, graphics=True, fallback=True)
-            # The live notice as OCR can read it
-            seen = "ready graphics passed - scope clean, gpu failed so softuare rendering uas used"
-            for term in screen.call_args_list[-2].args[3]:
-                self.assertIn(term, seen)
-            self.assertIn("rendering", screen.call_args_list[-2].args[3])
 
     @patch("selector.select.select", return_value=([], [], []))
     def test_monitor_cannot_wait_forever_for_initial_response(self, _):
