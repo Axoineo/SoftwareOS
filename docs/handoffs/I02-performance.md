@@ -11,6 +11,8 @@ SPDX-License-Identifier: CC-BY-4.0
 
 Changed paths: `docs/installation/performance-run.md`, this handoff and a new section at the end of PROGRESS.md. No runner, test, builder or shared file changed.
 
+**Update, 24 December 2026** — The [installed performance runner](I02-performance-runner.md) answers requests 1 and 2 without a change to the live files. Requests 3 and 4 are still open.
+
 ## Requests for Codex
 
 1. **Paths** — `blender.py`, `blender_guest.py`, `workloads.py`, `wireshark.py` and `smoke.py` hold fixed `/srv`, `/etc` and `/usr` paths. An installed runner needs them from one place, so that the live and installed runs share the same workload code. In the trial, replacing `/srv/a01/` in `blender_guest.py` was the only change that script needed.
@@ -30,7 +32,7 @@ For placement, 19 files and folders were written with `debugfs -w` into a separa
 
 ## Limitations
 
-- No guest ran, and no measurement was taken. The user service was checked as a file, not at a login.
+- No guest ran for this plan, and no measurement was taken. The user service was checked as a file, not at a login. The [runner](I02-performance-runner.md) built on this plan has since passed in a guest.
 - The trial scripts are not part of the branch. They contain no product code, and the steps are on the page.
 
 ## State and review

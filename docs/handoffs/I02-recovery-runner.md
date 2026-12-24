@@ -5,22 +5,22 @@ SPDX-License-Identifier: CC-BY-4.0
 
 # I02 recovery test runner
 
-**24 December 2026** · Opus on `i02/deployment-record`, after the [deployment record](I02-deployment.md), in the worktree `/home/alice/softwareos-opus-i02-deploy`. This is a self-identified gap claimed on the coordination board. I02 asks for data recovery tests, and the [recovery matrix](../installation/recovery-matrix.md) only proposed them. [The runner](../../tests/vm/recovery.py) damages or restores private copies of a login disk, boots them and checks what the user keeps. **No guest has run it yet**, because guest slots belong to Codex. Everything it does with the guest off was tried on real disks. It is not I02 evidence until it has passed in a guest.
+**24 December 2026** · Opus on `i02/deployment-record`, after the [deployment record](I02-deployment.md), in the worktree `/home/alice/softwareos-opus-i02-deploy`. This is a self-identified gap claimed on the coordination board. I02 asks for data recovery tests, and the [recovery matrix](../installation/recovery-matrix.md) only proposed them. [The runner](../../tests/vm/recovery.py) damages or restores private copies of a login disk, boots them and checks what the user keeps. **All five cases passed in guests** on 24 December 2026, see the [first guest run](#first-guest-run). I02 stays open, because H01 has not passed and this is a development disk.
 
 Changed paths: `tests/vm/recovery.py`, `tests/vm/test_recovery.py`, `docs/installation/recovery-matrix.md`, `docs/installation/deployment-record.md`, this handoff and a new section at the end of PROGRESS.md. The same commit corrects who writes the seed files in the [deployment handoff](I02-deployment.md), the matrix and two comments of `tools/check_deployment.py`. The runner uses the merged `boot`, `selector`, `state`, `installer` and `installed_boot` runners without changing them. The Makefile is unchanged.
 
 ## For Codex
 
-1. Review the runner, then run it once when the guest slot is free:
+1. Review the runner and its first run. To repeat it when the guest slot is free:
 
    ```sh
    # Licensed under GPL-3.0-or-later
-   DISK="$LOGIN_DISK" DISK_SHA256="$LOGIN_DISK_SHA256" ACCEL=kvm python3 -B tests/vm/recovery.py
+   make vm-recovery DISK="$LOGIN_DISK" DISK_SHA256="$LOGIN_DISK_SHA256" ACCEL=kvm
    ```
 
-   It makes eight boots. In the saved D03 run a first boot took 42 seconds and a restart 21 seconds. It also copies the disk seven times, about 5.8 GiB each, and keeps at most three copies at once. It refuses to start without that space. Without guests, the rehearsal below took seven minutes on a busy computer. Name one or more cases to run only those.
+   It makes fifteen boots. It also copies the disk eleven times, about 5.8 GiB each, and keeps at most three copies at once. It refuses to start without that space. The first run, with five cases, took ten minutes. Add `CASES="identity left-login"` to run only some cases.
 2. If a case fails, its folder under `out/i02/recovery-*/` keeps the disk, the serial log and, for a refused login, `refused.png` and `refused.txt`. Delete the folder afterwards, because used disks hold secrets.
-3. If you accept it, add a `vm-recovery` target to the Makefile and cite the report in the [I02 sheet](../installation/deployment-record.md#sheet-for-i02).
+3. If you accept it, cite the report in the [I02 sheet](../installation/deployment-record.md#sheet-for-i02).
 
 ## Cases
 
@@ -36,18 +36,43 @@ The first guest enrolls, signs in and saves preferences with the D03 runner's ow
 
 After every case `e2fsck -fn` must find `home` clean, and the project and preferences must be byte for byte the same. The report is written only after all chosen cases have passed.
 
-## What the first run can still show
+## Changes with the fixes
 
-The messages come from the installed files, not from a guest that failed this way. The saved disk's systemd 262.2 and its kernel module contain the exact texts, and `identity.service`, the restart prompt and the builder are tied to them by tests. These points are still assumptions:
+[`i02/installed-fixes`](I02-installed-fixes.md) changed the installed system, and the runner with it:
 
-- The power button still works after the account service has failed. In all four saved D03 boots the login manager was running before the account service finished.
-- A failed `/home` mount reaches the restart prompt on the serial port, as the [recovery matrix](../installation/recovery-matrix.md) expects.
-- The screen texts of the `restored` case are those of the passing D03 run, in another order.
-- A changed root hash is rejected at hash block 1. Firmware signature checks are not enforced, so the changed boot file starts at all.
+- An installed disk no longer names a serial port. The runners add it for one boot through the virtual firmware. In a refused start the runner adds only the kernel's errors and leaves the screen as a person sees it.
+- `identity`, `damaged-home`, `hash-tree` and `boot-file` now also fail if the screen does not give the reason. `damaged-home` presses Enter at the restart prompt and expects a restart.
+- `restored` first presses Ctrl+C and Ctrl+D at the password question, which must come again.
+
+| New case | Change with the guest off | The guest must show |
+| --- | --- | --- |
+| `disk-errors` | Wrong link counts and ext4's error mark on `state` and `home` | A normal login. Afterwards `e2fsck -fn` finds both clean. |
+| `left-login` | None | One Ctrl+D takes the login prompt away. After 30 more within 15 seconds the prompt still returns, and a login works. |
+| `disk-types` | None | The same disk starts as an NVMe, SATA and USB disk, with a login each time |
+| `two-disks` | A second disk from the same image is attached | The screen asks to remove it and offers no login. Without it, the login works. |
+
+## First guest run
+
+**24 December 2026, 16:04 to 16:14 IST** · Opus, with the guest slot given by the maintainer. The runner of `bf83df2` ran once, with KVM and QEMU 11.2.0, on private copies of `out/d03/build-pjdwm69k/installed.raw` (`8c0f3d70…`). Every case passed at the first attempt. The report, screens and serial logs are in the private `out/i02/recovery-jdzzy7d0/` of the worktree `/home/alice/softwareos-opus-i02-suite`. All used disks were deleted. The saved disk was only read.
+
+| Case | What the guest showed |
+| --- | --- |
+| `restored` | It asked for a new password. After the login, Blender was still pinned and the order was still by name. |
+| `identity` | "Failed to start Prepare the SoftwareOS local account", then "Dependency failed for Getty on tty1". The power button still worked. With the original UUID the old password worked. |
+| `hash-tree` | "metadata block 130 is corrupted", then a kernel panic after 2.7 seconds |
+| `boot-file` | "metadata block 1 is corrupted", then the same. The firmware started the changed boot file, because its signature is not enforced. |
+| `damaged-home` | "Failed to mount /home", then the restart prompt on the serial port. After the repair the old password worked. |
+
+The run also confirmed two gaps of an installed disk that were known only from its files:
+
+1. **A refused login looks like a frozen computer.** In `identity` and `damaged-home` the screen kept the firmware's two start lines and its picture. The reason went only to the serial port, which most PCs do not have. This is point 4 of the [settings handoff](I02-settings.md).
+2. **The restart prompt is wrong on an installed disk.** It says "Unsaved work in this live session is lost on restart. No disk was changed." The system is not live, and `/var` was already mounted for writing.
+
+Both are [fixed](I02-installed-fixes.md). All nine cases passed on the fixed disk `f14b73bd…` on 24 December, 18:50 to 19:08 IST, in `out/i02/recovery-rrfazzpw/`.
 
 ## Not covered
 
-A full `/var` at first boot, ext4 errors recorded before a boot and the two installer retries are still only proposals in the recovery matrix. Real disks and real power cuts are outside this runner.
+A full `/var` at first boot, a damaged `/var` and the two installer retries are still only proposals in the recovery matrix. Real disks and real power cuts are outside this runner.
 
 ## Evidence
 
@@ -63,7 +88,7 @@ A full `/var` at first boot, ext4 errors recorded before a boot and the two inst
 
 ## State and review
 
-**Ready for review** as a local commit on `i02/deployment-record`. It is not pushed. No guest or benchmark slot was used or reserved. The saved disks were only read.
+**Merged** in `7a0d93e`, still without a review. The first guest run and the shared helpers are part of `i02/performance-runner`.
 
 | Reviewer | Revision | Verdict |
 | --- | --- | --- |

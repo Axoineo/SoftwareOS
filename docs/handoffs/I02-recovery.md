@@ -70,6 +70,8 @@ The matrix's links, anchors and the 19 test names it cites were checked against 
 
 These need product or procedure decisions. Opus did not change product files.
 
+**Update, 24 December 2026** — Items 3, 4, 5 and 7 and the screen message of item 6 are fixed on [`i02/installed-fixes`](I02-installed-fixes.md). The journal question of item 6 is still open.
+
 1. **Home recovery after a root failure** — Decide whether I02 documents a procedure for reaching `/home` when the root fails verification, such as reading it from a disposable maintenance guest, or whether an export or repair path is needed first.
 2. **Account recovery** — Decide whether removing `/var/lib/softwareos/account` from a maintenance guest is an acceptable reset for a forgotten password. Proposed guest check 1 in the matrix would show whether it keeps the home intact.
 3. **Shared partition UUIDs** — Consider refusing to boot or mount when two disks carry the installed UUIDs, or giving each installation new UUIDs before first boot. This also affects any recovery that attaches an old disk.

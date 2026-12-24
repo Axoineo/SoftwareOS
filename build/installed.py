@@ -54,8 +54,10 @@ def install_login(tree):
     with (etc / "shells").open("a") as stream:
         stream.write(f"\n{shell}\n")
     shutil.copyfile(PROFILE / "state/identity.service", units / "softwareos-identity.service")
+    # tty1 is the only console, so it must return after any number of exits, as on the live system.
     (units / "getty@tty1.service.d/login.conf").write_text(
-        "[Unit]\nRequires=softwareos-identity.service\nAfter=softwareos-identity.service\n")
+        "[Unit]\nRequires=softwareos-identity.service\nAfter=softwareos-identity.service\n"
+        "StartLimitIntervalSec=0\n\n[Service]\nRestartSec=2s\n")
     binary = tree / "usr/bin/softwareos-selector"
     shutil.copyfile(ROOT / "target/release/softwareos-selector", binary)
     binary.chmod(0o755)
@@ -82,11 +84,13 @@ def configure(tree, parts, login=False):
         (units / f"{name}.service").symlink_to("/dev/null")
     (etc / "mkinitcpio.conf.d/archiso.conf").unlink()
     (etc / "machine-id").write_text("")
-    # The installed root must never depend on live media or an overlay.
+    # The installed root must never depend on live media or an overlay. /var and /home are
+    # checked before each mount and turn read-only if ext4 finds an error later.
+    options = "nosuid,nodev,errors=remount-ro 0 2"
     (etc / "fstab").write_text(
         "/dev/mapper/root / ext4 ro 0 0\n"
-        f"PARTUUID={parts['state'].uuid} /var ext4 nosuid,nodev 0 0\n"
-        f"PARTUUID={parts['home'].uuid} /home ext4 nosuid,nodev 0 0\n"
+        f"PARTUUID={parts['state'].uuid} /var ext4 {options}\n"
+        f"PARTUUID={parts['home'].uuid} /home ext4 {options}\n"
         "tmpfs /tmp tmpfs mode=1777,nosuid,nodev,size=256M 0 0\n")
     if login:
         # The catalog checks each path component and refuses symlinks.
@@ -146,13 +150,15 @@ def filesystems(tree, work, parts, login=False):
 
 
 def command_line(parts, roothash, login=False):
+    # The kernel's default console is the screen. A good start shows nothing there, a failed
+    # service is always named, and a panic stays readable for 15 seconds before the restart.
     mode = "systemd.machine_id=firmware softwareos.login" if login else "softwareos.storage-check"
     return (f"ro root=/dev/mapper/root roothash={roothash} "
             f"systemd.verity_root_data=PARTUUID={parts['system-a'].uuid} "
             f"systemd.verity_root_hash=PARTUUID={parts['verity-a'].uuid} "
-            "systemd.verity_root_options=panic-on-corruption panic=1 "
+            "systemd.verity_root_options=panic-on-corruption panic=15 drm.panic_screen=user "
             "rd.systemd.mask=emergency.service rd.systemd.mask=rescue.service "
-            "systemd.gpt_auto=0 systemd.getty_auto=0 console=ttyS0,115200n8 "
+            "systemd.gpt_auto=0 systemd.getty_auto=0 quiet systemd.show_status=error "
             + mode)
 
 

@@ -8,6 +8,7 @@
 use std::io::{self, BufRead, IsTerminal, Write};
 use std::{fs, process::Command};
 
+mod hardware;
 mod settings;
 use settings::Settings;
 mod supervisor;
@@ -128,6 +129,12 @@ fn draw(
             }
         }
     }
+    if hardware::available() {
+        writeln!(
+            out,
+            "H + Enter        Hardware report\nD + Enter        Watch displays for 60 seconds"
+        )?;
+    }
     write!(out, "\n{notice}\nChoice > ")?;
     out.flush()
 }
@@ -159,16 +166,13 @@ fn in_scope(args: &[&str]) -> io::Result<std::process::Output> {
 
 fn last_lines(bytes: &[u8], count: usize) -> String {
     let message = String::from_utf8_lossy(bytes);
-    let detail = message.lines().rev().take(count).collect::<Vec<_>>();
-    detail
-        .into_iter()
-        .rev()
-        .collect::<Vec<_>>()
-        .join(" ")
-        .chars()
-        .filter(|c| c.is_ascii_graphic() || *c == ' ')
-        .take(250)
-        .collect()
+    let mut detail = message.lines().rev().take(count).collect::<Vec<_>>();
+    detail.reverse();
+    let words = detail.iter().flat_map(|line| line.split_whitespace());
+    let mut text = words.collect::<Vec<_>>().join(" ");
+    text.retain(|c| c.is_ascii_graphic() || c == ' ');
+    // The cause comes last, so a long message loses its start.
+    text.split_off(text.len().saturating_sub(250))
 }
 
 fn graphics_check() -> io::Result<String> {
@@ -177,7 +181,7 @@ fn graphics_check() -> io::Result<String> {
         "/usr/bin/softwareos-graphics",
     ])?;
     if result.status.success() {
-        return Ok("Graphics passed - 10 closes, 2 crashes, duplicates denied, scope clean".into());
+        return Ok(last_lines(&result.stdout, 1));
     }
     Ok(format!(
         "Graphics failed - {}",
@@ -214,6 +218,15 @@ fn main() -> io::Result<()> {
         let mut command = String::new();
         if input.read_line(&mut command)? == 0 {
             return Ok(());
+        }
+        let watch = command.trim().eq_ignore_ascii_case("d");
+        if (watch || command.trim().eq_ignore_ascii_case("h")) && hardware::available() {
+            notice = match hardware::show(&mut input, &mut out, watch) {
+                Ok(()) => "Hardware report closed".into(),
+                Err(error) => format!("Hardware report failed - {error}"),
+            };
+            supervisor = Supervisor::new(|| load(&settings));
+            continue;
         }
         if let Some(message) = settings.change(command.trim(), supervisor.state()) {
             notice = message;

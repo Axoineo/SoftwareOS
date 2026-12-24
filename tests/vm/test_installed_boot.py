@@ -21,6 +21,34 @@ class InstalledBootTests(unittest.TestCase):
         self.assertNotIn("cdrom", " ".join(cmd))
         self.assertEqual(cmd[cmd.index("-nic") + 1], "none")
 
+    def test_only_installed_guests_get_boot_options_from_the_firmware(self):
+        key = "type=11,value=io.systemd.stub.kernel-cmdline-extra="
+        for options in (boot.SERIAL, boot.SCREEN):
+            cmd = boot.qemu_command("x.raw", "code", "private", "tcg", installed=True,
+                                    options=options)
+            value = cmd[cmd.index("-smbios") + 1]
+            self.assertTrue(value.startswith(key))
+            # QEMU reads a doubled comma as one.
+            self.assertNotIn(",", value[len(key):].replace(",,", ""))
+            self.assertEqual(value[len(key):].replace(",,", ","), options)
+        # The last console is /dev/console, where systemd and the prompts write.
+        self.assertTrue(boot.SERIAL.startswith("console=ttyS0,115200n8 loglevel"))
+        self.assertIn("console=ttyS0,115200n8 console=tty0 ", boot.SCREEN)
+        for usb in (False, True):
+            self.assertNotIn("-smbios", boot.qemu_command("x", "code", "private", "tcg", usb=usb))
+
+    def test_every_disk_type_is_the_only_disk_and_starts_first(self):
+        for bus, devices in boot.BUSES.items():
+            cmd = boot.qemu_command("/x,y.raw", "code", "private", "tcg", installed=True, bus=bus)
+            pairs = list(zip(cmd, cmd[1:]))
+            for device in devices:
+                self.assertIn(("-device", device), pairs)
+            disks = [word for flag, word in pairs if flag == "-drive" and "x,,y.raw" in word]
+            self.assertEqual(len(disks), 1)
+            self.assertIn("snapshot=on", disks[0])
+            self.assertEqual("if=virtio" in disks[0], bus == "virtio")
+            self.assertEqual(sum("bootindex=0" in word for word in cmd), bus != "virtio")
+
     def test_reject_bad_inputs_before_copy_or_vm(self):
         with tempfile.TemporaryDirectory() as tmp, patch.object(vm, "guest") as guest:
             path = Path(tmp) / "wrong.raw"

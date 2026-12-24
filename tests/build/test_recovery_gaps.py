@@ -111,12 +111,24 @@ class Enrollment(unittest.TestCase):
         self.state = folder / "var/lib/softwareos/account"
         self.state.parent.parent.mkdir(parents=True)
         self.mounts, self.prompts = [], 0
+        self.fstab, self.block = folder / "fstab", folder / "block"
+        self.fstab.write_text("/dev/mapper/root / ext4 ro 0 0\nPARTUUID=aa-1 /var ext4 rw 0 2\n"
+                              "PARTUUID=aa-2 /home ext4 rw 0 2\ntmpfs /tmp tmpfs rw 0 0\n")
+        self.connect("sda1", "aa-1")
+        self.connect("sda2", "aa-2")
+        self.connect("dm-0", "")
         self.machine, self.cmdline = MACHINE, "ro softwareos.login"
         self.euid, self.mounted, self.tty = 0, True, True
         self.fail_rename = False
         # Errors for a full or read-only /var: creating the missing folder, creating the
         # staging folder inside it, and the nth fsync.
         self.folder_error = self.staging_error = self.full_after = None
+
+    def connect(self, name, uuid):
+        """One entry of /sys/class/block as the kernel writes it."""
+        (self.block / name).mkdir(parents=True)
+        (self.block / name / "uevent").write_text(
+            f"DEVNAME={name}\nDISKSEQ=1\n" + (f"PARTN=1\nPARTUUID={uuid}\n" if uuid else ""))
 
     def provision(self):
         original_read, original_rename = Path.read_text, Path.rename
@@ -174,10 +186,13 @@ class Enrollment(unittest.TestCase):
 
         staging = SimpleNamespace(TemporaryDirectory=temporary)
         with patch.object(identity, "STATE", self.state), \
+                patch.object(identity, "FSTAB", self.fstab), \
+                patch.object(identity, "BLOCK", self.block), \
                 patch.object(Path, "read_text", read), patch.object(Path, "rename", rename), \
                 patch.object(Path, "mkdir", mkdir), \
                 patch.object(identity, "tempfile", staging), \
-                patch.object(identity, "shutil", SimpleNamespace(copyfile=copyfile)), \
+                patch.object(identity, "shutil", SimpleNamespace(copyfile=copyfile,
+                                                                 rmtree=shutil.rmtree)), \
                 patch.object(identity, "subprocess", SimpleNamespace(run=run)), \
                 patch.object(identity, "password", password), \
                 patch.object(identity.os, "geteuid", return_value=self.euid), \
@@ -218,8 +233,8 @@ class Enrollment(unittest.TestCase):
         self.assertEqual(self.prompts, 2)
         self.assertEqual((self.state / "shadow").read_text(), SHADOW)
         self.assertEqual(self.mounts, [self.bind()])
-        # Leftover staging folders are ignored, not removed.
-        self.assertEqual((stale / "shadow").read_text(), "live:$y$stale:20000::::::\n")
+        # The hash of a password that was never used does not stay on the disk.
+        self.assertEqual([path.name for path in self.state.parent.iterdir()], ["account"])
 
     def test_refuses_before_prompting_writing_or_mounting(self):
         cases = {"euid": [1000], "cmdline": ["ro", "ro softwareos.login=0"],
@@ -235,6 +250,27 @@ class Enrollment(unittest.TestCase):
                         self.provision()
                     self.assertEqual((self.prompts, self.mounts), (0, []))
                     self.assertFalse(self.state.parent.exists())
+
+    def test_a_second_disk_from_the_same_image_is_refused(self):
+        """Both disks have the same partition IDs, so /var and /home may be on different ones."""
+        for uuid in ("aa-1", "aa-2"):
+            for enrolled in (True, False):
+                with self.subTest(uuid=uuid, enrolled=enrolled):
+                    self.setUp()
+                    if enrolled:
+                        self.provision()
+                    before = (self.prompts, len(self.mounts))
+                    self.connect("sdb1", uuid)
+                    with self.assertRaisesRegex(RuntimeError, "Another SoftwareOS disk"):
+                        self.provision()
+                    self.assertEqual((self.prompts, len(self.mounts)), before)
+                    self.assertEqual(self.state.exists(), enrolled)
+                    shutil.rmtree(self.block / "sdb1")
+                    self.provision()
+        # Other disks do not matter, even if they share an ID with each other.
+        for name in ("sdc1", "sdd1"):
+            self.connect(name, "bb-1")
+        self.provision()
 
     def test_full_or_read_only_var_fails_closed_and_enrolls_after_repair(self):
         """On a new disk the folder for the account is the first write, so a full or read-only

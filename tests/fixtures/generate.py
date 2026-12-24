@@ -68,6 +68,14 @@ def verify_scene(folder, env):
         raise ValueError("Expected a 480 by 270 PNG render")
 
 
+def verify(folder):
+    with tempfile.TemporaryDirectory(dir=folder) as home:
+        env = dict(os.environ, HOME=home, XDG_CONFIG_HOME=home, XDG_CACHE_HOME=home,
+                   XDG_DATA_HOME=home, WIRESHARK_CONFIG_DIR=home)
+        verify_capture(folder, env)
+        verify_scene(folder, env)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--verify", action="store_true", help="also run TShark and Blender")
@@ -75,11 +83,7 @@ def main():
     folder = generate(ROOT / "out/p01")
     print(f"P01 inputs in {folder}", flush=True)
     if args.verify:
-        with tempfile.TemporaryDirectory(dir=folder) as home:
-            env = dict(os.environ, HOME=home, XDG_CONFIG_HOME=home, XDG_CACHE_HOME=home,
-                       XDG_DATA_HOME=home, WIRESHARK_CONFIG_DIR=home)
-            verify_capture(folder, env)
-            verify_scene(folder, env)
+        verify(folder)
         print("P01 application checks passed")
 
 

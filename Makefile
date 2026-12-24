@@ -12,10 +12,11 @@ unavailable := $(foreach pair,$(pending),$(firstword $(subst :, ,$(pair))))
 
 .PHONY: help setup prerequisites check check-plan format lint test build clean vm vm-selector vm-graphics vm-hardening vm-blender vm-wireshark smoke graphics-test resolve iso rebuild-check $(unavailable)
 .PHONY: bench fixtures fixtures-verify image vm-image installer-preview vm-installer progress
-.PHONY: login-image vm-state
+.PHONY: login-image vm-state vm-recovery vm-performance vm-hardware hardware-iso
 
 help:
-	@echo "Installed VM: image vm-image installer-preview vm-installer login-image vm-state"
+	@echo "Hardware: hardware-iso vm-hardware"
+	@echo "Installed VM: image vm-image installer-preview vm-installer login-image vm-state vm-recovery vm-performance"
 	@echo "Update README: progress"
 	@echo "Development: bench setup check check-plan format lint test build clean vm vm-selector vm-graphics vm-hardening vm-blender vm-wireshark smoke graphics-test resolve iso rebuild-check"
 	@echo "Application fixtures: fixtures fixtures-verify"
@@ -92,6 +93,12 @@ vm-wireshark:
 vm-graphics:
 	$(PYTHON) tests/vm/selector.py --graphics
 
+vm-hardware:
+	$(PYTHON) tests/vm/selector.py --graphics --hardware
+
+hardware-iso:
+	$(PYTHON) tests/fixtures/hardware_iso.py
+
 resolve:
 	$(PYTHON) build/resolve.py
 
@@ -116,6 +123,12 @@ login-image:
 
 vm-state:
 	$(PYTHON) tests/vm/state.py
+
+vm-recovery:
+	$(PYTHON) tests/vm/recovery.py $(CASES)
+
+vm-performance:
+	$(PYTHON) tests/vm/installed_smoke.py
 
 rebuild-check:
 	$(PYTHON) build/image.py --compare

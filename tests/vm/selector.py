@@ -51,7 +51,8 @@ def screen(proc, folder, label, expected, timeout, *, last_line=False):
     while time.monotonic() < deadline:
         request(proc, "screendump", filename=frame.name, format="png")
         text = subprocess.check_output(
-            ["tesseract", str(frame), "stdout", "-l", "eng", "--psm", "6"],
+            ["tesseract", str(frame), "stdout", "-l", "eng", "--psm",
+             "4" if label == "ready" else "6"],
             text=True, stderr=subprocess.DEVNULL, timeout=15,
         )
         frame.with_suffix(".txt").write_text(text)
@@ -60,6 +61,8 @@ def screen(proc, folder, label, expected, timeout, *, last_line=False):
         if label == "availability":
             normalized = normalized.replace("wnavailable - missing packages",
                                             "unavailable - missing packages")
+        if label in ("hardware", "display"):
+            normalized = normalized.replace("harduare report", "hardware report")
         if "not ready" in normalized or "selection disabled" in normalized:
             raise RuntimeError(f"selector unavailable, see {frame}")
         if "graphics failed" in normalized:
@@ -113,19 +116,57 @@ def exercise(proc, folder, graphics=False):
         screen(proc, folder, "keyboard", ["ready", "reload requested"], 25)
 
 
-def run(graphics=False):
+def usb_copy(iso, checksum, folder, size=16_000_000_000):
+    if iso.stat().st_size > size:
+        raise ValueError("image exceeds virtual USB capacity")
+    media = folder / "usb.raw"
+    with iso.open("rb") as source, media.open("xb") as target:
+        shutil.copyfileobj(source, target, 8 * 1024 * 1024)
+    if boot.digest(media) != checksum:
+        raise ValueError("USB payload mismatch")
+    with media.open("r+b") as target:
+        target.truncate(size)
+    return media
+
+
+def hardware_checks(proc, folder):
+    for key, label, timeout in (("h", "hardware", 90), ("d", "display", 160)):
+        keys(proc, key, "ret")
+        if key == "d":
+            screen(proc, folder, "watch", ["displays for 60 seconds"], 20)
+        screen(proc, folder, label, ["hardware report", "enter to return"], timeout)
+        text = (folder / f"{label}.txt").read_text().lower()
+        if "unreadable" in text:
+            raise RuntimeError("hardware report was unreadable")
+        # The session copy is reported after the last line of the summary. A
+        # first-page screenshot alone cannot show whether saving succeeded.
+        for page in range(2, 11):
+            if "next page" not in text:
+                break
+            keys(proc, "ret")
+            name = f"{label}-{page}"
+            screen(proc, folder, name, [f"{page} of", "enter to return"], 15)
+            text = (folder / f"{name}.txt").read_text().lower()
+        if "session copy" not in text:
+            raise RuntimeError(f"missing evidence of a saved {label} report")
+        keys(proc, "q", "ret")
+        screen(proc, folder, label + "-closed", ["ready", "report closed"], 20)
+
+
+def run(graphics=False, hardware=False):
     iso = Path(os.environ["ISO"]).resolve()
     checksum = boot.verify_iso(iso, os.environ["ISO_SHA256"])
     rom, template = boot.firmware(os.getenv("OVMF_CODE"), os.getenv("OVMF_VARS"))
     if "eng" not in subprocess.check_output(["tesseract", "--list-langs"], text=True).splitlines():
         raise RuntimeError("install the Tesseract English model for console checks")
-    root = Path("out/g01" if graphics else "out/u01").resolve()
+    root = Path("out/h01" if hardware else "out/g01" if graphics else "out/u01").resolve()
     root.mkdir(parents=True, exist_ok=True)
     folder = Path(tempfile.mkdtemp(prefix="run-", dir=root))
     print(f"Selector evidence: {folder}", flush=True)
     nvram = folder / "OVMF_VARS.fd"
     shutil.copyfile(template, nvram)
-    command = boot.qemu_command(iso, rom, nvram, os.getenv("ACCEL", "tcg"))
+    media = usb_copy(iso, checksum, folder) if hardware else iso
+    command = boot.qemu_command(media, rom, nvram, os.getenv("ACCEL", "tcg"), usb=hardware)
     command[command.index("stdio")] = "file:serial.log"
     command.extend(["-qmp", "stdio"])
     report = {
@@ -140,6 +181,8 @@ def run(graphics=False):
         ) as proc:
             try:
                 exercise(proc, folder, graphics)
+                if hardware:
+                    hardware_checks(proc, folder)
                 report["status"] = "passed"
             finally:
                 proc.terminate()
@@ -158,7 +201,9 @@ def run(graphics=False):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--graphics", action="store_true", help="also exercise the labwc session")
+    parser.add_argument("--hardware", action="store_true", help="virtual USB and H01 report screens")
     try:
-        run(parser.parse_args().graphics)
+        args = parser.parse_args()
+        run(args.graphics, args.hardware)
     except (KeyError, OSError, ValueError, RuntimeError, subprocess.SubprocessError) as error:
         sys.exit(f"Selector VM failed: {error}")

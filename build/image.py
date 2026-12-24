@@ -6,6 +6,7 @@ import argparse
 from datetime import datetime, timezone
 import os
 from pathlib import Path
+import re
 import shlex
 import shutil
 import subprocess
@@ -15,6 +16,8 @@ import tempfile
 
 from resolve import LOCK, OUT, PROFILE, ROOT, digest, package_roots, resolve, verify_file
 from applications import selected
+
+HARDWARE_TOOLS = ("hardware.py", "hardware_console.py", "hardware_summary.py")
 
 
 def live_manifests():
@@ -101,6 +104,11 @@ def install_session(profile, bindir):
     catalog.mkdir(parents=True)
     for manifest in live_manifests():
         shutil.copyfile(manifest, catalog / manifest.name)
+    tools = root / "usr/lib/softwareos"
+    tools.mkdir(parents=True, exist_ok=True)
+    for name in HARDWARE_TOOLS:
+        shutil.copyfile(ROOT / "tools" / name, tools / name)
+        (tools / name).chmod(0o644)
 
 
 def stage(worker, packages, bindir):
@@ -135,7 +143,27 @@ def inventory(iso, packages):
     return listing
 
 
-def build(lock):
+def install_test_inputs(profile, inputs):
+    """Add inert, generated data only to a separately named private test ISO."""
+    folder = profile / "airootfs/usr/share/softwareos/fixtures"
+    folder.mkdir(parents=True)
+    checksums = []
+    if not inputs:
+        raise ValueError("empty test inputs")
+    for name, data in sorted(inputs.items()):
+        if not re.fullmatch(r"[a-z0-9][a-z0-9_.-]{0,79}", name) or not data:
+            raise ValueError("invalid test input")
+        path = folder / name
+        path.write_bytes(data)
+        path.chmod(0o644)
+        checksums.append(f"{digest(path)}  {name}\n")
+    with (profile / "profiledef.sh").open("a") as stream:
+        stream.write('\niso_name="softwareos-hardware-test"\n')
+        stream.write("airootfs_image_tool_options=('-zlz4' -E 'ztailpacking')\n")
+    return "".join(checksums)
+
+
+def build(lock, *, test_inputs=None):
     day = datetime.fromisoformat(lock["snapshot"]["core"]["date"]).replace(tzinfo=timezone.utc)
     folder = Path(tempfile.mkdtemp(prefix="build-", dir=OUT))
     print(f"Building in {folder}, see build.log", flush=True)
@@ -152,6 +180,8 @@ def build(lock):
     subprocess.run(["cc", "-Wall", "-Wextra", "-Werror", ROOT / "tests/graphics/window.c",
                     "-o", bindir / "softwareos-window", *shlex.split(gtk)], check=True)
     stage(worker, lock["packages"], bindir)
+    if test_inputs is not None:
+        checksums = install_test_inputs(worker / "profile", test_inputs)
     with (folder / "build.log").open("wb") as log:
         subprocess.run(command, cwd=folder, check=True, stdout=log, stderr=subprocess.STDOUT)
     artifacts = folder / "artifacts"
@@ -160,6 +190,8 @@ def build(lock):
     iso, = artifacts.glob("softwareos-*-x86_64.iso")
     listing = inventory(iso, lock["packages"])
     (artifacts / "pkglist.x86_64.txt").write_bytes(listing)
+    if test_inputs is not None:
+        (artifacts / "fixtures.sha256").write_text(checksums)
     shutil.copyfile(LOCK, artifacts / LOCK.name)
     (artifacts / "selector.sha256").write_text(
         "".join(f"{digest(bindir / name)}  usr/bin/{name}\n" for name in SESSION_PROGRAMS)

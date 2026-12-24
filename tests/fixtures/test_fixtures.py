@@ -11,9 +11,27 @@ import unittest
 from unittest.mock import patch
 
 import generate
+import hardware_iso
 
 
 class FixtureTests(unittest.TestCase):
+    def test_private_image_receives_only_verified_data(self):
+        with tempfile.TemporaryDirectory() as base, patch.object(generate, "ROOT", Path(base)):
+            with patch.object(generate, "verify", side_effect=ValueError("bad render")):
+                with self.assertRaisesRegex(ValueError, "bad render"):
+                    hardware_iso.verified_inputs()
+
+            def verify(folder):
+                (folder / "scene.blend").write_bytes(b"project")
+                (folder / "unexpected").write_bytes(b"private")
+
+            with patch.object(generate, "verify", side_effect=verify):
+                data = hardware_iso.verified_inputs()
+            self.assertEqual(set(data), {"scene.blend", "traffic.pcap"})
+            self.assertEqual(data["scene.blend"], b"project")
+            self.assertEqual(hashlib.sha256(data["traffic.pcap"]).hexdigest(),
+                             generate.DIGESTS["traffic.pcap"])
+
     def test_identical_inputs_in_independent_directories(self):
         with tempfile.TemporaryDirectory() as base:
             first = generate.generate(Path(base))

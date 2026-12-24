@@ -5,6 +5,22 @@ SPDX-License-Identifier: CC-BY-4.0
 
 # SoftwareOS progress
 
+## H01 · Live hardware preparation
+
+**In progress on 23 December 2026** · Codex integrated the three [Opus handoffs](docs/handoffs/H01-live.md#opus-review) on `h01/live-hardware` from `c324351`. The reviewed remote commits are `eb5ab58`, `7adf411` and `7b1ca8c`. The two expected failures in the edge-case branch are resolved in the integration. All 27 focused tests passed, including peripheral firmware fallback, a shared filename across devices and a USB display behind a PCI controller.
+
+The lock contains 503 verified packages with 493 live, SHA-256 `47f176097f346c243d21f427a3d69240c3cd201bab6c0e8f8de059e4423a859b`. The additional firmware packages, WHENCE and Mesa's Vulkan drivers use the existing snapshot. The maintainer approved the download of the drivers on 24 December. See [ADR 0011](docs/adr/0011.md) and the [physical test sheet](docs/hardware/qualification.md). No physical test has been performed.
+
+**Alternate application** · In the isolated `out/h01/alternate-sicTte/` checkout the single-entry calculator catalog used 270 packages, 259 live. The ISO with SHA-256 `add2a1e27ef2c16e5d4f4504550244f57495a35e6879ed4ca8e0b852fe72bb15` passed inspection. Two launches calculated 123 + 456 = 579 and returned to the selector. The virtual USB graphics and report run passed in `out/h01/run-fuy4vyt8/` within that checkout. It used the earlier formatter draft and checks the shared lifecycle only.
+
+**Private inputs** · The first P01 attempt couldn't locate the unpacked Blender modules. Setting the extracted resource directory fixed the reader setup. TShark checked all three frames and filter matches 1 and 3. Blender reopened the seven-object project and rendered the three expected colors. See `out/p01/run-er__e5sb/`. Only the project and synthetic capture go into the private hardware image.
+
+**Review fixes** · On 24 December Codex went on a long rest and the maintainer gave Opus the lead. Opus fixed the [four review findings](docs/handoffs/H01-live-review.md#outcomes) on `h01/live-ready`. Applications fall back to software rendering when the GPU fails, and the GPU with the display renders. A failed H or D shows its cause, and the summary prints the values that the sheet asks for. No second person has reviewed these fixes. `make check` passed 740 Python tests, with 2 expected failures and 1 opt-in skip, and 54 Rust tests. The independent checks passed, and so did REUSE lint for 281 files.
+
+**Graphics on more PCs** · Later on 24 December, on `i02/installed-fixes`. The image includes Mesa's Vulkan drivers, because OpenGL needs one on NVIDIA cards from 2018 on. With them, Blender drew its project through Vulkan on this computer's Intel GPU, in a sandbox without a display. A desktop that runs without a screen is now started again in software, where an application would have run invisibly. The check gave the right answer for the image's labwc in one failing and two working setups, and all 8 faults planted in it were caught. No second person has reviewed this. `make graphics-test` passed its twelve starts on this computer with the check active. `make check` and `make build` passed 776 Python tests, with 1 opt-in skip, and 56 Rust tests. The independent checks passed, and so did REUSE lint for 285 files.
+
+**Hardware test image** · The image built from `049f653` has SHA-256 `d276144e5520b63d0c5ef097b6879ad1b32594a06b457b91934a1779dad6d862`. It passed its checksums and inspection. On 24 December it completed `make vm-hardware` as a virtual USB drive with UEFI and KVM, in `out/h01/run-eowgyzob/` of the worktree `/home/alice/softwareos-opus-i02-fixes`. The menu, twelve compositor starts and every page of H and D passed. The I01 suite passed on it too, with 20 switches between Blender and Wireshark. The guests have no render node, so both runs cover software rendering only. Two earlier images are not to be used: `5600b8e7…` has no Vulkan drivers, and `39679e2a…` never booted. No physical test has been performed.
+
 ## D03 · Installed login and persistence
 
 **Passed on 23 December 2026** · Codex reviewed Opus's `41ef015` in a separate checkout, verified the published `origin/d03/user-state` revision and merged it locally with `origin/main` at `b64e800`. See [the original store evidence](#d03--preference-state--opus), [integration handoff](docs/handoffs/D03.md#integration-response) and [ADR 0010](docs/adr/0010.md). The isolated store review ran 312 Python tests with one skip, passed 38 Rust tests and 36 alternate-catalog tests with the optional Arch query ignored, and passed REUSE for 221 files. See `out/d03/review.log`.
@@ -462,6 +478,12 @@ One clean `make check` run took 1.30 seconds with a largest child peak RSS of 18
 
 S01 covered workspace checks only. At its completion B01, C01 and P01 became dependency-ready.
 
+## H01 · Virtual USB boot
+
+**Partial check on 23 December 2026** · At `c324351` the I01 live ISO measured 2,278,014,976 bytes. Its copy matched SHA-256 `e71e54f851ff768412c7f20cb72335eb84bfcb99f7103e94a7a5d544b5d9e8ac` before padding with zeros to 16,000,000,000 bytes. QEMU presented the resulting sparse file as a read-only removable USB drive on an emulated xHCI controller. OVMF booted from USB and the live selector displayed both installed entries. No physical drive was accessed.
+
+The automated run did not pass. Tesseract read “Wireshark” as “Uireshark”. After visually checking the menu, I stopped the guest before the graphics step. See the private `out/h01/usb-llkmb_z2/` directory for `report.json`, `serial.log`, `ready.png`, `ready.txt` and `check.log`. The separate `make check` suite passed with 337 Python tests passing, one optional skip, 40 Rust tests passing and one optional query ignored. H01 remains open for a hardware-ready image and a physical graphics, hotplug and file workflow run.
+
 ## H01 · Hardware evidence report · Opus
 
 **22 December 2026** on `h01/hardware-evidence` from `8185c04`, following the brief in Codex's D01 handoff. [The report](tools/hardware.py) reads PCI IDs, bound and DRM drivers, declared and installed firmware, KMS cards and connectors, EDID and boot options from sysfs and procfs. It also reads the kernel log when that is permitted. `--watch` records DRM uevents and connector changes during a hotplug window. `--renderer` asks Mesa through EGL, in a child process, for each render node's OpenGL ES renderer. Each finding has a fixed severity and a category: unsupported, problem, missing-evidence or note. That keeps evidence the report could not observe separate from unsupported hardware. EDID serial numbers, DMI serials and disk UUIDs are never recorded. No application is named. The [handoff](docs/handoffs/H01.md) gives the interface, every finding code and the requests for Codex.
@@ -604,14 +626,74 @@ S01 covered workspace checks only. At its completion B01, C01 and P01 became dep
 
 ## I02 · Recovery test runner · Opus
 
-**24 December 2026** on `i02/deployment-record`, a self-identified gap. I02 asks for data recovery tests, and the recovery matrix only proposed them. [The runner](tests/vm/recovery.py) sets up an account, preferences and a project on a private copy of a login disk, then restores or damages further copies while no guest runs, boots them and compares the user's files byte for byte. **No guest has run it yet**, so it is not I02 evidence.
+**24 December 2026** on `i02/deployment-record`, a self-identified gap. I02 asks for data recovery tests, and the recovery matrix only proposed them. [The runner](tests/vm/recovery.py) sets up an account, preferences and a project on a private copy of a login disk, then restores or damages further copies while no guest runs, boots them and compares the user's files byte for byte.
+
+**Passed in guests on 24 December 2026** — All five cases passed on the first attempt, 16:04 to 16:14, with KVM on private copies of the saved D03 disk. The user's files were identical every time, and the serial logs show the intended cause of each refusal. See `out/i02/recovery-jdzzy7d0/`. Two gaps were confirmed on real screens. After a refused boot the screen shows only the firmware's logo, because messages go only to the serial port. The restart prompt says that no disk was changed, although an installed system does change its disk.
 
 **Cases** — The old home on a fresh disk must ask for a new password and keep the files. Another VM UUID must give no login, and the original one must still work. One changed bit in the hash tree and one changed digit of the boot file's root hash must each stop the boot before `/var` or `/home` is mounted. A home without its superblock must give no login and work again after an offline repair.
 
-**On real disks, without a guest** — All five cases ran on private copies of the saved 20 GiB D03 disks, with a stand-in for each guest. The deployment check named exactly the damage each case made, the erased home was repaired and the user's files were identical every time. The runner's patterns also match the serial logs of four saved D03 boots and the D01 refusal.
+**On real disks, before the guest run** — All five cases ran on private copies of the saved 20 GiB D03 disks, with a stand-in for each guest. The deployment check named exactly the damage each case made, the erased home was repaired and the user's files were identical every time. The runner's patterns also match the serial logs of four saved D03 boots and the D01 refusal.
 
 **Unit evidence** — 20 new tests run whole recovery runs on small disks with real ext4 file systems and a stand-in for the QEMU monitor. All 69 faults planted in scratch copies of the runner were caught, 4 of them after stricter tests.
 
 `make check-plan`, `make lint`, `make test` and `make build` passed 723 Python tests (20 new, with 4 expected failures and the opt-in live EGL test skipped) and 40 Rust tests, with the optional Arch query ignored. `python3 -B tests/build/independent.py` passed 38 Rust tests. REUSE lint found 274 of 274 files compliant.
 
-**Gaps** — The first guest run, a Makefile target and the full `/var`, recorded ext4 error and installer retry checks are open. The [handoff](docs/handoffs/I02-recovery-runner.md) lists what the first run can still show. I02 remains open.
+**Gaps** — A Makefile target and the full `/var`, recorded ext4 error and installer retry checks are open. See the [handoff](docs/handoffs/I02-recovery-runner.md). I02 remains open.
+
+## I02 · Installed performance runner · Opus
+
+**24 December 2026** on `i02/performance-runner` from `7a0d93e`, a self-identified gap. I02 asks for the installed performance suite, but the live runner adds its files through an overlay that an installed disk does not have. [The runner](tests/vm/installed_smoke.py) runs the unchanged live suite on a private copy of a login disk. It places the suite's files in the home folder between two boots and reads the results while the guest runs, from a copy of the home partition with its journal applied.
+
+**Passed in a guest on 24 December 2026** — The second attempt passed in 641 seconds with KVM on the saved D03 disk, as long as the saved live run. It made 21 launches and 20 switches with one interrupted launch, one boot and one selector process. The files were unchanged after every launch and after the power-off, and memory use at the selector did not grow. See the [results](docs/installation/performance-run.md#first-guest-run) and `out/i02/performance-kg6bp1ow/`. These are guest results on one development disk, not PC performance.
+
+**Failed first attempt** — Tesseract left out the button row of a complete save dialog, because an installed system lists more volumes beside it. The shared reader now reads a screen a second time, in a mode for scattered text, when an expected word is missing.
+
+**Before the guest run** — The runner went from the saved 20 GiB D03 disk to its report, with a stand-in that replayed the screens and files of the saved live I01 run. All 22 launches gave the order and file digests of the live run, and the files were unchanged after the power-off. The reading step also worked on copies of 14 disks that real guests left without a clean shutdown, one of which a plain read could not open.
+
+**Found** — The recovery runner started without Tesseract's English model and would have failed only in the guest. It now stops at once. The shared monitor class could lose a reply that arrives together with an event. That is fixed in `tests/vm/apps.py`. See the [handoff](docs/handoffs/I02-performance-runner.md).
+
+**Unit evidence** — 22 new tests run the whole suite on small disks with real ext4 file systems and stand-ins for the guest and both applications. All 79 faults planted in scratch copies were caught, 5 of them after stricter tests. The recovery runner's 69 faults were caught again.
+
+`make check-plan`, `make lint`, `make test` and `make build` passed 748 Python tests (25 new, with 4 expected failures and the opt-in live EGL test skipped) and 40 Rust tests, with the optional Arch query ignored. `python3 -B tests/build/independent.py` passed 38 Rust tests. REUSE lint found 277 of 277 files compliant.
+
+**Gaps** — A Makefile target and the sampler controls that a live and installed pair needs to be comparable. An installed guest shows function and trends, not PC performance. I02 remains open until H01 has passed on a PC.
+
+## I02 · Fixes for installed systems · Opus
+
+**24 December 2026** on `i02/installed-fixes`, which starts from `h01/live-ready` with `i02/performance-runner` merged in. The settings and recovery documents listed problems of an installed system and left them to Codex. Codex rests, the maintainer gave Opus the lead, and most of them are fixed. No second person has reviewed this.
+
+- **Login** — The prompt returns after any number of exits, and no key ends the first-boot setup. Before, six quick presses of Ctrl+D took away the only login until a restart, and one Ctrl+C at the password question did the same.
+- **Messages** — Failed services, the restart prompt, a kernel panic and the reason for a refused account appear on the screen. Before, they went to a serial port that most PCs do not have.
+- **Disk check** — `/var` and `/home` are checked before each mount, and errors that ext4 has recorded are repaired. A new error makes the file system read-only.
+- **Disk types** — The boot file has the drivers for NVMe, USB and eMMC disks and for RAID controllers. The kernel already had those for virtio and SATA.
+- **Two disks** — While a second disk from the same image is connected, the login is refused. Before, `/var` could come from one disk and `/home` from the other.
+- **Smaller ones** — The restart prompt no longer claims that no disk was changed. An interrupted first-boot setup no longer leaves a password hash behind.
+
+**Guests** — All nine cases of `make vm-recovery` passed on 24 December on a login disk built from `049f653`. Every refused start named its reason on the screen, and the disk started as an NVMe, SATA and USB disk. `make vm-state` and `make vm-performance` passed on the same disk, with 20 switches in 652 seconds. `make vm-image` and `make vm-installer` passed on the storage-check disk of the same image. The old disk stayed without a login after 30 quick exits.
+
+**Sheet of the pair** — The [deployment record](docs/installation/deployment-record.md#sheet-for-i02) asks for these values. Two cells are empty, so this pair is not known-good.
+
+| Value | Login disk | Storage-check disk |
+| --- | --- | --- |
+| Date and source revision | 24 December 2026, `049f653` | Same |
+| Build folder | `out/d03/build-9o0dvn16` | `out/d01/build-_nkhb94w` |
+| ISO SHA-256 | `d276144e5520b63d0c5ef097b6879ad1b32594a06b457b91934a1779dad6d862` | Same |
+| Lock SHA-256 | `47f176097f346c243d21f427a3d69240c3cd201bab6c0e8f8de059e4423a859b` | Same |
+| Kernel | 7.3.8-arch1-1 | Same |
+| Inventory comparison | `MATCH`, 493 packages | `MATCH`, 493 packages |
+| Size report, disk size and root space used | `OK`, 20480 MiB, 6228.6 of 8192 MiB | `OK`, 20480 MiB, 6228.6 of 8192 MiB |
+| Disk SHA-256, unused | `f14b73bd93b4f06da3b58d8d4d386fcdbeba774f83f2bba8629ddaa2d8f3b720` | `087ac63c1c83c5ef04b646cb2756b7bfc5e876263f26f079f81b1137eabcd0fc` |
+| Root hash | `73cb45b3930abdbf682c4ecadbdb38c14e4f5db3d1fe3ea3e3a119152cc7940c` | `6cc4c902b1b18d5ae0e4cc7ca0b84d6bf40889cf4804bebef29ceaeec50bdf3f` |
+| Boot file SHA-256 | `a8912efb94c6489f97314105bf4bee7db15a765076e6674e43b16cc576969c2a` | `c0dea47fa105be3817d36adb4cbea4d0562eef7dd0ef5683ed3f861004c77245` |
+| Loader SHA-256 | `8245e32af44f780fbc3738222f108a18da35fac8e30a7cc4879428b8346d7554` | `c0234961c71400843ddfd58c5cfa3ca49f9e87414ab8a874265e0f06a725cdd8` |
+| Deployment check verdict | `CONSISTENT` | `CONSISTENT` |
+| D01, D02 and D03 runs | D03 `out/d03/run-8728578c` | D01 `out/d01/run-sk3xyixd`, D02 `out/d02/run-vk6oqm98` |
+| H01 result | | |
+| I02 performance and recovery runs | `out/i02/performance-nrn53jfa`, `out/i02/recovery-rrfazzpw` | Not applicable |
+| Where the images and reports are kept | Private `out/` of the worktree `/home/alice/softwareos-opus-i02-fixes`, on a second disk | Same |
+| Checked by, not the builder | | |
+
+
+**Tests** — `make check` and `make build` passed 775 Python tests, with 1 opt-in skip, and 54 Rust tests. The independent checks passed, and so did REUSE lint for 285 files. All 79 planted faults were caught, 5 of them after stricter tests.
+
+**Gaps** — No physical disk or PC has been tried. Whether an installed system keeps a small log after a restart is a privacy choice for the maintainer. See the [handoff](docs/handoffs/I02-installed-fixes.md). I02 remains open.

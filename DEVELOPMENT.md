@@ -49,6 +49,8 @@ Run `make setup` before the first build and after a lockfile change. It fetches 
 | `make vm-installer` | Exercise five refusal or interruption cases and a complete VM installation |
 | `make login-image` | Build a private D03 disk with authenticated login from the audited ISO |
 | `make vm-state` | Check two independent installs, authenticated reboots and home storage recovery |
+| `make hardware-iso` | Build a private reference test image with verified read-only workflow inputs |
+| `make vm-hardware` | Boot the live ISO on a simulated 16 GB USB stick, exercise graphics and check both reports through their final page |
 | `make progress` | Refresh the README bar from the release dependencies |
 | `make clean` | Clear the local Cargo target directory, keeping image and evidence files under `out/` |
 
@@ -200,6 +202,33 @@ python3 -B tests/vm/candidate.py "$SMOKE_RUN" "$HARDENING_RUN"
 
 This creates a private directory under `out/i01/`. Run `sha256sum -c SHA256SUMS` from inside it. The archive excludes mutable disks and firmware. It may contain local paths, screenshots, process details and generated work. Keep it private. Public media require [release review](docs/RELEASING.md).
 
+## H01 live hardware checks
+
+Use a private ISO built with the [locked profile](#b02-locked-live-image). For a full physical test of the reference workflows, use a disconnected disposable build worker with the trusted [P01 readers](tests/fixtures/README.md#generate-and-verify) on PATH. Run `make hardware-iso` as the ordinary builder. It regenerates the P01 inputs, verifies the capture, renders and reopens the project and packs only the two data files. Temporary homes isolate the readers' settings. The generated project can contain build paths. Keep the output private.
+
+The `softwareos-hardware-test-*` image uses LZ4 for faster test builds. Its fixture inventory is `fixtures.sha256` beside the ISO. The public build path `make iso` retains the upstream compression settings and omits these inputs. A different catalog may use its own workflow data. The selector and hardware probes do not depend on the reference readers.
+
+Verify `SHA256SUMS` and run `python3 -B tests/build/inspect_iso.py "$ARTIFACTS"` against the trusted local artifacts directory before the VM check. Inspection compares the exact test files, hashes, owner and permissions and rejects test data on ordinary images. Use the [U01 tools](#u01-live-selector), space for a sparse 16,000,000,000-byte file and a fresh OVMF variable store.
+
+```sh
+# Licensed under GPL-3.0-or-later
+make vm-hardware ISO="$ISO" ISO_SHA256="$ISO_SHA256" ACCEL=kvm
+```
+
+The runner verifies the copied payload before extending the file and attaches it read-only on an emulated USB controller. It accepts no destination argument. Under `out/h01/run-*/` retain the command, serial log, report and screen captures. The test exercises the catalog, the graphics lifecycle, opening both reports and returning to the menu. A VM without accelerated graphics can legitimately show failed hardware findings. Only a physical machine can qualify H01.
+
+On the live tty1 selector, type a letter and press Enter.
+
+| Key | Action |
+| --- | --- |
+| H | Show the hardware report and per-device renderer probes. Photograph the report pages for the test record. |
+| D | Watch displays for 60 seconds. Disconnect and reconnect an external display once during that interval, allowing time for detection between changes. Wait for the report. |
+| G | Check the compositor and test window. Returning to the selector tests cleanup. This alone cannot verify GPU acceleration. |
+
+Use Enter for the next page and Q followed by Enter to leave the report early. The latest JSON for each action is private to the live account at `/run/user/1000/softwareos-hardware.json` and `/run/user/1000/softwareos-display.json`. These files disappear when the session runtime is removed. The console does not export files to another disk. Record the ISO digest and photograph the necessary pages before shutting down. Keep raw hardware evidence private.
+
+Use the [physical checklist and result sheet](docs/hardware/qualification.md) to record hardware, monitor and application evidence. Confirm the active display and accelerated application renderer refer to the GPU under test. A spare GPU with a working render node does not establish that the display used it. If a connector cannot report a hotplug event, record that limitation and arrange a second test on a suitable port. Keep the ticket open while required evidence is missing.
+
 ## D01 installed disk
 
 Use a disconnected [B02 worker](#b02-locked-live-image) with working subordinate IDs. Install Bubblewrap, erofs-utils, e2fsprogs, cryptsetup, mtools, systemd-ukify with its Python dependencies, OpenSSL and sbsigntools in the worker. Keep at least 30 GiB free for scratch files. Use a filesystem supporting sparse files and extended attributes. Follow the B02 inspection procedure first. Supply the audited local ISO and its trusted SHA-256. The builder checks the digest, package inventory and selected catalog. Never process an untrusted ISO.
@@ -213,6 +242,8 @@ make vm-image DISK="$DISK" DISK_SHA256="$DISK_SHA256" ACCEL=tcg
 Set `DISK` and `DISK_SHA256` from the first command's output before running the second. The builder creates a new 20 GiB sparse regular file in a private `out/d01/build-*/` directory. It accepts a size in whole MiB through `DISK_MIB` (18178–65536). It has no destination argument. No sudo, host mounts, loop devices or host EFI updates are needed. Keep the build report, GPT readback and public test certificate with the disk. The test signing key is temporary. See [ADR 0008](docs/adr/0008.md) for the trust boundary and state layout.
 
 Use the [B01 OVMF pair](#boot-as-an-ordinary-user) and optionally `ACCEL=kvm`. The runner hashes a private copy and checks its GPT. The first guest must demonstrate a verified read-only root and write a file as UID 1000 on the separate home filesystem. After shutdown the runner flips one bit in the copy, starts with fresh variables and requires an explicit dm-verity corruption report for data block zero and a kernel panic. A timeout or a generic boot failure fails the test. The original stays unchanged. Retain the serial logs, QEMU diagnostics and successful report in `out/d01/run-*/`. Discard failed builds and temporary media with the worker. No login, installer, rollback or physical hardware qualification is part of this check.
+
+An installed disk shows its messages on the screen and names no serial port. The runners add `console=ttyS0,115200n8` for one boot through the virtual firmware (`SERIAL` and `SCREEN` in [`boot.py`](tests/vm/boot.py)). For a VM of your own with a serial log, copy the `-smbios` option from the `command.txt` that a [recovery run](docs/handoffs/I02-recovery-runner.md) saves for each boot. It has no effect with Secure Boot on.
 
 ## D02 installer preview
 
@@ -244,6 +275,18 @@ make vm-state DISK="$DISK" DISK_SHA256="$DISK_SHA256" ACCEL=kvm
 The [login image](docs/adr/0010.md) replaces the automatic D01 storage check. Only use the new disk with `vm-state`. The runner performs two D02 installs. Each receives a separate firmware UUID and variable store. It enrolls a disposable password on tty1, tests a wrong password, signs in as `live`, toggles order with O, selects a number and pins that entry with P. Press Enter after each command. It powers off and signs in again with the same VM identity. A maintenance guest checks the saved preferences and a synthetic project, fills the guest home partition, remounts it read-only and verifies successful writes after recovery.
 
 Keep `out/d03/build-*/build.json`, `out/d03/run-*/report.json`, serial logs and screenshots private. The report requires two different identity digests. Inspect the failed phase if there is no report. Start each retry with fresh targets. Never use personal passwords, attach both clones to one normal boot or publish enrolled disks. The automated test passwords are discarded. For an interactive development VM, boot a fresh copy of the login image alone with a unique persistent firmware UUID, a private OVMF variable store, a VGA console and no network or host disks. Preserve that UUID to log in again.
+
+## I02 installed system checks
+
+Use a disk from `make login-image` on the [D03 worker](#d03-installed-login). Both runners only read `DISK` and work on private copies. They also need e2fsprogs. Reserve the guest slot and leave the computer otherwise idle, because screens are read with time limits.
+
+```sh
+# Licensed under GPL-3.0-or-later
+make vm-recovery DISK="$DISK" DISK_SHA256="$DISK_SHA256" ACCEL=kvm
+make vm-performance DISK="$DISK" DISK_SHA256="$DISK_SHA256" ACCEL=kvm
+```
+
+The [recovery cases](docs/handoffs/I02-recovery-runner.md#cases) move, damage and repair copies of a used disk. The user's files must stay identical, and a refused start must say why on the screen. `CASES="identity disk-types"` runs only some of them. The [performance run](docs/installation/performance-run.md) is the I01 suite on an installed disk. Neither completes I02 before H01 has passed on a PC.
 
 ## A01 graphical creation
 

@@ -286,8 +286,13 @@ def alias_modules(root, release, modalias):
 
 
 def pci_parent(real):
-    return next((part for part in reversed(Path(real).parts) if PCI_ADDRESS.fullmatch(part)),
-                None)
+    for part in reversed(Path(real).parts):
+        if PCI_ADDRESS.fullmatch(part):
+            return part
+        if re.fullmatch(r"usb[0-9]+", part):
+            # The controller above this bus owns the USB port, not the DRM card.
+            break
+    return None
 
 
 def device_path(path):
@@ -482,7 +487,7 @@ def cmdline_tokens(cmdline):
     return kept
 
 
-def kernel_log(root):
+def kernel_log(root, gpu_addresses=()):
     """Extract firmware, probe and DRM failures from /dev/kmsg when the kernel allows it."""
     try:
         fd = os.open(root / "dev/kmsg", os.O_RDONLY | os.O_NONBLOCK | os.O_CLOEXEC)
@@ -515,17 +520,32 @@ def kernel_log(root):
         head, sep, body = line.partition(";")
         messages.append(body if sep and KMSG_PREFIX.fullmatch(head) else line)
     firmware_failures, probe_failures, drm_errors = {}, {}, []
+    other_devices = set()
     for message in messages:
         if match := FIRMWARE_FAILURE.search(message):
+            # Only exclude requests explicitly attributed to a different PCI
+            # function. A GPU or unattributed request for the same file wins.
+            prefix = message[:match.start()].rstrip().removesuffix(":")
+            address = prefix.split()[-1] if prefix else ""
+            if gpu_addresses and PCI_ADDRESS.fullmatch(address) and address not in gpu_addresses:
+                if match[1] not in firmware_failures:
+                    other_devices.add(match[1])
+            else:
+                if match[1] in other_devices:
+                    firmware_failures[match[1]] = int(match[2])
+                    other_devices.remove(match[1])
             firmware_failures.setdefault(match[1], int(match[2]))
         if match := PROBE_FAILURE.search(message):
             probe_failures.setdefault(match[1], int(match[2]))
         if DRM_ERROR.search(message) and len(drm_errors) < MESSAGE_LIMIT:
             drm_errors.append(clean(message))
+    failures = sorted(firmware_failures, key=other_devices.__contains__)[:MESSAGE_LIMIT]
     return {
         "status": "read", "records": len(messages),
-        "firmware_failures": [{"file": clean(name, 120), "error": code}
-                              for name, code in list(firmware_failures.items())[:MESSAGE_LIMIT]],
+        "firmware_failures": [
+            {"file": clean(name, 120), "error": firmware_failures[name],
+             **({"other_device": True} if name in other_devices else {})}
+            for name in failures],
         "probe_failures": [{"device": clean(name, 64), "error": code}
                            for name, code in list(probe_failures.items())[:MESSAGE_LIMIT]],
         "drm_errors": drm_errors,
@@ -980,6 +1000,8 @@ def analyse(report):
             "Firmware and probe failures may be missing from this report.")
     else:
         for entry in log["firmware_failures"]:
+            if entry.get("other_device"):
+                continue
             add("firmware-load-failed", entry["file"], f"Firmware load failed with "
                 f"error {entry['error']}.")
         addresses = {item["address"] for item in gpus}
@@ -1066,7 +1088,7 @@ def collect(root=Path("/"), declared=None, watch_s=0, interval_s=0.5, monitor=No
         "drm": drm_info,
         "userspace": user,
         "renderer": rendering,
-        "kernel_log": kernel_log(root),
+        "kernel_log": kernel_log(root, {gpu["address"] for gpu in gpus}),
         "hotplug": hotplug,
     }
     report["findings"] = analyse(report)

@@ -34,13 +34,14 @@ def credentials():
     return "".join(secrets.choice(string.ascii_lowercase) for _ in range(18))
 
 
-def login(folder, target, pair, accel, machine, secret, first, *, rehearsal=False):
+def login(folder, target, pair, accel, machine, secret, first, *, rehearsal=False,
+          bus="virtio"):
     folder.mkdir()
     variables = folder.parent / "private.fd"
     if first:
         shutil.copyfile(pair[1], variables)
     command = boot.qemu_command(target, pair[0], variables, accel, installed=True,
-                                persistent=not rehearsal)
+                                persistent=not rehearsal, bus=bus)
     command[command.index("-serial") + 1] = "file:serial.log"
     command += ["-uuid", machine, "-qmp", "stdio"]
     with (folder / "qemu.log").open("xb") as err, \

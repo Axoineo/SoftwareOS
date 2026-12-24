@@ -79,6 +79,9 @@ def check_overlay(iso):
             name = manifest.name
             if read(f"usr/share/softwareos/catalog/{name}") != manifest.read_bytes():
                 raise ValueError(f"catalog mismatch for {name}")
+        for name in image.HARDWARE_TOOLS:
+            if read(f"usr/lib/softwareos/{name}") != (ROOT / "tools" / name).read_bytes():
+                raise ValueError(f"hardware helper differs from checkout: {name}")
         programs = [f"usr/bin/{name}" for name in image.SESSION_PROGRAMS]
         expected = "".join(f"{hashlib.sha256(read(path)).hexdigest()}  {path}\n"
                            for path in programs)
@@ -107,6 +110,10 @@ def main_archive(data):
 
 
 def check_security(iso, filesystem, folder):
+    fixtures = iso.parent / "fixtures.sha256"
+    hardware = iso.name.startswith("softwareos-hardware-test-")
+    if hardware != fixtures.is_file():
+        raise ValueError("private image name and test data inventory disagree")
     for name in BOOT_MENUS:
         menu = subprocess.check_output(["bsdtar", "-xOf", iso, name])
         if problems := list(audit_live.boot_menu(menu)):
@@ -124,7 +131,8 @@ fsck.erofs --extract="$2" --preserve --xattrs "$1" >/dev/null && python3 -B "$3"
 '''
     result = subprocess.run(
         ["unshare", "--map-auto", "--map-root-user", "--", "bash", "-c", script, "audit",
-         filesystem, folder / "root", audit_live.__file__, early, *(p.name for p in image.live_manifests())],
+         filesystem, folder / "root", audit_live.__file__, early, fixtures if hardware else "-",
+         *(p.name for p in image.live_manifests())],
         stderr=subprocess.PIPE, text=True)
     if result.returncode:
         raise ValueError(f"live security policy\n{result.stderr.strip()}")

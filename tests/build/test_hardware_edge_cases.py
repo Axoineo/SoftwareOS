@@ -3,8 +3,7 @@
 
 """H01 report cases the main fixture tests leave out. Synthetic trees, no devices or privileges.
 
-Two tests marked expectedFailure describe report changes proposed in docs/handoffs/H01-edge-cases.md.
-When the report changes, they pass unexpectedly and the suite fails until the marks are removed.
+Regression coverage includes the two findings in docs/handoffs/H01-edge-cases.md.
 """
 
 import contextlib
@@ -360,8 +359,8 @@ class EdidLayouts(Edge):
         self.assertIsNone(info["preferred"])
 
 
-class ProposedChanges(Edge):
-    """Report gaps. The fixtures reproduce them; the expected failures describe the change."""
+class DeviceAttribution(Edge):
+    """Keep failures and display outputs attached to the right device."""
 
     def wifi_fallback(self):
         self.machine.intel()
@@ -384,7 +383,8 @@ class ProposedChanges(Edge):
     def test_fixtures_reproduce_both_gaps(self):
         report = self.wifi_fallback()
         self.assertEqual(report["kernel_log"]["firmware_failures"],
-                         [{"file": "iwlwifi-so-a0-gf-a0-90.ucode", "error": -2}])
+                         [{"file": "iwlwifi-so-a0-gf-a0-90.ucode", "error": -2,
+                           "other_device": True}])
         self.assertEqual(report["gpus"][0]["support"], "native")
         self.setUp()
         report = self.usb_display()
@@ -394,14 +394,25 @@ class ProposedChanges(Edge):
         self.assertIn("Unknown-2", {c["name"] for c in report["drm"]["connectors"]})
         self.assertEqual([gpu["address"] for gpu in report["gpus"]], ["0000:00:02.0"])
 
-    @unittest.expectedFailure
     def test_firmware_failures_of_other_devices_do_not_fail_the_gpu_report(self):
         """An Intel laptop whose Wi-Fi driver falls back to an older firmware version."""
         report = self.wifi_fallback()
         self.assertNotIn("firmware-load-failed", codes(report, "error"))
         self.assertEqual(report["status"], "passed")
 
-    @unittest.expectedFailure
+    def test_gpu_or_unattributed_failure_wins_over_peripheral_for_same_firmware(self):
+        self.machine.intel()
+        for prefix in ("i915 0000:00:02.0: ", ""):
+            gpu = prefix + "Direct firmware load for shared failed with error -5\n"
+            other = "wifi 0000:00:14.3: Direct firmware load for shared failed with error -2\n"
+            for messages in (other + gpu, gpu + other):
+                with self.subTest(messages=messages):
+                    self.machine.write("dev/kmsg", messages)
+                    report = self.report()
+                    self.assertIn("firmware-load-failed", codes(report, "error"))
+                    self.assertEqual(report["kernel_log"]["firmware_failures"],
+                                     [{"file": "shared", "error": -5}])
+
     def test_usb_display_adapter_is_reported_as_its_own_device(self):
         """A gud or DisplayLink adapter is a USB device, not the USB controller's GPU."""
         report = self.usb_display()

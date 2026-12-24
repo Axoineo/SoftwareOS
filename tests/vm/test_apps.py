@@ -4,9 +4,12 @@
 """Check the shared application VM toolkit offline, with no application named."""
 import json
 from pathlib import Path
+import select
 import shutil
+import socket
 import subprocess
 import tempfile
+import time
 import unittest
 from unittest.mock import patch
 
@@ -78,6 +81,21 @@ class SelectorTests(unittest.TestCase):
                 apps.start(None, Path("."), "x", "X")
 
 
+class MonitorTests(unittest.TestCase):
+    def test_a_reply_that_arrives_with_an_event_is_not_lost(self):
+        with tempfile.TemporaryDirectory() as tmp, socket.socket(socket.AF_UNIX) as server:
+            server.bind(tmp + "/qmp")
+            server.listen()
+            monitor = apps.Monitor(tmp + "/qmp", time.monotonic() + 5)
+            guest = server.accept()[0]
+            self.addCleanup(guest.close)
+            self.addCleanup(monitor.close)
+            guest.sendall(b'{"event": "RESET"}\n{"return": {}}\n')  # One packet
+            wait = select.select
+            with patch.object(select, "select", lambda r, w, x, _: wait(r, w, x, 0.5)):
+                self.assertEqual(apps.selector.request(monitor, "stop"), {})
+
+
 class ScreenTests(unittest.TestCase):
     def check(self, ocr, expected):
         with tempfile.TemporaryDirectory() as tmp:
@@ -98,6 +116,25 @@ class ScreenTests(unittest.TestCase):
             self.assertEqual(ocr.call_args.args[0][1], image)
             self.assertEqual((folder / "menu.txt").read_text(), "ready")
 
+    def test_a_row_skipped_by_the_first_reading_is_read_again(self):
+        readings = {"6": "Blender File View\nscene.blend\n", "11": "Cancel\n\nSave As\n"}
+        with tempfile.TemporaryDirectory() as tmp:
+            def look(expected, reject=()):
+                with (patch.object(apps.selector, "request"),
+                      patch.object(apps.subprocess, "check_output",
+                                   side_effect=lambda args, **_: readings[args[-1]]) as ocr):
+                    apps.screen(None, Path(tmp), "dialog", expected, 0, reject)
+                return ocr.call_count
+
+            self.assertEqual(look(["blender file view", "scene.blend"]), 1)
+            self.assertEqual(look(["blender file view", "scene.blend", "cancel"]), 2)
+            saved = Path(tmp, "dialog.txt").read_text()
+            self.assertEqual(saved, "\n".join(readings.values()))
+            with self.assertRaises(TimeoutError):
+                look(["cancel", "overwrite"])
+            with self.assertRaisesRegex(RuntimeError, "save as"):
+                look(["cancel"], reject=("save as",))
+
     def test_known_ocr_confusions_still_match(self):
         self.check("2 Uireshark 5.0\nInstalled - Enter starts a session", ["wireshark", "enter starts"])
         self.check("Jireshark closed", ["wireshark closed"])
@@ -114,6 +151,14 @@ class ScreenTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             Path(tmp, "ready.txt").write_text("1 Blender\n2 Uireshark 5.0.0-1\n")
             self.assertEqual(apps.listed_number(Path(tmp), "ready", "Wireshark"), "2")
+
+    def test_menu_number_may_be_read_twice_but_not_differently(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            Path(tmp, "ready.txt").write_text("1 Blender 5.3\n2 Wireshark\n\n1 Blender\n\n5.3\n")
+            self.assertEqual(apps.listed_number(Path(tmp), "ready", "Blender"), "1")
+            Path(tmp, "ready.txt").write_text("1 Blender 5.3\n\n7 Blender\n")
+            with self.assertRaisesRegex(RuntimeError, "one numbered"):
+                apps.listed_number(Path(tmp), "ready", "Blender")
 
 
 class DiskTests(unittest.TestCase):

@@ -13,6 +13,8 @@ Changed paths: `docs/installation/live-settings.md`, `tests/build/test_installed
 
 ## Findings and requests for Codex
 
+**Update, 24 December 2026** — Items 1, 2 and 4 are fixed on [`i02/installed-fixes`](I02-installed-fixes.md), and both expected failures are gone. Item 3 is still open. Item 4 was wrong about the disk drivers: the kernel has those for virtio and SATA built in. NVMe, USB and eMMC were missing.
+
 1. **The only console can end.** The installed tty1 loses the live restart policy together with automatic login. Six exits of `agetty` within ten seconds stop it, and no other console exists. Proposed change in `install_login()`: write `login.conf` with the live values as well.
 
    ```ini

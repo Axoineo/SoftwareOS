@@ -179,7 +179,8 @@ class Synthetic(Reports):
                 "Findings: 0 unsupported, 0 problem, 1 missing-evidence, 0 note",
                 "  info missing-evidence kernel-log-unavailable kernel: Kernel log not read",
                 "PCI: 1 device, 1 display controller; DRM available",
-                "GPU 0000:00:02.0 [8086:1912] rev 06, VGA compatible controller, boot VGA",
+                "CPU: Example CPU",
+                "GPU 0000:00:02.0 [8086:1912] subsystem 1d05:1100 rev 06, boot VGA, VGA",
                 "  driver i915 (native), KMS card1, render renderD129, runtime active",
                 "  firmware for i915: 1 of 2 declared files present",
                 "  Mesa OpenGL iris, crocus, Vulkan none",
@@ -193,7 +194,30 @@ class Synthetic(Reports):
             self.assertIn(expected, out)
         self.assertNotIn("Report problems", out)
         self.assertNotIn("more lines", out)
-        self.assertIn(f"tool {report['tool']['sha256'][:12]}", out)
+        self.assertIn(f"Tool SHA256 {report['tool']['sha256']}", lines)
+
+    def test_result_sheet_values_survive_the_console_width(self):
+        report = self.reference()
+        report["system"]["dmi"].update(bios_vendor="Example BIOS", bios_date="01/02/2026")
+        gpu = report["gpus"][0]
+        gpu.update(vendor_name="Vendor " * 8, device_name="Device " * 8)
+        gpu["reported_versions"] = {
+            "vbios_version": "113-D4300100-100", "ce_fw_version": "0x00000000",
+            **{f"part{number:02d}_fw_version": f"0x{number:08x}" for number in range(1, 13)}}
+        _, out = self.summarize(report, 76, 144)  # As hardware_console.py asks
+        self.assertIn(f"Tool SHA256 {report['tool']['sha256']}", out.splitlines())
+        text = " ".join(out.split())
+        for expected in ("BIOS Example BIOS 1.02 (01/02/2026)", "CPU: Example CPU",
+                         "[8086:1912] subsystem 1d05:1100 rev 06, boot VGA, VGA compatible",
+                         "kernel reports 14 firmware versions: part01 0x00000001, part02",
+                         "part12 0x0000000c, vbios_version 113-D4300100-100"):
+            self.assertIn(expected, text)
+        self.assertNotIn("ce 0x", text)
+        gpu["reported_versions"] = {f"{number:02d}" * 20: "9" * 80 for number in range(64)}
+        self.assertIn("...", self.summarize(report, 76, 144)[1])
+        gpu["reported_versions"] = {"ce_fw_version": "0x0", "me_fw_version": 7}
+        self.assertIn("  kernel reports 2 firmware versions\n",
+                      self.summarize(report, 76, 144)[1])
 
     def test_failing_report_orders_errors_before_warnings_and_info(self):
         report = self.failing()
@@ -648,7 +672,7 @@ class TerminalControl(Reports):
         self.assertEqual(verdict, "PASSED")
         self.assertIn("\\x1b]0;owned\\x07\\x1b[2J\\x9b31m\\x0d\\x08\\x00\\u202e\\u200b\\ufeff"
                       "\\U0001f600\\x7f", out)
-        self.assertIn("VGA compatible controller, Soci\\xe9t\\xe9, boot VGA", out)
+        self.assertIn("boot VGA, VGA compatible controller, Soci\\xe9t\\xe9", out)
 
     def test_control_characters_in_keys_never_reach_output(self):
         report = self.reference()
@@ -701,8 +725,7 @@ class Privacy(Reports):
         report["hotplug"]["uevents"] = f"unavailable: {EMAIL}"
         verdict, out = self.summarize(report, 240, 1000)
         self.assertEqual(verdict, "PASSED")
-        self.assertPrivate(out, MAC.upper(), MAC.replace(":", "-"), digest[:12],
-                           report["tool"]["sha256"][12:24])
+        self.assertPrivate(out, MAC.upper(), MAC.replace(":", "-"), digest[:12])
         self.assertIn("Boot options: i915.enable_psr=0 nomodeset video=HDMI-A-1:<email> "
                       "video=DP-1:1920x1080@59.94", out)
         for placeholder in ("serial: <redacted>", "S/N=<redacted>", "Serial Number <redacted>",

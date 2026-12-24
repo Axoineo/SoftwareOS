@@ -5,7 +5,7 @@
 # Restart prompt for emergency and rescue mode. Never evaluates input.
 trap '' INT QUIT TSTP HUP
 printf '\nSoftwareOS stopped because a system service failed.\n'
-printf 'Unsaved work in this live session is lost on restart. No disk was changed.\n'
+printf 'Unsaved work is lost on restart.\n'
 printf 'Press Enter to restart.\n'
 read -r _ || sleep 30
 exec /usr/bin/systemctl --force reboot
