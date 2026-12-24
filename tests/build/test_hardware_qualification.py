@@ -13,11 +13,15 @@ import unittest
 ROOT = Path(__file__).resolve().parents[2]
 DOC = ROOT / "docs/hardware/qualification.md"
 sys.path.insert(0, str(ROOT / "tests/fixtures"))
+sys.path.insert(0, str(ROOT / "tools"))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 import generate  # noqa: E402  P01 input digests
+import hardware_summary  # noqa: E402
+import test_hardware_summary as reports  # noqa: E402  Synthetic reports only
 
 LINK = re.compile(r"\]\(([^)\s]+)\)")
 # Columns that the blank sheet fills in advance: row labels and fixed expectations.
-LABELS = {"Field", "Watch", "Step", "File", "Content check"}
+LABELS = {"Field", "Where to read it", "Watch", "Step", "File", "Content check"}
 
 
 def anchors(path):
@@ -108,6 +112,27 @@ class Checklist(unittest.TestCase):
                                                f"template: {name} = {cell}")
         self.assertGreater(checked, 50)
         self.assertTrue("No physical results are recorded here yet." in self.text)
+
+    def test_every_line_the_sheet_names_is_on_the_live_screen(self):
+        case = reports.Reports()
+        case.setUp()
+        self.addCleanup(case.doCleanups)
+        report = case.reference()
+        report["gpus"][0]["reported_versions"] = {"me_fw_version": "0x1"}
+        _, lines = hardware_summary.summarize(report, 76, 144)
+        sheet = section(self.text, "Result sheet")
+        named = re.findall(r"\b[Ll]ines? `([^`]+)`", sheet)
+        self.assertEqual(set(named), {"Tool SHA256", "Machine", "Kernel", "CPU", "GPU", "driver",
+                                      "firmware for", "kernel reports", "renderer", "Hotplug"})
+        for name in named:
+            self.assertTrue(any(line.strip().startswith(name) for line in lines), name)
+        self.assertTrue(any(" connected, " in line for line in lines))
+        fields = [row for header, rows in tables(sheet) if "Where to read it" in header
+                  for row in rows]
+        self.assertGreater(len(fields), 14)
+        for field, where, _ in fields:
+            self.assertRegex(where, r"^(H, line `|Image build|Firmware settings|Your own note)",
+                             field)
 
     def test_virtual_and_fixture_evidence_never_qualify(self):
         evidence = next(rows for header, rows in tables(section(self.text, "What counts as "

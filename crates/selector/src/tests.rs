@@ -54,6 +54,21 @@ fn screen(supervisor: &Supervisor, notice: &str) -> String {
 }
 
 #[test]
+fn a_notice_keeps_the_end_of_the_last_lines() {
+    let log = "Traceback\n  File \"a.py\", line 3\n\tvalue = \x1b[31mread()\nOSError: \u{e9}\n";
+    assert_eq!(last_lines(log.as_bytes(), 1), "OSError: ");
+    assert_eq!(
+        last_lines(log.as_bytes(), 3),
+        "File \"a.py\", line 3 value = [31mread() OSError: "
+    );
+    let long = "x".repeat(400) + " the cause";
+    let kept = last_lines(long.as_bytes(), 2);
+    assert_eq!(kept.len(), 250);
+    assert!(kept.ends_with("x the cause"));
+    assert_eq!(last_lines(b"", 2), "");
+}
+
+#[test]
 fn preferences_reorder_available_choices_without_changing_their_launch_state() {
     let mut items = catalog().unwrap();
     items.reverse();

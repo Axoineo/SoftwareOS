@@ -34,13 +34,16 @@ fn main() -> Result<()> {
     // verified the file is root-owned, not writable by others and owned by its package.
     let mut program = Command::new(app.executable);
     program.env_clear();
-    let (ending, stray) = graphics::session(
+    let (ending, stray, software) = graphics::session(
         Path::new("/run/user/1000"),
         Path::new("/home/live"),
         labwc,
         program,
     )?;
     let mut notice = ending.describe(app.name);
+    if software {
+        notice.push_str(&format!(", {}", graphics::SOFTWARE));
+    }
     if stray > 0 {
         notice.push_str(&format!(", {stray} leftover processes stopped"));
     }

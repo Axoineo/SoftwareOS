@@ -5,7 +5,7 @@ SPDX-License-Identifier: CC-BY-4.0
 
 # H01 physical qualification
 
-H01 closes when a physical PC passes the qualified graphics and file workflows on the selected profile, with unsupported devices and GPU limitations recorded. See [the backlog](../../SoftwareOS/backlog.json) and the [H01 handoff](../handoffs/H01.md#closing-h01). This page is the procedure and a blank result sheet. **No physical results are recorded here yet.** Fill in a copy only with values measured on the machine.
+H01 closes when a physical PC passes the qualified graphics and file workflows on the selected profile, with unsupported devices and GPU limitations recorded. See [the backlog](../../SoftwareOS/backlog.json) and the [H01 handoff](../handoffs/H01.md#closing-h01). This page is the procedure and a blank result sheet. **No physical results are recorded here yet.** Fill in a copy only with values measured on the machine. The sheet says where to read each value.
 
 ## What counts as evidence
 
@@ -56,32 +56,32 @@ Copy this section for each machine. Leave a cell empty until measured. Write `no
 
 ### Run
 
-| Field | Value |
-| --- | --- |
-| Evidence class: physical, VM or development host | |
-| Date | |
-| Operator role, not name | |
-| ISO name and SHA-256 | |
-| Profile and lock SHA-256 | |
-| `tools/hardware.py` SHA-256 from the report | |
-| `tools/hardware_summary.py` SHA-256, if used | |
-| Report files kept, private path | |
+| Field | Where to read it | Value |
+| --- | --- | --- |
+| Evidence class: physical, VM or development host | Your own note | |
+| Date | Your own note | |
+| Operator role, not name | Your own note | |
+| ISO name and SHA-256 | Image build | |
+| Profile and lock SHA-256 | Image build | |
+| `tools/hardware.py` SHA-256 from the report | H, line `Tool SHA256` | |
+| `tools/hardware_summary.py` SHA-256 | Image build. Not on the screen. | |
+| Photos kept, private path | Your own note. The report file cannot leave the live system. | |
 
 ### Machine
 
-| Field | Value |
-| --- | --- |
-| Vendor and model | |
-| BIOS vendor, version and date | |
-| UEFI word size | |
-| Secure Boot state as found | |
-| CPU model | |
-| Memory | |
-| USB port and media used | |
+| Field | Where to read it | Value |
+| --- | --- | --- |
+| Vendor and model | H, line `Machine` | |
+| BIOS vendor, version and date | H, line `Machine` | |
+| UEFI word size | H, line `Kernel` | |
+| Secure Boot state as found | Firmware settings. Not on the screen. | |
+| CPU model | H, line `CPU` | |
+| Memory | Firmware settings. Not on the screen. | |
+| USB port and media used | Your own note | |
 
 ### GPUs
 
-One row per display controller in the report.
+One row per display controller in the report. Read them from H, line `GPU` and the line `driver` below it.
 
 | PCI address | [vendor:device] | Subsystem | Revision | Name | Boot VGA | Driver | Support | KMS cards | Render nodes |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -89,11 +89,15 @@ One row per display controller in the report.
 
 ### Firmware
 
+Read the files from H, line `firmware for`. The live user may not read the kernel log, so write `n/a` for load failures. Only some drivers publish versions. If the line `kernel reports` is missing, write `n/a`.
+
 | PCI address | Module | Declared files | Present files | Load failures in kernel log | Versions the driver reports |
 | --- | --- | --- | --- | --- | --- |
 | | | | | | |
 
 ### Renderer
+
+Read the report's columns from H, line `renderer` below each GPU. The last column comes from the application itself.
 
 | PCI address | Render node | EGL renderer from the report | OpenGL ES version | Hardware or software | OpenGL renderer the creation application reports |
 | --- | --- | --- | --- | --- | --- |
@@ -101,11 +105,15 @@ One row per display controller in the report.
 
 ### Displays
 
+Read each display from H, in the line that says `connected`. The first mode shown is the preferred one. The report does not record the mode in use, so read it from the monitor's own menu.
+
 | Connector | Monitor manufacturer, product and model name from EDID | EDID valid | Preferred mode | Mode in use | Enabled |
 | --- | --- | --- | --- | --- | --- |
 | | | | | | |
 
 ### Hotplug
+
+Read the counts from D, line `Hotplug`, and the times from the lines below it. Whether the picture came back is your own observation.
 
 | Watch | Connector | Unplug seen at | Replug seen at | DRM uevents | Status changes | Display restored | Report verdict |
 | --- | --- | --- | --- | --- | --- | --- | --- |

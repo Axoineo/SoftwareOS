@@ -41,6 +41,39 @@ fn compositor(session: &std::ffi::OsStr, has_render_node: bool) -> Command {
     labwc
 }
 
+/// Added to a notice when labwc only started without the GPU.
+pub const SOFTWARE: &str = "GPU failed so software rendering was used";
+
+/// Time for logind to take back the compositor's devices.
+const DEVICE_RELEASE: Duration = Duration::from_millis(400);
+
+/// Start labwc and wait for its socket. The flag tells whether the GPU had to be left out.
+///
+/// A GPU can offer a render node that Mesa cannot use. wlroots only chooses software
+/// rendering by itself when there is no render node, so labwc exits before it creates a socket.
+fn start_labwc(labwc: &mut Command, dir: &Path) -> Result<(Owned, bool)> {
+    let socket = dir.join("wayland-0");
+    let attempt = |labwc: &mut Command| {
+        let mut compositor = Owned::start(labwc, dir)?;
+        until(|| {
+            compositor.running()?;
+            Ok(fs::metadata(&socket)
+                .is_ok_and(|m| m.file_type().is_socket())
+                .then_some(()))
+        })?;
+        Ok(compositor)
+    };
+    match attempt(labwc) {
+        Err(error) if !labwc.get_envs().any(|(name, _)| name == "WLR_RENDERER") => {
+            eprintln!("{error}, trying software rendering");
+            std::thread::sleep(DEVICE_RELEASE);
+            let _ = fs::remove_file(&socket);
+            attempt(labwc.env("WLR_RENDERER", "pixman")).map(|compositor| (compositor, true))
+        }
+        started => started.map(|compositor| (compositor, false)),
+    }
+}
+
 struct Owned(Child);
 
 impl Owned {
@@ -118,20 +151,14 @@ fn trial(
     case: Case,
     delay: Duration,
     (mut labwc, mut fixture): (Command, Command),
-) -> Result<()> {
+) -> Result<bool> {
     let _primary = claim(dir)?;
     fs::write(
         dir.join("rc.xml"),
         include_str!("../../../tests/graphics/rc.xml"),
     )?;
     labwc.arg("-C").arg(dir);
-    let mut compositor = Owned::start(&mut labwc, dir)?;
-    until(|| {
-        compositor.running()?;
-        Ok(fs::metadata(dir.join("wayland-0"))
-            .is_ok_and(|m| m.file_type().is_socket())
-            .then_some(()))
-    })?;
+    let (mut compositor, software) = start_labwc(&mut labwc, dir)?;
     let mut window = Owned::start(
         fixture
             .env("WAYLAND_DISPLAY", "wayland-0")
@@ -180,7 +207,7 @@ fn trial(
             return Err(Error::other("labwc did not stop cleanly"));
         }
     }
-    Ok(())
+    Ok(software)
 }
 
 fn scope_named(unit: &str) -> Result<PathBuf> {
@@ -233,12 +260,13 @@ impl Ending {
 /// Run one application under a private labwc until either exits, then leave the scope
 /// holding only this process. The caller supplies a reviewed program. Its
 /// environment is replaced. Both start without a shell and with no inherited input.
+/// Returns the ending, the number of stopped helpers and whether the GPU was left out.
 pub fn session(
     runtime: &Path,
     home: &Path,
     labwc: Command,
     program: Command,
-) -> Result<(Ending, usize)> {
+) -> Result<(Ending, usize, bool)> {
     session_in(&scope_named(APP_SCOPE)?, runtime, home, labwc, program)
 }
 
@@ -248,7 +276,7 @@ fn session_in(
     home: &Path,
     mut labwc: Command,
     mut program: Command,
-) -> Result<(Ending, usize)> {
+) -> Result<(Ending, usize, bool)> {
     if !others(procs)?.is_empty() {
         return Err(Error::other("application scope is not empty"));
     }
@@ -261,13 +289,7 @@ fn session_in(
             include_str!("../../../tests/graphics/rc.xml"),
         )?;
         labwc.arg("-C").arg(&dir);
-        let mut compositor = Owned::start(&mut labwc, &dir)?;
-        until(|| {
-            compositor.running()?;
-            Ok(fs::metadata(dir.join("wayland-0"))
-                .is_ok_and(|m| m.file_type().is_socket())
-                .then_some(()))
-        })?;
+        let (mut compositor, software) = start_labwc(&mut labwc, &dir)?;
         let child = program
             .env_clear()
             .env("HOME", home)
@@ -311,14 +333,14 @@ fn session_in(
             }
             compositor.exit()?;
         }
-        Ok(ending)
+        Ok((ending, software))
     })();
     // Direct children have been reaped. Try both cleanup steps even when
     // startup failed or the compositor exited unexpectedly.
     let helpers = stop_helpers(procs);
     let runtime = fs::remove_dir_all(&dir);
     match (result, helpers, runtime) {
-        (Ok(ending), Ok(count), Ok(())) => Ok((ending, count)),
+        (Ok((ending, software)), Ok(count), Ok(())) => Ok((ending, count, software)),
         (Err(err), Ok(_), Ok(())) => Err(err),
         (session, helpers, runtime) => {
             let mut errors = Vec::new();
@@ -355,12 +377,22 @@ fn stop_helpers(procs: &Path) -> Result<usize> {
     Ok(stray.len())
 }
 
+/// Run the twelve trials. Returns whether the GPU was left out.
 pub fn run(
     base: &Path,
     first_hold: Duration,
     commands: impl Fn() -> (Command, Command),
-) -> Result<()> {
-    let procs = scope()?;
+) -> Result<bool> {
+    run_in(&scope()?, base, first_hold, commands)
+}
+
+fn run_in(
+    procs: &Path,
+    base: &Path,
+    first_hold: Duration,
+    commands: impl Fn() -> (Command, Command),
+) -> Result<bool> {
+    let mut software = false;
     let cases =
         std::iter::repeat_n(Case::Close, 10).chain([Case::KillWindow, Case::KillCompositor]);
     for (i, case) in cases.enumerate() {
@@ -368,22 +400,25 @@ pub fn run(
         let dir = base.join(format!("softwareos-g01-{}-{i}", std::process::id()));
         DirBuilder::new().mode(0o700).create(&dir)?;
         let delay = if i == 0 { first_hold } else { Duration::ZERO };
-        let result = trial(&dir, case, delay, commands());
+        let (mut labwc, window) = commands();
+        if software {
+            labwc.env("WLR_RENDERER", "pixman");
+        }
+        let result = trial(&dir, case, delay, (labwc, window));
         fs::remove_dir_all(dir)?;
-        result?;
-        let remaining = fs::read_to_string(&procs)?;
+        software |= result?;
+        let remaining = fs::read_to_string(procs)?;
         if remaining.trim() != std::process::id().to_string() {
             return Err(Error::other(
                 "unexpected processes remain in graphics scope",
             ));
         }
-        // Allow logind to release the compositor's devices before the next trial.
         if !first_hold.is_zero() {
-            std::thread::sleep(Duration::from_millis(400));
+            std::thread::sleep(DEVICE_RELEASE);
         }
     }
     println!("12 trials passed, no remaining children");
-    Ok(())
+    Ok(software)
 }
 
 #[cfg(test)]
@@ -481,14 +516,14 @@ mod tests {
     #[test]
     fn a_closed_application_stops_its_compositor_and_cleans_up() -> Result<()> {
         let (base, procs) = sandbox("close")?;
-        let (ending, stray) = session_in(
+        let result = session_in(
             &procs,
             &base,
             &base,
             fake_compositor("60"),
             program("exit 0"),
         )?;
-        assert_eq!((ending, stray), (Ending::Closed, 0));
+        assert_eq!(result, (Ending::Closed, 0, false));
         assert_eq!(fs::read_dir(&base)?.count(), 1, "runtime directory removed");
         fs::remove_dir_all(base)
     }
@@ -542,7 +577,7 @@ time.sleep(60)",
     #[test]
     fn an_application_crash_is_reported_not_hidden() -> Result<()> {
         let (base, procs) = sandbox("crash")?;
-        let (ending, _) = session_in(
+        let (ending, ..) = session_in(
             &procs,
             &base,
             &base,
@@ -557,7 +592,7 @@ time.sleep(60)",
     #[test]
     fn a_compositor_crash_ends_the_application() -> Result<()> {
         let (base, procs) = sandbox("compositor")?;
-        let (ending, _) = session_in(
+        let (ending, ..) = session_in(
             &procs,
             &base,
             &base,
@@ -574,9 +609,79 @@ time.sleep(60)",
         let home = base.join("home");
         DirBuilder::new().mode(0o700).create(&home)?;
         let check = r#"test -z "$SECRET" && test "$PWD" = "$HOME" && test "$WAYLAND_DISPLAY" = wayland-0 && test -S "$XDG_RUNTIME_DIR/wayland-0" && test "$QT_QPA_PLATFORM" = wayland && test "$PATH" = /usr/bin && test ! -t 0"#;
-        let (ending, _) = session_in(&procs, &base, &home, fake_compositor("60"), program(check))?;
+        let (ending, ..) = session_in(&procs, &base, &home, fake_compositor("60"), program(check))?;
         assert_eq!(ending, Ending::Closed);
         fs::remove_dir_all(base)
+    }
+
+    /// Notes each start. Without software rendering it fails like labwc on a GPU that Mesa
+    /// cannot use, and leaves a file where the next start needs its socket.
+    fn labwc_without_gpu(software_works: bool) -> Command {
+        let mut cmd = Command::new("/usr/bin/python3");
+        cmd.env_clear().args([
+            "-c",
+            "import os, signal, socket, sys, time
+renderer = os.environ.get('WLR_RENDERER', 'gpu')
+with open('../starts', 'a') as log:
+    log.write(renderer + ' ')
+if renderer != 'pixman' or sys.argv[1] != 'true':
+    open('wayland-0', 'w').close()
+    sys.exit('unable to create renderer')
+signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
+s = socket.socket(socket.AF_UNIX)
+s.bind('wayland-0')
+time.sleep(60)",
+            &software_works.to_string(),
+        ]);
+        cmd
+    }
+
+    #[test]
+    fn an_application_still_starts_when_the_gpu_fails() -> Result<()> {
+        let (base, procs) = sandbox("no-gpu")?;
+        let labwc = labwc_without_gpu(true);
+        let result = session_in(&procs, &base, &base, labwc, program("exit 0"))?;
+        assert_eq!(result, (Ending::Closed, 0, true));
+        assert_eq!(fs::read_to_string(base.join("starts"))?, "gpu pixman ");
+        fs::remove_dir_all(base)
+    }
+
+    #[test]
+    fn software_rendering_is_tried_only_once() -> Result<()> {
+        for (name, starts) in [("neither", "gpu pixman "), ("forced", "pixman ")] {
+            let (base, procs) = sandbox(name)?;
+            let mut labwc = labwc_without_gpu(false);
+            if name == "forced" {
+                labwc.env("WLR_RENDERER", "pixman");
+            }
+            let error = session_in(&procs, &base, &base, labwc, program("exit 0")).unwrap_err();
+            assert!(error.to_string().contains("exited early"), "{error}");
+            assert_eq!(fs::read_to_string(base.join("starts"))?, starts);
+            fs::remove_dir_all(base)?;
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn the_graphics_check_reports_and_remembers_a_failed_gpu() -> Result<()> {
+        let window = "touch painted; until test -e close; do sleep 0.02; done";
+        for (name, forced, starts) in [
+            ("check-gpu", false, format!("gpu {}", "pixman ".repeat(12))),
+            ("check-forced", true, "pixman ".repeat(12)),
+        ] {
+            let (base, procs) = sandbox(name)?;
+            let software = run_in(&procs, &base, Duration::ZERO, || {
+                let mut labwc = labwc_without_gpu(true);
+                if forced {
+                    labwc.env("WLR_RENDERER", "pixman");
+                }
+                (labwc, program(window))
+            })?;
+            assert_eq!(software, !forced);
+            assert_eq!(fs::read_to_string(base.join("starts"))?, starts);
+            fs::remove_dir_all(base)?;
+        }
+        Ok(())
     }
 
     #[test]

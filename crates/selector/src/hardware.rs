@@ -1,9 +1,11 @@
 // SPDX-FileCopyrightText: Copyright © 2026 Axoineo
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-use super::in_scope;
+use super::{in_scope, last_lines};
 use std::io::{self, BufRead, Write};
+use std::os::unix::process::ExitStatusExt;
 use std::path::Path;
+use std::process::Output;
 
 const HELPER: &str = "/usr/lib/softwareos/hardware_console.py";
 const PAGE: usize = 16;
@@ -33,9 +35,19 @@ pub fn show(input: &mut impl BufRead, out: &mut impl Write, watch: bool) -> io::
         action,
     ])?;
     if !result.status.success() {
-        return Err(io::Error::other("Hardware report could not run"));
+        return Err(failure(&result));
     }
     display(input, out, &result.stdout)
+}
+
+/// Say why the helper failed. The live system has no shell to look any further.
+fn failure(result: &Output) -> io::Error {
+    let status = match result.status.signal() {
+        Some(15) => "stopped by the 150 second limit".into(),
+        _ => result.status.to_string(),
+    };
+    let detail = last_lines(&result.stderr, 3);
+    io::Error::other(format!("{status} {detail}").trim_end().to_string())
 }
 
 fn display(input: &mut impl BufRead, out: &mut impl Write, bytes: &[u8]) -> io::Result<()> {
@@ -78,6 +90,24 @@ fn display(input: &mut impl BufRead, out: &mut impl Write, bytes: &[u8]) -> io::
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_failed_helper_names_its_cause() {
+        let run = |program: &str, args: &[&str]| {
+            let output = std::process::Command::new(program).args(args).output();
+            failure(&output.unwrap()).to_string()
+        };
+        let code = "raise ValueError('x' * 300 + ' no such card \x1b[2J')";
+        let message = run("/usr/bin/python3", &["-IBc", code]);
+        assert!(message.starts_with("exit status: 1 "), "{message}");
+        assert!(message.ends_with(" no such card [2J"), "{message}");
+        assert!(message.len() < 280, "{message}");
+        assert_eq!(run("/usr/bin/sh", &["-c", "exit 3"]), "exit status: 3");
+        assert_eq!(
+            run("/usr/bin/sh", &["-c", "kill -TERM $$"]),
+            "stopped by the 150 second limit"
+        );
+    }
 
     #[test]
     fn report_is_paged_and_quit_does_not_feed_a_launch() {

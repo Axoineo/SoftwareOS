@@ -29,4 +29,5 @@ fn main() -> Result<()> {
         window.env_clear();
         (labwc, window)
     })
+    .map(drop)
 }

@@ -46,6 +46,7 @@ GPU_LIMIT = 8
 CONNECTOR_LIMIT = 64
 SHOWN_DISPLAYS = 8
 FIRMWARE_LIMIT = 4
+VERSION_LIMIT = 32
 TRANSITION_LIMIT = 10
 LIST_LIMIT = 16
 PROBLEM_LIMIT = 100
@@ -99,6 +100,7 @@ SOFTWARE_RENDERER = re.compile(r"llvmpipe|softpipe|swrast|lavapipe|SwiftShader",
 CODE = re.compile(r"[a-z0-9][a-z0-9-]{0,63}")
 SPACE = re.compile(r"\s")
 SHA256 = re.compile(r"[0-9a-f]{64}")
+ZERO = re.compile(r"(0x)?0+")
 IDENTIFIERS = (
     (re.compile(r"\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b", re.I),
      "<uuid>"),
@@ -372,20 +374,22 @@ def evidence_lines(fields, report):
             "fixture": "FIXTURE report from synthetic files, not from a machine"}.get(
         source, "report of unrecorded origin")
     out.append((0, f"Evidence: {kind}; schema {SCHEMA}; collected "
-                f"{safe(collected, 40) if collected else 'at an unrecorded time'}; tool "
-                f"{digest[:12] if digest else 'unknown'}", 3))
+                f"{safe(collected, 40) if collected else 'at an unrecorded time'}", 3))
+    out.append((0, f"Tool SHA256 {digest or 'unknown'}", 3))  # One line at the console's width
     system = fields.get(report, "system", "object", "system") or {}
     dmi = fields.get(system, "dmi", "object", "system.dmi") or {}
-    machine = " ".join(safe(value, 60) for key in ("sys_vendor", "product_name")
-                       if (value := fields.get(dmi, key, "text", f"system.dmi.{key}")
-                           if key in dmi else None))
-    bios = fields.get(dmi, "bios_version", "text", "system.dmi.bios_version") \
-        if "bios_version" in dmi else None
-    date = fields.get(dmi, "bios_date", "text", "system.dmi.bios_date") \
-        if "bios_date" in dmi else None
-    out.append((0, f"Machine: {machine or 'not recorded'}" +
-                (f", BIOS {safe(bios, 40)}" if bios else "") +
-                (f" ({safe(date, 20)})" if date else ""), 2))
+
+    def named(*keys):
+        """Join the strings that this PC's firmware provides."""
+        values = [fields.get(dmi, key, "text", f"system.dmi.{key}") for key in keys if key in dmi]
+        return " ".join(safe(value, 60) for value in values if value)
+
+    machine, bios, date = named("sys_vendor", "product_name"), \
+        named("bios_vendor", "bios_version"), named("bios_date")
+    out.append((0, f"Machine: {machine or 'not recorded'}" + (f", BIOS {bios}" if bios else "") +
+                (f" ({date})" if date else ""), 3))
+    cpu = fields.get(system, "cpu_model", "text", "system.cpu_model")
+    out.append((0, f"CPU: {safe(cpu) if cpu else 'not recorded'}", 2))
     kernel = fields.get(report, "kernel", "object", "kernel") or {}
     release = fields.get(kernel, "release", "text", "kernel.release")
     efi = fields.get(kernel, "efi", "flag", "kernel.efi")
@@ -497,16 +501,17 @@ def gpu_lines(fields, index, item, connectors):
         return fields.get(item, key, kind, f"{where}.{key}")
 
     address, pci_id = get("address", "text"), get("pci_id", "text")
-    revision = get("revision", "text")
+    subsystem, revision = get("subsystem_id", "text"), get("revision", "text")
     kind = get("class_name", "text")
     names = " ".join(safe(value, 60) for value in (get("vendor_name", "text"),
                                                     get("device_name", "text")) if value)
     head = f"GPU {safe(address, 16) if address else '?'} " \
         f"[{safe(pci_id, 12) if pci_id else '????:????'}] " \
+        f"subsystem {safe(subsystem, 12) if subsystem else '????:????'} " \
         f"rev {safe(revision, 4) if revision else '??'}" + \
-        "".join(f", {part}" for part in (safe(kind, 40) if kind else None, names) if part) + \
-        (", boot VGA" if get("boot_vga", "flag") else "")
-    out = [(0, head, 2)]
+        (", boot VGA" if get("boot_vga", "flag") else "") + \
+        "".join(f", {part}" for part in (safe(kind, 40) if kind else None, names) if part)
+    out = [(0, head, 3)]  # Long names come last, so only they can be cut.
     driver, support = get("driver", "text"), get("support", "text")
     runtime = get("runtime_status", "text")
     kms = get("kms", "object") or {}
@@ -543,7 +548,12 @@ def gpu_lines(fields, index, item, connectors):
         out.append((2, renderer_text(fields, entries, f"{where}.renderer"), 2))
     versions = get("reported_versions", "object")
     if versions:
-        out.append((2, f"kernel reports {plural(len(versions), 'firmware version')}", 1))
+        # A driver also lists parts that this GPU does not have. Their version is zero.
+        shown = [f"{safe(name, 32).removesuffix('_fw_version')} {safe(value, 40)}"
+                 for name, value in sorted(versions.items())[:VERSION_LIMIT]
+                 if isinstance(value, str) and not ZERO.fullmatch(value)]
+        out.append((2, f"kernel reports {plural(len(versions), 'firmware version')}"
+                    f"{': ' if shown else ''}{', '.join(shown)}", 6))
     out += display_lines(fields, connectors, set(cards), 2)
     return out
 

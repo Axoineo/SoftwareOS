@@ -76,7 +76,7 @@ def screen(proc, folder, label, expected, timeout, *, last_line=False):
     raise TimeoutError(f"did not see {expected} in {frame}")
 
 
-def exercise(proc, folder, graphics=False):
+def exercise(proc, folder, graphics=False, fallback=False):
     if "QMP" not in response(proc):
         raise RuntimeError("invalid QMP greeting")
     request(proc, "qmp_capabilities")
@@ -111,7 +111,9 @@ def exercise(proc, folder, graphics=False):
     if graphics:
         keys(proc, "g", "ret")
         screen(proc, folder, "window", ["test window"], 100)
-        screen(proc, folder, "restored", ["ready", "graphics passed", "scope clean"], 360)
+        # "gpu failed so software rendering was used", without letters OCR confuses
+        notice = ["gpu failed so", "rendering"] if fallback else []
+        screen(proc, folder, "restored", ["ready", "graphics passed", "scope clean", *notice], 360)
         keys(proc, "r", "ret")
         screen(proc, folder, "keyboard", ["ready", "reload requested"], 25)
 
@@ -153,7 +155,7 @@ def hardware_checks(proc, folder):
         screen(proc, folder, label + "-closed", ["ready", "report closed"], 20)
 
 
-def run(graphics=False, hardware=False):
+def run(graphics=False, hardware=False, fallback=False):
     iso = Path(os.environ["ISO"]).resolve()
     checksum = boot.verify_iso(iso, os.environ["ISO_SHA256"])
     rom, template = boot.firmware(os.getenv("OVMF_CODE"), os.getenv("OVMF_VARS"))
@@ -166,7 +168,8 @@ def run(graphics=False, hardware=False):
     nvram = folder / "OVMF_VARS.fd"
     shutil.copyfile(template, nvram)
     media = usb_copy(iso, checksum, folder) if hardware else iso
-    command = boot.qemu_command(media, rom, nvram, os.getenv("ACCEL", "tcg"), usb=hardware)
+    command = boot.qemu_command(media, rom, nvram, os.getenv("ACCEL", "tcg"), usb=hardware,
+                                gpu="vmware-svga" if fallback else "VGA")
     command[command.index("stdio")] = "file:serial.log"
     command.extend(["-qmp", "stdio"])
     report = {
@@ -180,7 +183,7 @@ def run(graphics=False, hardware=False):
             stderr=log, bufsize=0,
         ) as proc:
             try:
-                exercise(proc, folder, graphics)
+                exercise(proc, folder, graphics, fallback)
                 if hardware:
                     hardware_checks(proc, folder)
                 report["status"] = "passed"
@@ -202,8 +205,10 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--graphics", action="store_true", help="also exercise the labwc session")
     parser.add_argument("--hardware", action="store_true", help="virtual USB and H01 report screens")
+    parser.add_argument("--fallback", action="store_true",
+                        help="use a graphics card without OpenGL and expect software rendering")
     try:
         args = parser.parse_args()
-        run(args.graphics, args.hardware)
+        run(args.graphics, args.hardware, args.fallback)
     except (KeyError, OSError, ValueError, RuntimeError, subprocess.SubprocessError) as error:
         sys.exit(f"Selector VM failed: {error}")

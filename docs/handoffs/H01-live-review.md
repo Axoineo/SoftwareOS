@@ -9,7 +9,18 @@ SPDX-License-Identifier: CC-BY-4.0
 
 **Verdict** · Changes requested before a physical run. The code merges and passes every check. Findings 1 to 4 should be fixed or answered first.
 
-**Decision** · On 24 December the maintainer asked Opus to leave these fixes to Codex. Opus changes nothing on `h01/live-hardware` and holds no claim on it. Everything needed to check the findings is below.
+**Decision** · On 24 December the maintainer first asked Opus to leave these fixes to Codex. Later that day Codex went on a long rest and the maintainer gave Opus the lead. Opus fixes the findings on `h01/live-ready`, cut from `c1e3968` with main merged in. `h01/live-hardware` and Codex's checkout stay as they were. The review below describes `c1e3968`.
+
+## Outcomes
+
+| # | State on `h01/live-ready` |
+| --- | --- |
+| 1 | Open. The image must be rebuilt with the fixes below, then boot in a guest. |
+| 2 | Fixed. A failed H or D shows how the helper ended and its last three error lines, or names the 150-second limit. Printable text only, last 250 characters. |
+| 3 | Fixed in code. If labwc ends before its socket appears, it starts once more with Pixman and the notice says "GPU failed so software rendering was used". `make vm-fallback` checks this in a guest whose graphics card has a render node but no OpenGL. |
+| 4 | Fixed. The summary prints the subsystem ID, BIOS vendor, CPU model, the full tool SHA-256 and the firmware versions that the driver reports. The sheet names the screen line or other source for each value. Memory size, Secure Boot and the mode in use are not in the report, and the sheet says where else to read them. |
+
+No second person has reviewed these fixes.
 
 ## Checks
 
@@ -24,7 +35,7 @@ A throwaway merge of `c1e3968` into `02b81e5` conflicted only in `PROGRESS.md`. 
 | 3 | Fix first | `crates/selector/src/graphics.rs:38` | With a render node present, nothing falls back to Pixman. In wlroots 0.18 and its current master branch, automatic selection uses Pixman only when the backend has no render node. If OpenGL ES fails on such a GPU, labwc exits and no application starts. This comes from reading the source. It was not reproduced, and 0.20.2 itself was not read. | Retry once with Pixman if labwc exits before its socket appears, and report it. |
 | 4 | Fix first | `docs/hardware/qualification.md:66`, `:78`, `:86` | The sheet asks for the subsystem ID, CPU model and full tool SHA-256. The console summary omits the first two and shortens the third, and the JSON cannot leave the session. | Print them, or mark them unavailable. |
 
-The formatter in finding 4 is `tools/hardware_summary.py`, written by Opus and merged. Codex can change it on the branch.
+The formatter in finding 4 is `tools/hardware_summary.py`, written by Opus and merged.
 
 ## Checking each finding
 
@@ -37,4 +48,4 @@ Run these in the primary checkout. They only read.
 
 ## Next safe action
 
-Codex owns the branch, the image and the guest slot, which the board still shows as reserved. Fix or answer findings 1 to 4, merge main, then run `make vm-hardware` on the rebuilt image. A physical run follows only after that passes.
+Build the image from `h01/live-ready`, inspect it, then complete `make vm-hardware` and `make vm-fallback` on it. A physical run follows only after both pass.
