@@ -624,14 +624,34 @@ The automated run did not pass. Tesseract read “Wireshark” as “Uireshark�
 
 ## I02 · Recovery test runner · Opus
 
-**24 December 2026** on `i02/deployment-record`, a self-identified gap. I02 asks for data recovery tests, and the recovery matrix only proposed them. [The runner](tests/vm/recovery.py) sets up an account, preferences and a project on a private copy of a login disk, then restores or damages further copies while no guest runs, boots them and compares the user's files byte for byte. **No guest has run it yet**, so it is not I02 evidence.
+**24 December 2026** on `i02/deployment-record`, a self-identified gap. I02 asks for data recovery tests, and the recovery matrix only proposed them. [The runner](tests/vm/recovery.py) sets up an account, preferences and a project on a private copy of a login disk, then restores or damages further copies while no guest runs, boots them and compares the user's files byte for byte.
+
+**Passed in guests on 24 December 2026** — All five cases passed on the first attempt, 16:04 to 16:14, with KVM on private copies of the saved D03 disk. The user's files were identical every time, and the serial logs show the intended cause of each refusal. See `out/i02/recovery-jdzzy7d0/`. Two gaps were confirmed on real screens. After a refused boot the screen shows only the firmware's logo, because messages go only to the serial port. The restart prompt says that no disk was changed, although an installed system does change its disk.
 
 **Cases** — The old home on a fresh disk must ask for a new password and keep the files. Another VM UUID must give no login, and the original one must still work. One changed bit in the hash tree and one changed digit of the boot file's root hash must each stop the boot before `/var` or `/home` is mounted. A home without its superblock must give no login and work again after an offline repair.
 
-**On real disks, without a guest** — All five cases ran on private copies of the saved 20 GiB D03 disks, with a stand-in for each guest. The deployment check named exactly the damage each case made, the erased home was repaired and the user's files were identical every time. The runner's patterns also match the serial logs of four saved D03 boots and the D01 refusal.
+**On real disks, before the guest run** — All five cases ran on private copies of the saved 20 GiB D03 disks, with a stand-in for each guest. The deployment check named exactly the damage each case made, the erased home was repaired and the user's files were identical every time. The runner's patterns also match the serial logs of four saved D03 boots and the D01 refusal.
 
 **Unit evidence** — 20 new tests run whole recovery runs on small disks with real ext4 file systems and a stand-in for the QEMU monitor. All 69 faults planted in scratch copies of the runner were caught, 4 of them after stricter tests.
 
 `make check-plan`, `make lint`, `make test` and `make build` passed 723 Python tests (20 new, with 4 expected failures and the opt-in live EGL test skipped) and 40 Rust tests, with the optional Arch query ignored. `python3 -B tests/build/independent.py` passed 38 Rust tests. REUSE lint found 274 of 274 files compliant.
 
-**Gaps** — The first guest run, a Makefile target and the full `/var`, recorded ext4 error and installer retry checks are open. The [handoff](docs/handoffs/I02-recovery-runner.md) lists what the first run can still show. I02 remains open.
+**Gaps** — A Makefile target and the full `/var`, recorded ext4 error and installer retry checks are open. See the [handoff](docs/handoffs/I02-recovery-runner.md). I02 remains open.
+
+## I02 · Installed performance runner · Opus
+
+**24 December 2026** on `i02/performance-runner` from `7a0d93e`, a self-identified gap. I02 asks for the installed performance suite, but the live runner adds its files through an overlay that an installed disk does not have. [The runner](tests/vm/installed_smoke.py) runs the unchanged live suite on a private copy of a login disk. It places the suite's files in the home folder between two boots and reads the results while the guest runs, from a copy of the home partition with its journal applied.
+
+**Passed in a guest on 24 December 2026** — The second attempt passed in 641 seconds with KVM on the saved D03 disk, as long as the saved live run. It made 21 launches and 20 switches with one interrupted launch, one boot and one selector process. The files were unchanged after every launch and after the power-off, and memory use at the selector did not grow. See the [results](docs/installation/performance-run.md#first-guest-run) and `out/i02/performance-kg6bp1ow/`. These are guest results on one development disk, not PC performance.
+
+**Failed first attempt** — Tesseract left out the button row of a complete save dialog, because an installed system lists more volumes beside it. The shared reader now reads a screen a second time, in a mode for scattered text, when an expected word is missing.
+
+**Before the guest run** — The runner went from the saved 20 GiB D03 disk to its report, with a stand-in that replayed the screens and files of the saved live I01 run. All 22 launches gave the order and file digests of the live run, and the files were unchanged after the power-off. The reading step also worked on copies of 14 disks that real guests left without a clean shutdown, one of which a plain read could not open.
+
+**Found** — The recovery runner started without Tesseract's English model and would have failed only in the guest. It now stops at once. The shared monitor class could lose a reply that arrives together with an event. That is fixed in `tests/vm/apps.py`. See the [handoff](docs/handoffs/I02-performance-runner.md).
+
+**Unit evidence** — 22 new tests run the whole suite on small disks with real ext4 file systems and stand-ins for the guest and both applications. All 79 faults planted in scratch copies were caught, 5 of them after stricter tests. The recovery runner's 69 faults were caught again.
+
+`make check-plan`, `make lint`, `make test` and `make build` passed 748 Python tests (25 new, with 4 expected failures and the opt-in live EGL test skipped) and 40 Rust tests, with the optional Arch query ignored. `python3 -B tests/build/independent.py` passed 38 Rust tests. REUSE lint found 277 of 277 files compliant.
+
+**Gaps** — A Makefile target and the sampler controls that a live and installed pair needs to be comparable. An installed guest shows function and trends, not PC performance. I02 remains open until H01 has passed on a PC.
