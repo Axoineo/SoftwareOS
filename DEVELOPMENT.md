@@ -51,6 +51,7 @@ Run `make setup` before the first build and after a lockfile change. It fetches 
 | `make vm-state` | Check two independent installs, authenticated reboots and home storage recovery |
 | `make hardware-iso` | Build a private reference test image with verified read-only workflow inputs |
 | `make vm-hardware` | Boot the live ISO on a simulated 16 GB USB stick, exercise graphics and check both reports through their final page |
+| `make vm-windows` | Close, maximize, move and resize the windows of every live application with a virtual mouse |
 | `make progress` | Refresh the README bar from the release dependencies |
 | `make clean` | Clear the local Cargo target directory, keeping image and evidence files under `out/` |
 
@@ -216,6 +217,8 @@ make vm-hardware ISO="$ISO" ISO_SHA256="$ISO_SHA256" ACCEL=kvm
 ```
 
 The runner verifies the copied payload before extending the file and attaches it read-only on an emulated USB controller. It accepts no destination argument. Under `out/h01/run-*/` retain the command, serial log, report and screen captures. The test exercises the catalog, the graphics lifecycle, opening both reports and returning to the menu. A VM without accelerated graphics can legitimately show failed hardware findings. Only a physical machine can qualify H01.
+
+Run `make vm-windows` with the same variables. It uses a virtual mouse to close, maximize, move and resize the windows of every application in the live profile.
 
 On the live tty1 selector, type a letter and press Enter.
 

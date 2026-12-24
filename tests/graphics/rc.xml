@@ -4,13 +4,42 @@ SPDX-FileCopyrightText: Copyright © 2026 Axoineo
 SPDX-License-Identifier: GPL-3.0-or-later
 -->
 <labwc_config>
-  <!-- Explicit bindings replace desktop launchers and root menus. -->
+  <!--
+    One rule of its own turns off all of labwc's default rules of that kind. So every button,
+    drag and shortcut a person needs is listed here. The defaults stay off because they open
+    a menu that can end the session and they start desktop programs that are not installed.
+  -->
+  <theme>
+    <!-- No minimize button. Without a taskbar, a minimized window looks lost. -->
+    <titlebar><layout>icon:max,close</layout></titlebar>
+  </theme>
   <keyboard>
     <keybind key="A-F4"><action name="Close" /></keybind>
+    <keybind key="A-Tab"><action name="NextWindow" /></keybind>
+    <keybind key="A-S-Tab"><action name="PreviousWindow" /></keybind>
   </keyboard>
   <mouse>
     <context name="Client">
-      <mousebind button="Left" action="Press"><action name="Focus" /></mousebind>
+      <mousebind button="Left" action="Press"><action name="Focus" /><action name="Raise" /></mousebind>
+      <mousebind button="Middle" action="Press"><action name="Focus" /><action name="Raise" /></mousebind>
+      <mousebind button="Right" action="Press"><action name="Focus" /><action name="Raise" /></mousebind>
+    </context>
+    <context name="TitleBar">
+      <mousebind button="Left" action="Press"><action name="Focus" /><action name="Raise" /></mousebind>
+    </context>
+    <context name="Title">
+      <mousebind button="Left" action="Drag"><action name="Move" /></mousebind>
+      <mousebind button="Left" action="DoubleClick"><action name="ToggleMaximize" /></mousebind>
+    </context>
+    <context name="Border">
+      <mousebind button="Left" action="Press"><action name="Focus" /><action name="Raise" /></mousebind>
+      <mousebind button="Left" action="Drag"><action name="Resize" /></mousebind>
+    </context>
+    <context name="Maximize">
+      <mousebind button="Left" action="Click"><action name="ToggleMaximize" /></mousebind>
+    </context>
+    <context name="Close">
+      <mousebind button="Left" action="Click"><action name="Close" /></mousebind>
     </context>
   </mouse>
 </labwc_config>
