@@ -9,7 +9,7 @@ SPDX-License-Identifier: CC-BY-4.0
 
 **In progress on 23 December 2026** · Codex integrated the three [Opus handoffs](docs/handoffs/H01-live.md#opus-review) on `h01/live-hardware` from `c324351`. The reviewed remote commits are `eb5ab58`, `7adf411` and `7b1ca8c`. The two expected failures in the edge-case branch are resolved in the integration. All 27 focused tests passed, including peripheral firmware fallback, a shared filename across devices and a USB display behind a PCI controller.
 
-The lock contains 503 verified packages with 493 live, SHA-256 `47f176097f346c243d21f427a3d69240c3cd201bab6c0e8f8de059e4423a859b`. The additional firmware packages, WHENCE and Mesa's Vulkan drivers use the existing snapshot. The maintainer approved the download of the drivers on 24 December. See [ADR 0011](docs/adr/0011.md) and the [physical test sheet](docs/hardware/qualification.md). No physical test has been performed.
+The lock contains 503 verified packages with 493 live, SHA-256 `47f176097f346c243d21f427a3d69240c3cd201bab6c0e8f8de059e4423a859b`. The additional firmware packages, WHENCE and Mesa's Vulkan drivers use the existing snapshot. The maintainer approved the download of the drivers on 24 December. See [ADR 0011](docs/adr/0011.md) and the [physical test sheet](docs/hardware/qualification.md). The [first physical run](#h01--first-physical-run--opus) followed on 24 December.
 
 **Alternate application** · In the isolated `out/h01/alternate-sicTte/` checkout the single-entry calculator catalog used 270 packages, 259 live. The ISO with SHA-256 `add2a1e27ef2c16e5d4f4504550244f57495a35e6879ed4ca8e0b852fe72bb15` passed inspection. Two launches calculated 123 + 456 = 579 and returned to the selector. The virtual USB graphics and report run passed in `out/h01/run-fuy4vyt8/` within that checkout. It used the earlier formatter draft and checks the shared lifecycle only.
 
@@ -19,7 +19,7 @@ The lock contains 503 verified packages with 493 live, SHA-256 `47f176097f346c24
 
 **Graphics on more PCs** · Later on 24 December, on `i02/installed-fixes`. The image includes Mesa's Vulkan drivers, because OpenGL needs one on NVIDIA cards from 2018 on. With them, Blender drew its project through Vulkan on this computer's Intel GPU, in a sandbox without a display. A desktop that runs without a screen is now started again in software, where an application would have run invisibly. The check gave the right answer for the image's labwc in one failing and two working setups, and all 8 faults planted in it were caught. No second person has reviewed this. `make graphics-test` passed its twelve starts on this computer with the check active. `make check` and `make build` passed 776 Python tests, with 1 opt-in skip, and 56 Rust tests. The independent checks passed, and so did REUSE lint for 285 files.
 
-**Hardware test image** · The image built from `049f653` has SHA-256 `d276144e5520b63d0c5ef097b6879ad1b32594a06b457b91934a1779dad6d862`. It passed its checksums and inspection. On 24 December it completed `make vm-hardware` as a virtual USB drive with UEFI and KVM, in `out/h01/run-eowgyzob/` of the worktree `/home/alice/softwareos-opus-i02-fixes`. The menu, twelve compositor starts and every page of H and D passed. The I01 suite passed on it too, with 20 switches between Blender and Wireshark. The guests have no render node, so both runs cover software rendering only. Two earlier images are not to be used: `5600b8e7…` has no Vulkan drivers, and `39679e2a…` never booted. No physical test has been performed.
+**Hardware test image** · The image built from `049f653` has SHA-256 `d276144e5520b63d0c5ef097b6879ad1b32594a06b457b91934a1779dad6d862`. It passed its checksums and inspection. On 24 December it completed `make vm-hardware` as a virtual USB drive with UEFI and KVM, in `out/h01/run-eowgyzob/` of the worktree `/home/alice/softwareos-opus-i02-fixes`. The menu, twelve compositor starts and every page of H and D passed. The I01 suite passed on it too, with 20 switches between Blender and Wireshark. The guests have no render node, so both runs cover software rendering only. Two earlier images are not to be used: `5600b8e7…` has no Vulkan drivers, and `39679e2a…` never booted. The maintainer then ran it on a [real PC](#h01--first-physical-run--opus).
 
 ## D03 · Installed login and persistence
 
@@ -697,3 +697,17 @@ The automated run did not pass. Tesseract read “Wireshark” as “Uireshark�
 **Tests** — `make check` and `make build` passed 775 Python tests, with 1 opt-in skip, and 54 Rust tests. The independent checks passed, and so did REUSE lint for 285 files. All 79 planted faults were caught, 5 of them after stricter tests.
 
 **Gaps** — No physical disk or PC has been tried. Whether an installed system keeps a small log after a restart is a privacy choice for the maintainer. See the [handoff](docs/handoffs/I02-installed-fixes.md). I02 remains open.
+
+## H01 · First physical run · Opus
+
+**24 December 2026** on `live/first-run` from `6dc48a6`. The maintainer ran the H01 image on an HP ProDesk 600 G3 with an NVIDIA T400 and an Intel HD 530. Opus read the 26 photos into the [result sheet](docs/hardware/h01-2026-12-24.md) and fixed the defect it showed. No second person has reviewed this.
+
+- **Passed on the PC** — Start from USB, hardware rendering on both GPUs, unplugging and replugging the monitor, and saving and reopening files in Blender and Wireshark. It is the first proof that Mesa's Vulkan drivers work on an NVIDIA card.
+- **Failed on the PC** — The mouse could not close, move or resize any window. One mouse rule in `tests/graphics/rc.xml` had turned off all of labwc's default rules, and the guest tests used only the keyboard.
+- **Fixed** — The file now lists every button, drag and shortcut a person needs, with Alt+Tab to switch windows. The new `make vm-windows` uses a virtual mouse. The tested program fails it in both applications at the same point as the PC. The repaired one passes in both.
+- **Open** — H01 is not qualified yet. One short run with the next image is left: the window buttons, ten counted switches and photos of two file checks.
+- **Slow start** — Copying the 3.3 GiB system into memory took 2 minutes and 8 seconds from the USB stick. The [proposal for the first start](docs/proposals/first-run.md) removes that copy and compares the maintainer's other ideas with the plan. Nothing in it is built.
+
+**Tests** — All parts of `make check` passed, with 786 Python tests, 1 opt-in skip and 56 Rust tests. The independent checks passed. `make graphics-test` passed its twelve starts with the new rules. REUSE lint passed for 290 files.
+
+**Gaps** — The repaired program has run only in guests, on top of the tested image. See the [handoff](docs/handoffs/H01-first-run.md).

@@ -5,7 +5,7 @@ SPDX-License-Identifier: CC-BY-4.0
 
 # H01 physical qualification
 
-H01 closes when a physical PC passes the qualified graphics and file workflows on the selected profile, with unsupported devices and GPU limitations recorded. See [the backlog](../../SoftwareOS/backlog.json) and the [H01 handoff](../handoffs/H01.md#closing-h01). This page is the procedure and a blank result sheet. **No physical results are recorded here yet.** Fill in a copy only with values measured on the machine. The sheet says where to read each value.
+H01 closes when a physical PC passes the qualified graphics and file workflows on the selected profile, with unsupported devices and GPU limitations recorded. See [the backlog](../../SoftwareOS/backlog.json) and the [H01 handoff](../handoffs/H01.md#closing-h01). This page is the procedure and a blank result sheet. Filled sheets: [24 December 2026](h01-2026-12-24.md), not qualified yet. Fill in a copy only with values measured on the machine. The sheet says where to read each value.
 
 ## What counts as evidence
 
@@ -26,7 +26,7 @@ The image includes Intel, AMDGPU, Radeon and NVIDIA firmware with the correspond
 
 ## Machine and media
 
-- An x86-64 PC that boots through UEFI, with a GPU the profile calls `native`: Intel (`i915` or `xe`) or AMD (`amdgpu` or `radeon`). NVIDIA with `nouveau` is native too but needs GSP firmware on recent cards. On NVIDIA cards from the Turing generation (2018) on, Mesa runs OpenGL through its Vulkan driver, which this image includes. That has not been tried on a card. A proprietary driver is unsupported by definition.
+- An x86-64 PC that boots through UEFI, with a GPU the profile calls `native`: Intel (`i915` or `xe`) or AMD (`amdgpu` or `radeon`). NVIDIA with `nouveau` is native too but needs GSP firmware on recent cards. On NVIDIA cards from the Turing generation (2018) on, Mesa runs OpenGL through its Vulkan driver, which this image includes. A [T400](h01-2026-12-24.md#renderer) rendered that way. No other card has been tried. A proprietary driver is unsupported by definition.
 - An external display on a connector that can be unplugged and replugged while the machine runs. Record the connector and any adapters. VGA can be used for an initial boot. A missing transition or event leaves hotplug unverified. Repeat on another suitable connector or machine. A motherboard output and a plug-in card can lead to different GPUs. Plug the display into the GPU that you want to test. The session renders on the GPU with the display. The firmware's boot menu and the text menu may still appear only on the card that the firmware starts with. That has not been tried. If the screen stays black, record it and plug the display into the other GPU.
 - A disposable USB drive. Writing it is outside development checks. Use the one-time boot menu. Leave the firmware configuration and internal disks alone. If the image is refused, record the exact error and stop.
 - Record the vendor, model and BIOS version. **Never record serial numbers**, asset tags, UUIDs or MAC addresses. The report omits them. Review photos before sharing.

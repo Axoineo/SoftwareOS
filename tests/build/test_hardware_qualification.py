@@ -111,7 +111,11 @@ class Checklist(unittest.TestCase):
                     self.assertEqual(cell, "", f"Record measured results in a copy, not in the "
                                                f"template: {name} = {cell}")
         self.assertGreater(checked, 50)
-        self.assertTrue("No physical results are recorded here yet." in self.text)
+        self.assertIn("a blank result sheet", self.text)
+
+    def test_every_filled_sheet_is_linked(self):
+        for sheet in DOC.parent.glob("h01-*.md"):
+            self.assertIn(f"]({sheet.name})", self.text)
 
     def test_every_line_the_sheet_names_is_on_the_live_screen(self):
         case = reports.Reports()
