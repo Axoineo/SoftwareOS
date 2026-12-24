@@ -70,13 +70,12 @@ def login(folder, target, pair, accel, machine, secret, first, *, rehearsal=Fals
             type_line(proc, "live")
             screen("password", "pass", prompt=True)
             type_line(proc, secret)
-            screen("authenticated", "installed", "selector", "choice", timeout=60)
+            # Only an installed system can pin applications.
+            screen("authenticated", "enter starts", "p pin", timeout=60)
             if first:
-                type_line(proc, "o")
+                selector.keys(proc, "o")
                 screen("ordered", "preferences saved")
-                type_line(proc, "1")
-                screen("selected", "selected")
-                type_line(proc, "p")
+                selector.keys(proc, "p")
             # OCR can read "name" as "nane". The maintenance guest separately
             # asserts the exact saved value and pin on each side of the reboot.
             screen("preferences", "pinned", "order (na")

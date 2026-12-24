@@ -102,7 +102,7 @@ class App:
                 f"/srv/{self.app_id}/in": b"/srv/"}
 
     def launch(self, monitor, folder, *saved):
-        apps.screen(monitor, folder, "ready", ["selector"], 5)
+        apps.screen(monitor, folder, "ready", ["enter starts"], 5)
         self.launches.append(self.app_id)
         for name, text in (*saved, (f"scope-{len(self.launches):02d}.json", record())):
             apps.selector.request(monitor, "save", name=name, text=text)
@@ -204,7 +204,7 @@ class PlaceTests(unittest.TestCase):
     def test_the_installed_menu_has_the_text_the_drivers_wait_for(self):
         """Both menus come from one line each in the selector's source."""
         source = (ROOT / "crates/selector/src/main.rs").read_text()
-        for text in ("application selector", "Enter starts a session", "UID"):
+        for text in ("Enter starts ", "UID 1000", "P Pin"):
             self.assertIn(text, source)
 
 

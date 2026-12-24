@@ -73,7 +73,7 @@ def verify(data, digest):
 
 def launch(monitor, folder):
     folder.mkdir()
-    apps.select(monitor, folder, "blender", "Blender")
+    apps.select(monitor, folder, "Blender")
 
 
 def close(monitor, folder, timeout):

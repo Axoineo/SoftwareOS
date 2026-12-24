@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: Copyright © 2026 Axoineo
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+use super::terminal::Key;
 use softwareos_catalog::{Application, Entry};
 use std::io;
 
@@ -24,7 +25,8 @@ pub enum State {
     Error(String),
     Ready {
         entries: Vec<Choice>,
-        selected: Option<&'static str>,
+        /// Position of the highlighted entry
+        current: usize,
     },
 }
 
@@ -32,29 +34,24 @@ pub struct Supervisor(State, Option<&'static Application>);
 
 impl Supervisor {
     pub fn new(load: impl FnOnce() -> io::Result<Vec<Choice>>) -> Self {
-        match load() {
-            Ok(entries) if !entries.is_empty() => Self(
-                State::Ready {
-                    entries,
-                    selected: None,
-                },
-                None,
+        let state = match load() {
+            Ok(entries) if !entries.is_empty() => State::Ready {
+                entries,
+                current: 0,
+            },
+            Ok(_) => State::Error("Catalog is empty".into()),
+            Err(e) => State::Error(
+                e.to_string()
+                    .chars()
+                    .map(|c| if c.is_ascii_graphic() { c } else { ' ' })
+                    .take(140)
+                    .collect(),
             ),
-            Ok(_) => Self(State::Error("Catalog is empty".into()), None),
-            Err(e) => Self(
-                State::Error(
-                    e.to_string()
-                        .chars()
-                        .map(|c| if c.is_ascii_graphic() { c } else { ' ' })
-                        .take(140)
-                        .collect(),
-                ),
-                None,
-            ),
-        }
+        };
+        Self(state, None)
     }
 
-    /// The application confirmed by the last command, for the caller to start once.
+    /// The application confirmed by the last key, for the caller to start once.
     pub fn take_launch(&mut self) -> Option<&'static Application> {
         self.1.take()
     }
@@ -63,53 +60,65 @@ impl Supervisor {
         &self.0
     }
 
-    pub fn command(
-        &mut self,
-        input: &str,
-        load: impl FnOnce() -> io::Result<Vec<Choice>>,
-    ) -> String {
-        if input.eq_ignore_ascii_case("r") {
-            *self = Self::new(load);
+    pub fn current(&self) -> Option<&Choice> {
+        match &self.0 {
+            State::Ready { entries, current } => entries.get(*current),
+            State::Error(_) => None,
+        }
+    }
+
+    /// Load the catalog again and stay on the same application, wherever it is listed now.
+    /// Returns whether it is still there.
+    pub fn reload(&mut self, load: impl FnOnce() -> io::Result<Vec<Choice>>) -> bool {
+        let id = self.current().map(|entry| entry.app.id);
+        *self = Self::new(load);
+        if let State::Ready { entries, current } = &mut self.0
+            && let Some(position) = entries.iter().position(|entry| Some(entry.app.id) == id)
+        {
+            *current = position;
+            return true;
+        }
+        false
+    }
+
+    /// Act on a key and return the message for it, which is empty for a plain move.
+    pub fn press(&mut self, key: Key, load: impl FnOnce() -> io::Result<Vec<Choice>>) -> String {
+        if matches!(key, Key::Char('r' | 'R')) {
+            self.reload(load);
             return "Reload requested".into();
         }
-        let State::Ready { entries, selected } = &mut self.0 else {
-            return "Press R then Enter to retry".into();
+        let State::Ready { entries, current } = &mut self.0 else {
+            return "Press R to retry".into();
         };
-        if input.eq_ignore_ascii_case("c") || input == "\x1b" {
-            *selected = None;
-            return "Selection cancelled".into();
+        match key {
+            Key::Up => *current = current.saturating_sub(1),
+            Key::Down => *current = (*current + 1).min(entries.len() - 1),
+            Key::Home | Key::PageUp => *current = 0,
+            Key::End | Key::PageDown => *current = entries.len() - 1,
+            Key::Escape => {
+                *current = 0;
+                return "Selection cancelled".into();
+            }
+            Key::Enter => return self.confirm(load),
+            _ => return "Use the arrow keys, then press Enter".into(),
         }
-        if input.is_empty() {
-            let Some(id) = *selected else {
-                return "Select a number first".into();
-            };
-            // Revalidate the original ID, never a position in a changed catalog.
-            *self = Self::new(load);
-            let State::Ready { entries, .. } = &self.0 else {
-                return "Selection cleared".into();
-            };
-            return match entries.iter().find(|entry| entry.app.id == id) {
-                None => "Selection no longer listed".into(),
-                Some(entry) if !entry.missing.is_empty() => {
-                    format!("{} unavailable - missing packages", entry.app.name)
-                }
-                Some(entry) => {
-                    let app = entry.app;
-                    self.1 = Some(app);
-                    format!("Starting {}", app.name)
-                }
-            };
-        }
-        let entry = input
-            .parse::<usize>()
-            .ok()
-            .and_then(|n| n.checked_sub(1))
-            .and_then(|i| entries.get(i));
-        *selected = entry.map(|entry| entry.app.id);
-        if selected.is_some() {
-            String::new()
-        } else {
-            "Unknown choice - enter a listed number".into()
+        String::new()
+    }
+
+    /// Check the highlighted ID again, never a position in a changed catalog.
+    fn confirm(&mut self, load: impl FnOnce() -> io::Result<Vec<Choice>>) -> String {
+        let listed = self.reload(load);
+        match self.current() {
+            None => "Selection cleared".into(),
+            Some(_) if !listed => "Selection no longer listed".into(),
+            Some(entry) if !entry.missing.is_empty() => {
+                format!("{} unavailable - missing packages", entry.app.name)
+            }
+            Some(entry) => {
+                let app = entry.app;
+                self.1 = Some(app);
+                format!("Starting {}", app.name)
+            }
         }
     }
 }

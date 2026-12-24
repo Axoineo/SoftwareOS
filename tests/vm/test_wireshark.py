@@ -113,8 +113,6 @@ class Guest:
         self.screens.append((folder.name, label, tuple(expected), tuple(reject)))
         if label == self.fail_screen:
             raise self.fail_error(f"failed at {label}")
-        if label == "ready":
-            (folder / "ready.txt").write_text("Ready\n  12  Wireshark 5.0\n")
 
     def read_back(self, disk, folder, guest, verify, _timeout):
         self.read.append((Path(disk), folder.name, guest))
@@ -165,7 +163,7 @@ class WorkflowTests(unittest.TestCase):
         # Drive every production keystroke. Mock only the monitor, screen and time.
         with Guest(self.folder) as guest:
             wireshark.exercise(None, self.folder, 1, wireshark.SAVED.format(1))
-        self.assertEqual(guest.keys[:3], [("1",), ("2",), ("ret",)])
+        self.assertEqual(guest.keys[:3], [("home",), ("ret",), ("ctrl", "o")])
         self.assertEqual(guest.keys.count(("shift", "7")), 2)
         self.assertEqual(guest.keys[-1], ("ctrl", "q"))
 

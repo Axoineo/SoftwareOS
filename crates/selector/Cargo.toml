@@ -9,5 +9,9 @@ edition.workspace = true
 license.workspace = true
 repository.workspace = true
 
+[[example]]
+name = "software"
+test = true
+
 [dependencies]
 softwareos-catalog = { path = "../catalog" }

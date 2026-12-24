@@ -265,7 +265,8 @@ def sign_in(proc, folder, secret, *, first=False):
     state.type_line(proc, "live")
     screen("password", "pass", prompt=True)
     state.type_line(proc, secret)
-    screen("authenticated", "installed", "selector", "choice", timeout=60)
+    # Only an installed system can pin applications.
+    screen("authenticated", "enter starts", "p pin", timeout=60)
 
 
 def power_off(proc, folder, secret=None):

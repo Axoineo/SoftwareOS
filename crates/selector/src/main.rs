@@ -5,7 +5,7 @@
 //! the session program for a confirmed, installed catalog entry.
 #![forbid(unsafe_code)]
 
-use std::io::{self, BufRead, IsTerminal, Write};
+use std::io::{self, IsTerminal, Write};
 use std::{fs, process::Command};
 
 mod hardware;
@@ -13,6 +13,11 @@ mod settings;
 use settings::Settings;
 mod supervisor;
 use supervisor::{Choice, State, Supervisor};
+mod terminal;
+use terminal::{Key, Keys, Page, Style, cell, window};
+
+/// Give the console's blue the brand color. Only tty1 understands this sequence.
+const PALETTE: &str = "\x1b]P40808ff";
 
 fn live_session() -> io::Result<()> {
     let status = fs::read_to_string("/proc/self/status")?;
@@ -64,102 +69,94 @@ fn load(settings: &Settings) -> io::Result<Vec<Choice>> {
     Ok(entries)
 }
 
-fn draw(
-    out: &mut impl Write,
-    supervisor: &Supervisor,
-    notice: &str,
-    settings: &Settings,
-) -> io::Result<()> {
-    writeln!(
-        out,
-        "\x1b[2J\x1b[HSoftwareOS   /   {} application selector\n",
-        if settings.enabled {
-            "Installed"
+/// The version its makers gave an application. The package system stores "17:5.3.1-2" for
+/// release 5.3.1, with a counter of its own on both sides.
+fn release(version: &str) -> &str {
+    let version = version.split_once(':').map_or(version, |(_, rest)| rest);
+    version.rsplit_once('-').map_or(version, |(rest, _)| rest)
+}
+
+fn menu(supervisor: &Supervisor, notice: &str, settings: &Settings, size: (usize, usize)) -> Page {
+    let title = if settings.enabled {
+        "Installed application selector"
+    } else {
+        "Live application selector"
+    };
+    let mut page = Page::new(size, title);
+    page.foot.space();
+    page.foot.text(notice);
+    page.foot.space();
+    let State::Ready { entries, current } = supervisor.state() else {
+        if let State::Error(message) = supervisor.state() {
+            page.body.text("Not ready - selection disabled");
+            page.body.text(message);
+        }
+        page.foot.text("R Retry after the problem is fixed");
+        return page;
+    };
+    page.foot
+        .line(Style::Plain, "Ready   live (UID 1000)   seat0   tty1");
+    let mut keys = String::from("R Reload   G Graphics check");
+    if settings.enabled {
+        let order = if settings.alphabetical {
+            "name"
         } else {
-            "Live"
-        }
-    )?;
-    match supervisor.state() {
-        State::Error(message) => {
-            writeln!(
-                out,
-                "Not ready - selection disabled\n{message}\n\nR + Enter   Retry after the problem is fixed"
-            )?;
-        }
-        State::Ready { entries, selected } => {
-            writeln!(out, "Ready   /   live (UID 1000)   /   seat0   /   tty1\n")?;
-            for (index, entry) in entries.iter().enumerate() {
-                let app = entry.app;
-                let marker = if *selected == Some(app.id) { ">" } else { " " };
-                writeln!(
-                    out,
-                    "{marker} {}   {}   {}{}",
-                    index + 1,
-                    app.name,
-                    entry.version.as_deref().unwrap_or(""),
-                    if settings.pins.contains(app.id) {
-                        "  Pinned"
-                    } else {
-                        ""
-                    }
-                )?;
-                if !entry.missing.is_empty() {
-                    writeln!(out, "      Missing packages - {}", entry.missing.join(", "))?;
-                } else {
-                    writeln!(out, "      Installed - Enter starts a session")?;
-                }
-            }
-            writeln!(
-                out,
-                "\nNumber + Enter   Select application\nC + Enter        Cancel selection\nR + Enter        Reload catalog\nG + Enter        Run graphics check"
-            )?;
-            if settings.enabled {
-                writeln!(
-                    out,
-                    "P + Enter        Pin or unpin selection\nO + Enter        Order ({})",
-                    if settings.alphabetical {
-                        "name"
-                    } else {
-                        "catalog"
-                    }
-                )?;
-            }
-            if let Some(id) = selected {
-                writeln!(out, "\nSelected {id}   /   Enter to start")?;
-            }
-        }
+            "catalog"
+        };
+        keys += &format!("   P Pin   O Order ({order})");
     }
+    page.foot.line(Style::Plain, &keys);
     if hardware::available() {
-        writeln!(
-            out,
-            "H + Enter        Hardware report\nD + Enter        Watch displays for 60 seconds"
-        )?;
+        page.foot
+            .line(Style::Plain, "H Hardware report   D Watch displays");
     }
-    write!(out, "\n{notice}\nChoice > ")?;
-    out.flush()
+
+    page.body
+        .text("Move with the arrow keys and press Enter to start an application.");
+    page.body.space();
+    let name = page.width().saturating_sub(34);
+    let columns = |marker: &str, title: &str, version: &str, state: &str| {
+        let (title, version) = (cell(title, name), cell(version, 20));
+        format!("{marker} {title}  {version}  {state}")
+    };
+    page.body
+        .line(Style::Faint, &columns(" ", "Name", "Version", ""));
+    let details = 5; // A space and a wrapped list of missing packages
+    for index in window(*current, entries.len(), page.free().saturating_sub(details)) {
+        let entry = &entries[index];
+        let state = match entry {
+            _ if !entry.missing.is_empty() => "Missing",
+            _ if settings.pins.contains(entry.app.id) => "Pinned",
+            _ => "",
+        };
+        let version = entry.version.as_deref().map_or("", release);
+        let (marker, style) = if index == *current {
+            (">", Style::Current)
+        } else {
+            (" ", Style::Plain)
+        };
+        page.body
+            .line(style, &columns(marker, entry.app.name, version, state));
+    }
+    page.body.space();
+    let entry = &entries[*current];
+    page.body.text(&if entry.missing.is_empty() {
+        format!("Installed. Enter starts {}.", entry.app.name)
+    } else {
+        format!("Missing packages: {}", entry.missing.join(", "))
+    });
+    page
 }
 
 /// Run a fixed program in a transient user scope, restoring tty1 afterwards.
 fn in_scope(args: &[&str]) -> io::Result<std::process::Output> {
     live_session()?;
-    let saved = Command::new("/usr/bin/stty")
-        .arg("-g")
-        .stdin(std::process::Stdio::inherit())
-        .output()?;
-    if !saved.status.success() {
-        return Err(io::Error::other("cannot save terminal state"));
-    }
+    let saved = terminal::stty(&["-g"])?;
     let result = Command::new("/usr/bin/systemd-run")
         .args(["--user", "--scope", "--quiet", "--collect"])
         .args(args)
         .output();
-    if !Command::new("/usr/bin/stty")
-        .arg(String::from_utf8_lossy(&saved.stdout).trim())
-        .status()?
-        .success()
-    {
-        return Err(io::Error::other("cannot restore tty1"));
-    }
+    terminal::stty(&[&saved])?;
     live_session()?;
     result
 }
@@ -207,48 +204,56 @@ fn app_session(app: &softwareos_catalog::Application) -> io::Result<String> {
 }
 
 fn main() -> io::Result<()> {
-    let mut input = io::stdin().lock();
+    let _raw = terminal::Raw::new()?;
+    let mut keys = Keys::new(io::stdin().lock());
     let mut out = io::stdout().lock();
-    writeln!(out, "SoftwareOS - checking session and catalog...")?;
-    out.flush()?;
+    write!(out, "{PALETTE}")?;
+    let mut page = Page::new(terminal::size(), "");
+    page.body.text("Checking session and catalog...");
+    page.show(&mut out)?;
+
     let (mut settings, mut notice) = Settings::current();
     let mut supervisor = Supervisor::new(|| load(&settings));
+    // An Enter from the boot must not start the first application.
+    keys.forget()?;
     loop {
-        draw(&mut out, &supervisor, &notice, &settings)?;
-        let mut command = String::new();
-        if input.read_line(&mut command)? == 0 {
+        menu(&supervisor, &notice, &settings, terminal::size()).show(&mut out)?;
+        let Some(key) = keys.next()? else {
             return Ok(());
+        };
+        let letter = match key {
+            Key::Char(letter) => letter.to_ascii_lowercase(),
+            _ => ' ',
+        };
+        // Enter checks the catalog first, so say at once that the key was seen.
+        let wait = match (key, letter, supervisor.current()) {
+            (Key::Enter, _, Some(entry)) => format!("Checking {}...", entry.app.name),
+            (_, 'g', Some(_)) => "Starting graphics check...".into(),
+            _ => String::new(),
+        };
+        if !wait.is_empty() {
+            menu(&supervisor, &wait, &settings, terminal::size()).show(&mut out)?;
         }
-        let watch = command.trim().eq_ignore_ascii_case("d");
-        if (watch || command.trim().eq_ignore_ascii_case("h")) && hardware::available() {
-            notice = match hardware::show(&mut input, &mut out, watch) {
+        if matches!(letter, 'h' | 'd') && hardware::available() {
+            notice = match hardware::show(&mut keys, &mut out, letter == 'd') {
                 Ok(()) => "Hardware report closed".into(),
                 Err(error) => format!("Hardware report failed - {error}"),
             };
-            supervisor = Supervisor::new(|| load(&settings));
-            continue;
-        }
-        if let Some(message) = settings.change(command.trim(), supervisor.state()) {
-            notice = message;
-            supervisor = Supervisor::new(|| load(&settings));
-            continue;
-        }
-        if command.trim().eq_ignore_ascii_case("g")
-            && matches!(supervisor.state(), State::Ready { .. })
-        {
-            writeln!(out, "Starting graphics check...")?;
-            out.flush()?;
+        } else if letter == 'g' && supervisor.current().is_some() {
             notice = graphics_check().unwrap_or_else(|e| format!("Graphics failed - {e}"));
-            supervisor = Supervisor::new(|| load(&settings));
+        } else if let Some(message) = settings.change(letter, supervisor.current()) {
+            notice = message;
         } else {
-            notice = supervisor.command(command.trim(), || load(&settings));
-            if let Some(app) = supervisor.take_launch() {
-                draw(&mut out, &supervisor, &notice, &settings)?;
-                notice = app_session(app)
-                    .unwrap_or_else(|e| format!("{} session failed - {e}", app.name));
-                supervisor = Supervisor::new(|| load(&settings));
-            }
+            notice = supervisor.press(key, || load(&settings));
+            let Some(app) = supervisor.take_launch() else {
+                continue;
+            };
+            menu(&supervisor, &notice, &settings, terminal::size()).show(&mut out)?;
+            notice =
+                app_session(app).unwrap_or_else(|e| format!("{} session failed - {e}", app.name));
         }
+        keys.forget()?;
+        supervisor.reload(|| load(&settings));
     }
 }
 

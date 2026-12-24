@@ -61,8 +61,9 @@ def type_text(monitor, text):
         press(monitor, *chord(char))
 
 
+LONGEST_MENU = 20  # Entries to look at before giving up
 # Letters Tesseract confuses on the console font. Applied to both sides, so a term still
-# has to match everywhere else. Digits stay exact because menu numbers depend on them.
+# has to match everywhere else.
 OCR_CONFUSIONS = str.maketrans({"w": "u", "j": "u"})
 # Any of these on screen means the selector or session reported a failure.
 FAILURES = ("not ready", "selection disabled", "graphics failed", "session failed")
@@ -201,20 +202,10 @@ def read_back(disk, folder, guest, verify, timeout):
         time.sleep(3)
 
 
-def listed_number(folder, label, name):
-    """Find the selector's menu number for an application name in a saved OCR text."""
-    text = (folder / f"{label}.txt").read_text().lower().translate(OCR_CONFUSIONS)
-    pattern = rf"^[ \t]*>?[ \t]*([1-9][0-9]*)[ \t]+{re.escape(normalize(name))}\b"
-    numbers = set(re.findall(pattern, text, re.M))  # The text can hold two readings.
-    if len(numbers) != 1:
-        raise RuntimeError(f"expected one numbered {name} entry")
-    return numbers.pop()
-
-
-def start(monitor, folder, app_id, name):
-    """Select and start one catalog entry from the selector on tty1."""
+def start(monitor, folder, name):
+    """Start one catalog entry from the selector on tty1."""
     handshake(monitor)
-    select(monitor, folder, app_id, name)
+    select(monitor, folder, name)
 
 
 def handshake(monitor):
@@ -224,12 +215,20 @@ def handshake(monitor):
     selector.request(monitor, "qmp_capabilities")
 
 
-def select(monitor, folder, app_id, name, ready_timeout=360):
+def select(monitor, folder, name, ready_timeout=360):
     """Start a catalog entry from an already connected guest at the selector."""
-    screen(monitor, folder, "ready",
-           ["ready", "uid 1000", name.lower(), "enter starts a session"], ready_timeout)
-    type_text(monitor, listed_number(folder, "ready", name) + "\n")
-    screen(monitor, folder, "selected", [f"selected {app_id}", "enter to start"], 15)
+    screen(monitor, folder, "ready", ["ready", "uid 1000", name], ready_timeout)
+    press(monitor, "home")
+    for _ in range(LONGEST_MENU):
+        try:
+            # The selector names the highlighted entry below its list. The full stop keeps
+            # a longer name from matching.
+            screen(monitor, folder, "selected", [f"enter starts {name}."], 1)
+            break
+        except TimeoutError:
+            press(monitor, "down")
+    else:
+        raise RuntimeError(f"the selector never highlighted {name}, see {folder}/selected.png")
     press(monitor, "ret")
     # labwc replaces tty1 at once, so the runner waits for its application's first screen.
 

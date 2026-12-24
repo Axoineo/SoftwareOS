@@ -114,7 +114,7 @@ def drag(monitor, display, start, by):
 
 def exercise(monitor, folder, app_id, name, timeout):
     folder.mkdir()
-    apps.select(monitor, folder, app_id, name)
+    apps.select(monitor, folder, name)
     apps.screen(monitor, folder, "started", READY.get(app_id, [name.lower()]), timeout)
     main = expect(monitor, folder, "main window", 30, bool)
     display = main.display

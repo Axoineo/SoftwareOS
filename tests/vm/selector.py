@@ -96,23 +96,25 @@ def exercise(proc, folder, graphics=False):
     missing = set(catalog[ids[-1]]["packages"]) - installed
     # Enter may launch a real session once packages are installed. Leave that to
     # application qualification, which knows how to close the program safely.
-    confirm = ((["ret"], "availability", "unavailable - missing packages") if missing
-               else (["c", "ret"], "cancel-installed", "selection cancelled"))
+    last = "missing packages" if missing else f"enter starts {names[-1]}"
+    confirm = ([(["ret"], "availability", "unavailable - missing packages")] if missing else [])
     for command, label, expected in [
-        (["1", "ret"], "select", f"selected {ids[0]}"),
-        (["c", "ret"], "cancel", "selection cancelled"),
-        ([*str(len(ids)), "ret"], "second", f"selected {ids[-1]}"),
-        confirm,
-        (["r", "ret"], "reload", "reload requested"),
+        (["down"] * (len(ids) - 1), "last", last),
+        *confirm,
+        (["esc"], "cancel", "selection cancelled"),
+        (["end"], "end", last),
+        (["home"], "first", f"enter starts {names[0]}"),
+        (["1"], "number", "then press enter"),
+        (["r"], "reload", "reload requested"),
     ]:
         keys(proc, *command)
         screen(proc, folder, label, ["ready", expected], 15)
 
     if graphics:
-        keys(proc, "g", "ret")
+        keys(proc, "g")
         screen(proc, folder, "window", ["test window"], 100)
         screen(proc, folder, "restored", ["ready", "graphics passed", "scope clean"], 360)
-        keys(proc, "r", "ret")
+        keys(proc, "r")
         screen(proc, folder, "keyboard", ["ready", "reload requested"], 25)
 
 
@@ -131,10 +133,10 @@ def usb_copy(iso, checksum, folder, size=16_000_000_000):
 
 def hardware_checks(proc, folder):
     for key, label, timeout in (("h", "hardware", 90), ("d", "display", 160)):
-        keys(proc, key, "ret")
+        keys(proc, key)
         if key == "d":
             screen(proc, folder, "watch", ["displays for 60 seconds"], 20)
-        screen(proc, folder, label, ["hardware report", "enter to return"], timeout)
+        screen(proc, folder, label, ["hardware report", "to return"], timeout)
         text = (folder / f"{label}.txt").read_text().lower()
         if "unreadable" in text:
             raise RuntimeError("hardware report was unreadable")
@@ -145,11 +147,11 @@ def hardware_checks(proc, folder):
                 break
             keys(proc, "ret")
             name = f"{label}-{page}"
-            screen(proc, folder, name, [f"{page} of", "enter to return"], 15)
+            screen(proc, folder, name, [f"{page} of", "to return"], 15)
             text = (folder / f"{name}.txt").read_text().lower()
         if "session copy" not in text:
             raise RuntimeError(f"missing evidence of a saved {label} report")
-        keys(proc, "q", "ret")
+        keys(proc, "q")
         screen(proc, folder, label + "-closed", ["ready", "report closed"], 20)
 
 

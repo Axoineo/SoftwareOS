@@ -100,7 +100,7 @@ class SelectorTests(unittest.TestCase):
                              ["window", "restored", "keyboard"])
             self.assertIn("scope clean", screen.call_args_list[-2].args[3])
             self.assertEqual([call.args[1:] for call in keys.call_args_list[-2:]],
-                             [("g", "ret"), ("r", "ret")])
+                             [("g",), ("r",)])
 
     @patch("selector.select.select", return_value=([], [], []))
     def test_monitor_cannot_wait_forever_for_initial_response(self, _):

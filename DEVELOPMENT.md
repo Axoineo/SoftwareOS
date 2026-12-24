@@ -144,7 +144,14 @@ make vm-selector ISO="$ISO" ISO_SHA256="$ISO_SHA256"
 
 The [runner](tests/vm/selector.py) opens the verified CD read-only in a fresh UEFI guest with no network, data disks or host shares. QEMU monitor commands use private process pipes. The runner selects the default GRUB entry and checks the VGA console after each keyboard action. See `out/u01/run-*/` for the report, boot menu log, screen captures and OCR text. Review screenshots when recognition fails. The serial test and keyboard test use different consoles.
 
-For a manual test, use the same disposable media settings. At tty1 check the live identity, seat and application list. Type a number and Enter to select, C and Enter to cancel, or Enter again to recheck availability. R and Enter reload the catalog and clear the selection. A malformed catalog disables selection. The supervisor tests exercise failure, replacement and retry with in-memory fixtures. No host catalog changes are needed.
+For a manual test, use the same disposable media settings. At tty1 check the live identity, seat and application list. Move with the arrow keys and press Enter to recheck the highlighted application and start it. Esc cancels and returns to the first entry. R reloads the catalog and stays on the same application. Letters act at once, without Enter. A malformed catalog disables selection. The supervisor tests exercise failure, replacement and retry with in-memory fixtures. No host catalog changes are needed.
+
+The [software list](docs/proposals/first-run.md#software-list) of the planned first start uses the same text screen. No image contains it yet. Try it in any terminal with a list from a file. The [example](crates/selector/examples/software/main.rs) describes the format. It downloads and installs nothing.
+
+```sh
+# Licensed under GPL-3.0-or-later
+cargo run --locked --offline -p softwareos-selector --example software -- "$LIST"
+```
 
 ## G01 graphics lifecycle
 
@@ -164,7 +171,7 @@ To test the console transition, follow the U01 procedure with the new ISO and ru
 make vm-graphics ISO="$ISO" ISO_SHA256="$ISO_SHA256"
 ```
 
-The guest uses a standard QEMU VGA display. The runner presses G and Enter in the selector, looks for the first test window, checks the result on tty1 and reloads the catalog with R and Enter. Inspect `out/g01/run-*/` for screenshots, OCR text and the VM report. For manual testing in the same disposable guest, leave the window alone until the automated checks finish. The first window stays open for eight seconds. The probe cannot open arbitrary commands, Blender or Wireshark.
+The guest uses a standard QEMU VGA display. The runner presses G in the selector, looks for the first test window, checks the result on tty1 and reloads the catalog with R. Inspect `out/g01/run-*/` for screenshots, OCR text and the VM report. For manual testing in the same disposable guest, leave the window alone until the automated checks finish. The first window stays open for eight seconds. The probe cannot open arbitrary commands, Blender or Wireshark.
 
 ## Q02 live hardening
 
@@ -279,7 +286,7 @@ make login-image ISO="$ISO" ISO_SHA256="$ISO_SHA256"
 make vm-state DISK="$DISK" DISK_SHA256="$DISK_SHA256" ACCEL=kvm
 ```
 
-The [login image](docs/adr/0010.md) replaces the automatic D01 storage check. Only use the new disk with `vm-state`. The runner performs two D02 installs. Each receives a separate firmware UUID and variable store. It enrolls a disposable password on tty1, tests a wrong password, signs in as `live`, toggles order with O, selects a number and pins that entry with P. Press Enter after each command. It powers off and signs in again with the same VM identity. A maintenance guest checks the saved preferences and a synthetic project, fills the guest home partition, remounts it read-only and verifies successful writes after recovery.
+The [login image](docs/adr/0010.md) replaces the automatic D01 storage check. Only use the new disk with `vm-state`. The runner performs two D02 installs. Each receives a separate firmware UUID and variable store. It enrolls a disposable password on tty1, tests a wrong password, signs in as `live`, toggles order with O and pins the highlighted entry with P. It powers off and signs in again with the same VM identity. A maintenance guest checks the saved preferences and a synthetic project, fills the guest home partition, remounts it read-only and verifies successful writes after recovery.
 
 Keep `out/d03/build-*/build.json`, `out/d03/run-*/report.json`, serial logs and screenshots private. The report requires two different identity digests. Inspect the failed phase if there is no report. Start each retry with fresh targets. Never use personal passwords, attach both clones to one normal boot or publish enrolled disks. The automated test passwords are discarded. For an interactive development VM, boot a fresh copy of the login image alone with a unique persistent firmware UUID, a private OVMF variable store, a VGA console and no network or host disks. Preserve that UUID to log in again.
 

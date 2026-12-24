@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: Copyright © 2026 Axoineo
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-use super::{Choice, State};
+use super::Choice;
 use std::{collections::HashSet, env, path::Path, process::Command};
 
 const STORE: &str = "/usr/lib/softwareos/state/preferences.py";
@@ -45,13 +45,14 @@ impl Settings {
         items.sort_by_key(|entry| !self.pins.contains(entry.app.id));
     }
 
-    pub fn change(&mut self, input: &str, state: &State) -> Option<String> {
+    /// Save the preference that belongs to a letter. The live system has none.
+    pub fn change(&mut self, letter: char, current: Option<&Choice>) -> Option<String> {
         if !self.enabled {
             return None;
         }
         let mut cmd = Command::new("/usr/bin/python3");
         cmd.args(["-IB", STORE, "set"]);
-        if input.eq_ignore_ascii_case("o") {
+        if letter == 'o' {
             self.alphabetical = !self.alphabetical;
             cmd.args([
                 "selector.order",
@@ -61,17 +62,12 @@ impl Settings {
                     "\"catalog\""
                 },
             ]);
-        } else if input.eq_ignore_ascii_case("p") {
-            let State::Ready {
-                selected: Some(id), ..
-            } = state
-            else {
-                return Some("Select a number to pin or unpin".into());
-            };
-            let value = if self.pins.remove(*id) {
+        } else if letter == 'p' {
+            let id = current?.app.id;
+            let value = if self.pins.remove(id) {
                 "false"
             } else {
-                self.pins.insert((*id).to_owned());
+                self.pins.insert(id.to_owned());
                 "true"
             };
             cmd.args(["--app", id, "pinned", value]);
