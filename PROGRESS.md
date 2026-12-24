@@ -545,3 +545,13 @@ S01 covered workspace checks only. At its completion B01, C01 and P01 became dep
 `make check` passed 423 Python tests (10 new, with 2 expected failures and the opt-in live EGL test skipped) and 40 Rust tests, with the optional Arch query ignored. `python3 -B tests/build/independent.py` passed 38 Rust tests. REUSE lint found 250 of 250 files compliant.
 
 **Gaps** — No guest ran. The proposed guest checks and the product decisions in the handoff are open. An installed system also keeps no journal after power-off, because it inherits the live setting, and never checks the `/var` and `/home` file systems at boot. I02 stays open until D02, D03 and H01 pass and its own recovery tests run.
+
+## I02 · Installed disk size report · Opus
+
+**24 December 2026** on `i02/size-report` from `62e2243`, a self-identified gap after the standing Opus list. I02 needs a size calculation and ADR 0008 asks for measured installed footprints. [The size report](tools/installed_size.py) reads a saved raw disk offline and read-only, checks both GPTs against `build/disk.py`'s plan and reports FAT32, ext4 and dm-verity use per partition. The minimum disk is 18178 MiB. Both saved 20 GiB development disks, D01 `build-myx_miw5` and D03 `build-pjdwm69k`, matched the plan. Their root uses 5861 of 8192 MiB (72 %) and the SHA-256 tree 64.5 of 128 MiB. The [handoff](docs/handoffs/I02-size.md) has the full table and the size formula.
+
+**Unit evidence** — 30 new tests use sparse disks whose GPT, FAT32, ext4 and dm-verity headers the tests write. They cover damaged and inconsistent tables and file systems, 300 random metadata changes, unreadable paths, a read-only open within a fixed read budget and the command line. All 34 faults planted in a scratch copy of the tool were caught, 6 of them after new tests.
+
+`make check` passed 443 Python tests (30 new, with 2 expected failures and the opt-in live EGL test skipped) and 40 Rust tests, with the optional Arch query ignored. `python3 -B tests/build/independent.py` passed 38 Rust tests. REUSE lint found 250 of 250 files compliant.
+
+**Gaps** — Development disks only. I02's size calculation still needs the qualified candidate's disk and a decision on root headroom for larger profiles.
