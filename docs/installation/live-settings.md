@@ -35,7 +35,7 @@ Every file in [`profiles/live/airootfs`](../../profiles/live/airootfs). "Kept" m
 | `/usr/lib/softwareos/drop-capabilities` | Kept | Used only by the package hook. |
 | `/usr/lib/softwareos/recovery` | Kept | Right. Its text is true on both systems. |
 
-The builder's masks are not files in the profile. All masked units and generators in [`build/image.py`](../../build/image.py) stay masked in both variants, and `cloud-init.disabled` stays.
+The builder's masks are not files in the profile. All masked units and generators in [`build/image.py`](../../build/image.py) stay masked in both variants, and `cloud-init.disabled` stays. So do the two empty `.updated` marks, which say that the image already has its library cache and its log catalog. An installed disk needs only the one in `/var`, because its `/etc` is read-only.
 
 ## Changes on the installed root
 

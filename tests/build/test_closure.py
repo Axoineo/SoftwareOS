@@ -74,7 +74,8 @@ class ClosureTests(unittest.TestCase):
             for name in ("profiledef.sh", "pacman.conf", "grub/grub.cfg", "airootfs/etc/os-release"):
                 self.assertEqual((live / name).read_bytes(), (resolve.PROFILE / name).read_bytes())
             self.assertEqual((etc / "hostname").read_text().strip(), "softwareos")
-            self.assertTrue((etc / "cloud/cloud-init.disabled").is_file())
+            for mark in ("etc/cloud/cloud-init.disabled", "etc/.updated", "var/.updated"):
+                self.assertEqual((live / "airootfs" / mark).read_bytes(), b"")
             self.assertFalse(list(etc.rglob("*.license")))
             self.assertLessEqual({"sshd.service", "sshd.socket", "cloud-init.target"},
                                  set(image.MASKED_UNITS))

@@ -76,6 +76,22 @@ class LiveRootTests(unittest.TestCase):
     def test_the_reviewed_overlay_passes(self):
         self.assertEqual(self.audit(), [])
 
+    def test_caches_need_a_current_mark(self):
+        marks = [self.write(f"{folder}/.updated") for folder in ("etc", "var")]
+        cache = self.write("etc/ld.so.cache", "cache")
+        self.write("var/lib/systemd/catalog/database", "cache")
+        for path in (self.root / "usr", *marks):
+            os.utime(path, (1000, 1000))
+        self.assertEqual(list(audit_live.caches(self.root)), [])
+        cache.write_text("")
+        os.utime(marks[1], (999, 999))
+        self.assertEqual(list(audit_live.caches(self.root)), [
+            "missing cache /etc/ld.so.cache",
+            "every start builds /var/lib/systemd/catalog/database again,"
+            " because /var/.updated is missing or too old"])
+        marks[0].unlink()
+        self.assertEqual(len(list(audit_live.caches(self.root))), 3)
+
     def test_accounts_cannot_open_a_shell(self):
         passwd = (self.root / "etc/passwd").read_text()
         for text, expected in [

@@ -68,6 +68,11 @@ def overlay(worker):
             (etc / "systemd" / folder / name).symlink_to("/dev/null")
     (etc / "cloud").mkdir(exist_ok=True)
     (etc / "cloud/cloud-init.disabled").touch()
+    # The image already has the library cache and the log catalog. Without these two marks of
+    # systemd-update-done(8) every start builds both again, from the slow stick.
+    for folder in (etc, profile / "airootfs/var"):
+        folder.mkdir(exist_ok=True)
+        (folder / ".updated").touch()
 
 
 SESSION_PROGRAMS = ("softwareos-selector", "softwareos-graphics", "softwareos-session",

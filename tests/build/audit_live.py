@@ -248,6 +248,18 @@ def firmware_notices(root):
                 yield f"missing firmware notice {name}"
 
 
+def caches(root):
+    """Require the caches that a start does not build again, because their mark is current."""
+    for mark, cache in (("etc/.updated", "etc/ld.so.cache"),
+                        ("var/.updated", "var/lib/systemd/catalog/database")):
+        if not (root / cache).is_file() or not (root / cache).stat().st_size:
+            yield f"missing cache /{cache}"
+        # systemd compares the same two dates.
+        if (not (root / mark).is_file()
+                or (root / mark).stat().st_mtime_ns < (root / "usr").stat().st_mtime_ns):
+            yield f"every start builds /{cache} again, because /{mark} is missing or too old"
+
+
 def test_data_matches(root, inventory, uid=0):
     """Check the exact data set in private images and its absence in ordinary builds."""
     folder = root / "usr/share/softwareos/fixtures"
@@ -269,7 +281,8 @@ def test_data_matches(root, inventory, uid=0):
 
 if __name__ == "__main__":
     live, early = map(Path, sys.argv[1:3])
-    problems = audit(live) + sorted(set(initramfs(early))) + list(firmware_notices(live))
+    problems = audit(live) + sorted(set(initramfs(early)))
+    problems += [*firmware_notices(live), *caches(live)]
     if not test_data_matches(live, None if sys.argv[3] == "-" else Path(sys.argv[3])):
         problems.append("unexpected or altered test data")
     if not catalog_matches(live, sys.argv[4:]):
