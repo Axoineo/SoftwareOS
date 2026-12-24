@@ -70,6 +70,22 @@ One boot and one selector process served all launches. The workflow times includ
 
 **The first attempt failed** at the first launch. Blender's save dialog was complete on the screen, but Tesseract left out the row with its buttons, because an installed system lists more volumes beside it. The [shared reader](../../tests/vm/apps.py) now reads a screen a second time, in a mode for scattered text, when an expected word is missing. No check became weaker: every word must still be on the screen.
 
+## Newest pair
+
+Both runs passed on 24 December 2026 on one image, SHA-256 `d276144e…d862`: the live system in `out/i01/run-q0ispupr` and the login disk `f14b73bd…b720` in `out/i02/performance-nrn53jfa`. They ran on one host with KVM, about an hour apart, and the files were unchanged after every launch. The installed system has the [fixes](../handoffs/I02-installed-fixes.md). The pair is still unconfirmed, for the reasons above.
+
+| | Installed | Live |
+| --- | --- | --- |
+| Successful launches, switches, interrupted launches | 21, 20, 1 | 21, 20, 1 |
+| Whole run | 652 s | 560 s |
+| Blender workflow, first and later median | 61.4 s, 24.3 s | 42.0 s, 23.7 s |
+| Wireshark workflow, first and later median | 81.7 s, 20.4 s | 74.5 s, 19.2 s |
+| Highest sampled memory of Blender's scope, median | 727 MiB | 684 MiB |
+| Highest sampled memory of Wireshark's scope, median | 299 MiB | 224 MiB |
+| Memory in use at the selector, median of the first and last 11 launches | 288 and 285 MiB | 273 and 274 MiB |
+
+The memory in use went up and down from launch to launch, between 261 and 333 MiB on the installed system, without a trend.
+
 ## What was tried before the first run
 
 All of it without a guest. The first six rows used programs copied read-only from the D03 disk `out/d03/build-pjdwm69k`, in a sandbox with no network and no host files.

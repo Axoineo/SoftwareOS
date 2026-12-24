@@ -19,7 +19,7 @@ The lock contains 503 verified packages with 493 live, SHA-256 `47f176097f346c24
 
 **Graphics on more PCs** · Later on 24 December, on `i02/installed-fixes`. The image includes Mesa's Vulkan drivers, because OpenGL needs one on NVIDIA cards from 2018 on. With them, Blender drew its project through Vulkan on this computer's Intel GPU, in a sandbox without a display. A desktop that runs without a screen is now started again in software, where an application would have run invisibly. The check gave the right answer for the image's labwc in one failing and two working setups, and all 8 faults planted in it were caught. No second person has reviewed this. `make graphics-test` passed its twelve starts on this computer with the check active. `make check` and `make build` passed 776 Python tests, with 1 opt-in skip, and 56 Rust tests. The independent checks passed, and so did REUSE lint for 285 files.
 
-**Hardware test image** · The image built from `9e972d0` has SHA-256 `5600b8e736c5b1466d83051791a5afdd299000ecbf54d443cf70ff7f19307ebc`. It passed its checksums and inspection. On 24 December it completed `make vm-hardware` as a virtual USB drive with UEFI and KVM. The menu, twelve compositor starts and every page of H and D passed in `out/h01/run-aiipqtjf/`. The guest has no render node, so it covers software rendering only. The earlier final image, SHA-256 `39679e2a961f04aa5b4124fe4e76ea474212c87b428a57047829f5f10dbbe16e`, never booted and is not to be used. No physical test has been performed.
+**Hardware test image** · The image built from `049f653` has SHA-256 `d276144e5520b63d0c5ef097b6879ad1b32594a06b457b91934a1779dad6d862`. It passed its checksums and inspection. On 24 December it completed `make vm-hardware` as a virtual USB drive with UEFI and KVM, in `out/h01/run-eowgyzob/` of the worktree `/home/alice/softwareos-opus-i02-fixes`. The menu, twelve compositor starts and every page of H and D passed. The I01 suite passed on it too, with 20 switches between Blender and Wireshark. The guests have no render node, so both runs cover software rendering only. Two earlier images are not to be used: `5600b8e7…` has no Vulkan drivers, and `39679e2a…` never booted. No physical test has been performed.
 
 ## D03 · Installed login and persistence
 
@@ -669,7 +669,30 @@ The automated run did not pass. Tesseract read “Wireshark” as “Uireshark�
 - **Two disks** — While a second disk from the same image is connected, the login is refused. Before, `/var` could come from one disk and `/home` from the other.
 - **Smaller ones** — The restart prompt no longer claims that no disk was changed. An interrupted first-boot setup no longer leaves a password hash behind.
 
-**Guests** — On a trial disk, SHA-256 `d905cf4a21673efd5be1565852de5661fe175d89fbe345623d3d966878b037ec`, eight of the nine cases of `make vm-recovery` passed on 24 December. Every refused start named its reason on the screen, and the disk started as an NVMe, SATA and USB disk. The ninth case, `two-disks`, needs a disk built from this revision. The old disk stayed without a login after the same 30 exits.
+**Guests** — All nine cases of `make vm-recovery` passed on 24 December on a login disk built from `049f653`. Every refused start named its reason on the screen, and the disk started as an NVMe, SATA and USB disk. `make vm-state` and `make vm-performance` passed on the same disk, with 20 switches in 652 seconds. `make vm-image` and `make vm-installer` passed on the storage-check disk of the same image. The old disk stayed without a login after 30 quick exits.
+
+**Sheet of the pair** — The [deployment record](docs/installation/deployment-record.md#sheet-for-i02) asks for these values. Two cells are empty, so this pair is not known-good.
+
+| Value | Login disk | Storage-check disk |
+| --- | --- | --- |
+| Date and source revision | 24 December 2026, `049f653` | Same |
+| Build folder | `out/d03/build-9o0dvn16` | `out/d01/build-_nkhb94w` |
+| ISO SHA-256 | `d276144e5520b63d0c5ef097b6879ad1b32594a06b457b91934a1779dad6d862` | Same |
+| Lock SHA-256 | `47f176097f346c243d21f427a3d69240c3cd201bab6c0e8f8de059e4423a859b` | Same |
+| Kernel | 7.3.8-arch1-1 | Same |
+| Inventory comparison | `MATCH`, 493 packages | `MATCH`, 493 packages |
+| Size report, disk size and root space used | `OK`, 20480 MiB, 6228.6 of 8192 MiB | `OK`, 20480 MiB, 6228.6 of 8192 MiB |
+| Disk SHA-256, unused | `f14b73bd93b4f06da3b58d8d4d386fcdbeba774f83f2bba8629ddaa2d8f3b720` | `087ac63c1c83c5ef04b646cb2756b7bfc5e876263f26f079f81b1137eabcd0fc` |
+| Root hash | `73cb45b3930abdbf682c4ecadbdb38c14e4f5db3d1fe3ea3e3a119152cc7940c` | `6cc4c902b1b18d5ae0e4cc7ca0b84d6bf40889cf4804bebef29ceaeec50bdf3f` |
+| Boot file SHA-256 | `a8912efb94c6489f97314105bf4bee7db15a765076e6674e43b16cc576969c2a` | `c0dea47fa105be3817d36adb4cbea4d0562eef7dd0ef5683ed3f861004c77245` |
+| Loader SHA-256 | `8245e32af44f780fbc3738222f108a18da35fac8e30a7cc4879428b8346d7554` | `c0234961c71400843ddfd58c5cfa3ca49f9e87414ab8a874265e0f06a725cdd8` |
+| Deployment check verdict | `CONSISTENT` | `CONSISTENT` |
+| D01, D02 and D03 runs | D03 `out/d03/run-8728578c` | D01 `out/d01/run-sk3xyixd`, D02 `out/d02/run-vk6oqm98` |
+| H01 result | | |
+| I02 performance and recovery runs | `out/i02/performance-nrn53jfa`, `out/i02/recovery-rrfazzpw` | Not applicable |
+| Where the images and reports are kept | Private `out/` of the worktree `/home/alice/softwareos-opus-i02-fixes`, on a second disk | Same |
+| Checked by, not the builder | | |
+
 
 **Tests** — `make check` and `make build` passed 775 Python tests, with 1 opt-in skip, and 54 Rust tests. The independent checks passed, and so did REUSE lint for 285 files. All 79 planted faults were caught, 5 of them after stricter tests.
 

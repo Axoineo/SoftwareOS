@@ -64,7 +64,7 @@ Three new tests cover both, and all 8 faults planted in them were caught.
 
 ## State and review
 
-**Ready for review** as local commits on `i02/performance-runner`. They are not pushed. The guest slot is released for this task. No second person has reviewed the work. I02 stays open, because H01 has not passed on a PC.
+**Ready for review** as part of `i02/installed-fixes`. The guest slot is released for this task. No second person has reviewed the work. I02 stays open, because H01 has not passed on a PC.
 
 | Reviewer | Revision | Verdict |
 | --- | --- | --- |

@@ -5,7 +5,7 @@ SPDX-License-Identifier: CC-BY-4.0
 
 # Installed deployment record
 
-**24 December 2026** · Prepared by Opus for I02 "Validate installed preview" from `02b81e5`. I02 must document a known-good deployment, its size and how to recover from it. This page says what a deployment is, how to check one, what a record needs and which recovery steps have been tried. **No known-good deployment exists yet.** The values below come from development disks and qualify nothing.
+**24 December 2026** · Prepared by Opus for I02 "Validate installed preview" from `02b81e5`. I02 must document a known-good deployment, its size and how to recover from it. This page says what a deployment is, how to check one, what a record needs and which recovery steps have been tried. **No known-good deployment exists yet.** The recorded values come from development disks and qualify nothing.
 
 ## What a deployment is
 
@@ -61,24 +61,9 @@ The last command reads both disks in full. It took about 100 seconds for two 20 
 
 ## Development values
 
-Measured on 24 December 2026 from the saved pair `out/d03/build-pjdwm69k` and `out/d01/build-myx_miw5`. All three checks passed. This shows that the checks work. It is **not** a known-good deployment: H01 has not passed, and no I02 performance or recovery test has run.
+The newest pair was built from `049f653` on 24 December 2026. Its values are in the [I02 sheet](../../PROGRESS.md#i02--fixes-for-installed-systems--opus). All checks passed on it, and so did I02's recovery and performance tests. It is **not** a known-good deployment: H01 has not passed, the builder is not merged, and only the builder has checked it.
 
-| Value | Login disk | Storage-check disk |
-| --- | --- | --- |
-| ISO SHA-256 | `e71e54f851ff768412c7f20cb72335eb84bfcb99f7103e94a7a5d544b5d9e8ac` | Same |
-| Lock SHA-256 | `ae9910cbcc4af30c6d89e0fe32ac534a99e01b86d1ee367fda8d9e8845e3f410` | Same |
-| Kernel | 7.3.8-arch1-1 | Same |
-| Packages | 484, all as locked | 484, all as locked |
-| Disk size | 20480 MiB | 20480 MiB |
-| Root space used | 5861.3 of 8192 MiB | 5861.2 of 8192 MiB |
-| Disk SHA-256, unused | `8c0f3d709991a4882ba4983042c1f24a338cb00176a722cc0c4f3d67b0755625` | `1ffbc6864050140bd56b8fed96df4c3aca70e0bd3f73c55535ed32693d8b5b9b` |
-| Root hash | `762aab4b16cd229e6c8b42c70c143a9b41c8e76f761189f9c3709fc537fae88d` | `12a7d34582f1b1f627d48de81be727b43d1c219da41e018c7218a695adfd8bef` |
-| Boot file SHA-256 | `2e85386779d9f2d7c70ee33390597710a0c2b1ba658c052d9b68bebb45f070ec` | `23c18467b7a58d8f89a5540e99cb032e87aad9c4df1b7db379822050ca38299b` |
-| Loader SHA-256 | `7bbe27f76f4e4fab857cc42cda7b7442f2eaa9fee9b04e15e37c9eb167aa84a7` | `e7d853c5b70eb48a7e22c9d4e9e851690af421f4b43790bde3fc932411f9a7e5` |
-| Damaged root or hash blocks | 0 | 0 |
-| Passing runs | D03 `out/d03/run-zua_0rs2` | D01 `out/d01/run-5ewvmgws`, D02 `out/d02/run-6i5m2o8r` |
-
-The two installations from the D03 run had each been set up, used and restarted. Both still hold exactly the login disk's root, hash tree, boot file and loader.
+The pair before it, `out/d03/build-pjdwm69k` and `out/d01/build-myx_miw5`, passed the same three checks but has the problems that the [fixes for installed systems](../handoffs/I02-installed-fixes.md) removed. Two installations made from it had each been set up, used and restarted. Both still held exactly the login disk's root, hash tree, boot file and loader.
 
 The minimum disk is 18178 MiB. Home gets the disk size minus 17666 MiB. The [size report](../handoffs/I02-size.md#size-calculation) has the full calculation.
 

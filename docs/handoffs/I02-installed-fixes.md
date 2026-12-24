@@ -47,7 +47,16 @@ Changed paths: `build/installed.py`, `profiles/installed/mkinitcpio.conf`, `prof
 | `recovery-rqos2iic` | `hash-tree`, `boot-file` | It stopped at `left-login`. The case counted prompts, but Linux clears the screen at every exit. |
 | `recovery-q2ukarzi` | `left-login` with a corrected check, `disk-errors`, `disk-types`, `restored` | Two seconds after each exit the prompt was back. The disk started as an NVMe, SATA and USB disk. |
 
-The case `two-disks` needs a disk built from this revision.
+**In guests, on the final disks** — The image, a login disk and a storage-check disk were built from `049f653`. Every step passed on 24 December, one guest at a time. The logs are in `out/i02-fixes/final/`, and the values are in the [I02 sheet](../../PROGRESS.md#i02--fixes-for-installed-systems--opus).
+
+| Step | Result |
+| --- | --- |
+| Image | Checksums, inspection, `make vm-hardware` and `make smoke` with 20 switches |
+| `make vm-recovery` | All nine cases, `two-disks` for the first time. The screen says "Another SoftwareOS disk is connected. Switch off and remove it." |
+| `make vm-state` | Login, settings and recovery on two installations |
+| `make vm-performance` | 20 switches in 652 seconds, files unchanged. See the [numbers](../installation/performance-run.md#newest-pair). |
+| `make vm-image`, `make vm-installer` | The clean start, the refused damaged root, the installer's refusals, its interruption and its verified copy |
+| Inventory, size and deployment checks | `MATCH`, `OK` and `CONSISTENT` for both disks |
 
 **The startup check, on small files** — With a wrong link count and ext4's error mark, `e2fsck -p` repaired the count and kept the file. Without the mark it called the same partition clean, so it finds only what ext4 has recorded. A partition without its superblock was not repaired. A computer clock that had fallen five years behind did not stop the check.
 
@@ -65,7 +74,7 @@ The case `two-disks` needs a disk built from this revision.
 
 ## State and review
 
-**Ready for review** as local commits on `i02/installed-fixes`. They are not pushed. I02 stays open, because H01 has not passed on a PC.
+**Ready for review** on `i02/installed-fixes`. The maintainer allowed its push on 24 December. I02 stays open, because H01 has not passed on a PC.
 
 | Reviewer | Revision | Verdict |
 | --- | --- | --- |

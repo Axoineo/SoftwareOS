@@ -15,7 +15,7 @@ SPDX-License-Identifier: CC-BY-4.0
 
 | # | State on `h01/live-ready` |
 | --- | --- |
-| 1 | Fixed. The image was built again from `9e972d0`, SHA-256 `5600b8e736c5b1466d83051791a5afdd299000ecbf54d443cf70ff7f19307ebc`. It passed inspection and completed `make vm-hardware`. The report in `out/h01/run-aiipqtjf/` says `passed` for that SHA-256. It replaces the image that never booted. |
+| 1 | Fixed. The newest image was built from `049f653`, SHA-256 `d276144e5520b63d0c5ef097b6879ad1b32594a06b457b91934a1779dad6d862`. It passed inspection and completed `make vm-hardware`. The report in `out/h01/run-eowgyzob/` says `passed` for that SHA-256. It replaces the image that never booted. |
 | 2 | Fixed. A failed H or D shows how the helper ended and its last three error lines, or names the 150-second limit. Printable text only, last 250 characters. |
 | 3 | Fixed. If labwc ends before its socket appears, or offers no screen while a display is connected, it starts once more with Pixman and the notice says "GPU failed so software rendering was used". See [the check on two real GPUs](#two-real-gpus). |
 | 4 | Fixed. The summary prints the subsystem ID, BIOS vendor, CPU model, the full tool SHA-256 and the firmware versions that the driver reports. The sheet names the screen line or other source for each value. Memory size, Secure Boot and the mode in use are not in the report, and the sheet says where else to read them. |
@@ -64,4 +64,4 @@ Run these in the primary checkout. They only read.
 
 ## Next safe action
 
-Choose the GPU for the physical run. On the development PC the monitor is on the NVIDIA T400. The maintainer approved Mesa's Vulkan drivers on 24 December, and the lock now has them, so the cable can stay there. Mesa's OpenGL on that card needs the NVIDIA one. It has not been tried on the card. The Intel GPU rendered in the sandbox and remains the second choice, but its two standard outputs are DisplayPort and the monitor's cable is HDMI.
+Start the image of finding 1 from a USB stick on a PC and fill in the [sheet](../hardware/qualification.md). Only the maintainer can do this. On the development PC the monitor is on the NVIDIA T400. The maintainer approved Mesa's Vulkan drivers on 24 December, and the lock now has them, so the cable can stay there. Mesa's OpenGL on that card needs the NVIDIA one. It has not been tried on the card. The Intel GPU rendered in the sandbox and remains the second choice, but its two standard outputs are DisplayPort and the monitor's cable is HDMI.

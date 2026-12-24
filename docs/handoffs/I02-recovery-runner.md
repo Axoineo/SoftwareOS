@@ -68,6 +68,8 @@ The run also confirmed two gaps of an installed disk that were known only from i
 1. **A refused login looks like a frozen computer.** In `identity` and `damaged-home` the screen kept the firmware's two start lines and its picture. The reason went only to the serial port, which most PCs do not have. This is point 4 of the [settings handoff](I02-settings.md).
 2. **The restart prompt is wrong on an installed disk.** It says "Unsaved work in this live session is lost on restart. No disk was changed." The system is not live, and `/var` was already mounted for writing.
 
+Both are [fixed](I02-installed-fixes.md). All nine cases passed on the fixed disk `f14b73bd…` on 24 December, 18:50 to 19:08 IST, in `out/i02/recovery-rrfazzpw/`.
+
 ## Not covered
 
 A full `/var` at first boot, a damaged `/var` and the two installer retries are still only proposals in the recovery matrix. Real disks and real power cuts are outside this runner.
