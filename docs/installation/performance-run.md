@@ -5,7 +5,7 @@ SPDX-License-Identifier: CC-BY-4.0
 
 # Performance suite on an installed disk
 
-**24 December 2026** · Prepared by Opus for I02 "Validate installed preview". I02 asks for the installed performance suite. [`installed_smoke.py`](../../tests/vm/installed_smoke.py) runs the live suite, [`smoke.py`](../../tests/vm/smoke.py), on a private copy of an installed login disk. **No guest has run it yet**, so this page qualifies nothing.
+**24 December 2026** · Prepared by Opus for I02 "Validate installed preview". I02 asks for the installed performance suite. [`installed_smoke.py`](../../tests/vm/installed_smoke.py) runs the live suite, [`smoke.py`](../../tests/vm/smoke.py), on a private copy of an installed login disk. **It passed in a guest on 24 December**, see [the first run](#first-guest-run). That covers one application pair on one development disk. It is not PC performance, and I02 still waits for H01.
 
 ## Where the files go
 
@@ -52,9 +52,27 @@ Some parts of such a copy can be older than others. A file read from it counts o
 - Expect different memory use for reasons other than the applications. The live system keeps its overlay and temporary files in memory or on an extra disk. The installed system limits `/tmp` to 256 MiB and checks every root block it reads.
 - [BENCHMARKS.md](../../BENCHMARKS.md) allows performance claims only from physical hardware. Installed disks have only virtio drivers, so an installed run shows function and trends inside a guest, not PC performance.
 
-## What was tried
+## First guest run
 
-All of it without a guest, because guest slots belong to Codex. The first six rows used programs copied read-only from the D03 disk `out/d03/build-pjdwm69k`, in a sandbox with no network and no host files.
+The second attempt passed on 24 December 2026 in 641 seconds, with KVM on the saved D03 disk `8c0f3d70…5625`. The saved live run `out/i01/run-ido0yfcf` took 641 seconds too.
+
+| | Installed | Live |
+| --- | --- | --- |
+| Successful launches, switches, interrupted launches | 21, 20, 1 | 21, 20, 1 |
+| Files after every launch, and after the power-off | Unchanged | Unchanged |
+| Blender workflow, first and later median | 58.2 s, 23.6 s | 60.6 s, 24.0 s |
+| Wireshark workflow, first and later median | 81.0 s, 19.9 s | 80.2 s, 19.6 s |
+| Highest sampled memory of Blender's scope, median | 724 MiB | 682 MiB |
+| Highest sampled memory of Wireshark's scope, median | 293 MiB | 193 MiB |
+| Memory in use at the selector after launch 2 and 22 | 280 and 278 MiB | 255 and 268 MiB |
+
+One boot and one selector process served all launches. The workflow times include the test's own typing and screen reading. The pair is unconfirmed under [the benchmark rules](#comparing-with-the-live-system): both runs used the same host, processor count, memory and display device, but neither report records the sampler's controls, and the live run is from another day. A scope's memory includes files the kernel keeps cached for it, so the difference is not proof that an application needs more. The home partition was read after every launch while the guest kept running, and no check failed.
+
+**The first attempt failed** at the first launch. Blender's save dialog was complete on the screen, but Tesseract left out the row with its buttons, because an installed system lists more volumes beside it. The [shared reader](../../tests/vm/apps.py) now reads a screen a second time, in a mode for scattered text, when an expected word is missing. No check became weaker: every word must still be on the screen.
+
+## What was tried before the first run
+
+All of it without a guest. The first six rows used programs copied read-only from the D03 disk `out/d03/build-pjdwm69k`, in a sandbox with no network and no host files.
 
 | Part | Result |
 | --- | --- |
@@ -67,4 +85,4 @@ All of it without a guest, because guest slots belong to Codex. The first six ro
 | The whole runner on a private copy of the same 20 GiB disk, with a stand-in for the guest that replays the screens and files of the saved live I01 run | Passed. All 22 launches gave the order and file digests of the live run. Each of the 120 reads of the home partition took 0.02 seconds or less. |
 | The runner's journal step on copies of 14 disks that real guests left without a clean shutdown | Every copy was sound afterwards. A plain read showed older folders on one disk and could not open another. |
 
-Not tried: the user service at a real login, Blender's and Wireshark's dialogs with the relocated files, reading a home while a real guest writes to it, and any measurement. These need the guest slot.
+The guest run has since covered the user service at a real login, both applications' dialogs with the relocated files and reading a home while the guest writes to it. Not tried: other applications, a second disk and any comparable measurement.

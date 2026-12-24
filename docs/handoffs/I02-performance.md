@@ -32,7 +32,7 @@ For placement, 19 files and folders were written with `debugfs -w` into a separa
 
 ## Limitations
 
-- No guest ran, and no measurement was taken. The user service was checked as a file, not at a login.
+- No guest ran for this plan, and no measurement was taken. The user service was checked as a file, not at a login. The [runner](I02-performance-runner.md) built on this plan has since passed in a guest.
 - The trial scripts are not part of the branch. They contain no product code, and the steps are on the page.
 
 ## State and review
