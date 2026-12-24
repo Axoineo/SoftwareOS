@@ -187,8 +187,6 @@ def monitor(folder):
     finally:
         os.close(handle)
     try:
-        # Without a buffer, an event that arrives with a reply cannot hide the reply.
-        connection.stdout = connection.sock.makefile("rb", buffering=0)
         yield connection
     finally:
         connection.close()

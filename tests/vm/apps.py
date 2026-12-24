@@ -72,6 +72,12 @@ def normalize(text):
     return " ".join(text.lower().translate(OCR_CONFUSIONS).split())
 
 
+def read_text(frame, mode):
+    return subprocess.check_output(
+        ["tesseract", str(frame), "stdout", "-l", "eng", "--psm", mode],
+        text=True, stderr=subprocess.DEVNULL, timeout=15)
+
+
 def screen(monitor, folder, label, expected, timeout, reject=()):
     """Wait until OCR of the guest display contains every expected term.
 
@@ -82,9 +88,10 @@ def screen(monitor, folder, label, expected, timeout, reject=()):
     wanted = [normalize(term) for term in expected]
     while True:
         selector.request(monitor, "screendump", filename=str(frame.resolve()), format="png")
-        text = subprocess.check_output(
-            ["tesseract", str(frame), "stdout", "-l", "eng", "--psm", "6"],
-            text=True, stderr=subprocess.DEVNULL, timeout=15)
+        text = read_text(frame, "6")
+        if not all(term in normalize(text) for term in wanted):
+            # Reading in lines can skip a whole row of a dialog. Look for scattered words too.
+            text += "\n" + read_text(frame, "11")
         frame.with_suffix(".txt").write_text(text)
         seen = normalize(text)
         if failed := [term for term in (*FAILURES, *reject) if normalize(term) in seen]:
@@ -111,7 +118,8 @@ class Monitor:
                 if time.monotonic() >= deadline:
                     raise TimeoutError("QEMU monitor socket never opened")
                 time.sleep(0.1)
-        self.stdout = self.sock.makefile("rb")
+        # Without a buffer, an event that arrives with a reply cannot hide it from select().
+        self.stdout = self.sock.makefile("rb", buffering=0)
         self.stdin = self.sock.makefile("wb", buffering=0)
 
     def close(self):
@@ -197,10 +205,10 @@ def listed_number(folder, label, name):
     """Find the selector's menu number for an application name in a saved OCR text."""
     text = (folder / f"{label}.txt").read_text().lower().translate(OCR_CONFUSIONS)
     pattern = rf"^[ \t]*>?[ \t]*([1-9][0-9]*)[ \t]+{re.escape(normalize(name))}\b"
-    numbers = re.findall(pattern, text, re.M)
+    numbers = set(re.findall(pattern, text, re.M))  # The text can hold two readings.
     if len(numbers) != 1:
         raise RuntimeError(f"expected one numbered {name} entry")
-    return numbers[0]
+    return numbers.pop()
 
 
 def start(monitor, folder, app_id, name):
