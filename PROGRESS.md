@@ -577,3 +577,11 @@ S01 covered workspace checks only. At its completion B01, C01 and P01 became dep
 **Unit evidence** — 7 new tests, 2 of them expected failures. They caught 23 of 24 faults planted in a scratch copy, and `test_closure.py` catches the other. Five existing suites caught 10 of the 21 product faults. `make check` passed 420 Python tests (7 new, with 4 expected failures and the opt-in live EGL test skipped) and 40 Rust tests, with the optional Arch query ignored. `python3 -B tests/build/independent.py` passed 38 Rust tests. REUSE lint found 250 of 250 files compliant.
 
 **Gaps** — No guest booted. The findings come from the builder, a saved D03 disk and a host run of the login program. I02 remains open.
+
+## I02 · Installed performance plan · Opus
+
+**24 December 2026** on `i02/performance-plan` from `62e2243`, a self-identified gap after the standing Opus list. I02 asks for the installed performance suite, but `make smoke` adds its workloads and observer through a live overlay that a verified root does not have. [The plan](docs/installation/performance-run.md) gives every file a place in the home folder, proposes a run on a private disk copy and moves result checks to after power-off.
+
+**Tried without a guest** — With programs copied read-only from a saved D03 disk and run in an isolated sandbox, Blender built and rendered the A01 project from the home folder and the reviewed colour check passed. Files placed in a copy of the home partition left a clean file system. The observer's user service passed the disk's own systemd check. The [handoff](docs/handoffs/I02-performance.md) lists the runner changes for Codex.
+
+**Gaps** — No guest ran and nothing was measured. The Save As and Wireshark dialogs, the selector and a real login are untested on an installed disk. I02 remains open.
