@@ -262,7 +262,7 @@ impl Chooser {
         let width = page.width();
         page.body.text(
             "Type to search, move with the arrow keys and press Enter to choose. \
-             The first one becomes your primary application. Tab moves to Continue.",
+             The first one becomes your primary application.",
         );
         page.body.space();
         let place = match self.found.len() {
@@ -296,14 +296,21 @@ impl Chooser {
         if page.roomy() {
             page.foot.space();
         }
-        for (focus, text) in [
-            (Focus::Continue, "[ Continue ]"),
-            (Focus::Back, "[ Back     ]"),
+        // The way out of a long list stands beside the button, not only in a sentence far above.
+        let way = match self.focus {
+            Focus::List => "  press Tab",
+            _ => "",
+        };
+        for (focus, button, way) in [
+            (Focus::Continue, "[ Continue ]", way),
+            (Focus::Back, "[ Back     ]", ""),
         ] {
+            let indent = width.saturating_sub(button.len()) / 2;
+            let text = format!("{button}{way}");
             page.foot.push(Line {
                 style: highlight(self.focus == focus),
-                indent: width.saturating_sub(text.len()) / 2,
-                text: cell(text, text.len().min(width)),
+                indent,
+                text: cell(&text, text.len().min(width - indent)),
             });
         }
 
@@ -531,8 +538,10 @@ mod tests {
     #[test]
     fn continue_needs_a_choice_and_back_does_not() {
         let mut chooser = chooser();
+        assert!(screen(&mut chooser).contains("[ Continue ]  press Tab\n"));
         press(&mut chooser, &[Key::Tab]);
         assert_eq!(current(&chooser.page(CONSOLE)), "[ Continue ]");
+        assert!(!screen(&mut chooser).contains("press Tab"));
         press(&mut chooser, &[Key::Enter]);
         assert!(screen(&mut chooser).contains("Choose at least one application first."));
         assert!(current(&chooser.page(CONSOLE)).contains("Album"));
