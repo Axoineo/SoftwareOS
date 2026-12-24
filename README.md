@@ -16,7 +16,7 @@ SPDX-License-Identifier: CC-BY-4.0
 
 **Maximum performance. Minimum overhead.**
 
-SoftwareOS is an Arch Linux distribution in development for x86-64 UEFI PCs. Its goal is to give one primary application as much of the machine as possible while keeping the controls and supporting services it needs.
+SoftwareOS is an operating system in development for x86-64 UEFI PCs. Its goal is to give one primary application as much of the machine as possible while keeping the controls and supporting services it needs.
 
 Users choose an application from a reviewed catalog. Image builders can [choose which applications to install and list](DEVELOPMENT.md#c01-trusted-catalog) in one profile. End users can select installed entries. Installing new applications from the live selector is planned for a later release. Blender and Wireshark are example workloads for testing graphics, file handling and application switching.
 
@@ -30,7 +30,7 @@ Users choose an application from a reviewed catalog. Image builders can [choose 
 
 | Area | Planned approach |
 | --- | --- |
-| Base | Arch Linux, stable Linux kernel, systemd and coherent package snapshots |
+| Base | Stable Linux kernel and systemd, based on Arch Linux in coherent package snapshots |
 | Applications | Rust selector and session supervisor, Wayland with labwc and on-demand services |
 | Controls | A floating Control Center for sound, displays, networking and power |
 | Updates | Tested rolling updates with signed A/B deployments and rollback |

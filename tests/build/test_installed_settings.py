@@ -72,12 +72,6 @@ class InstalledSettings(unittest.TestCase):
     @staticmethod
     def stage(worker):
         """The live root as the builder writes it, plus the few package files configure() touches."""
-        stock = worker / "usr/share/archiso/configs/baseline"
-        for name in ("profiledef.sh", "grub/grub.cfg", "grub/loopback.cfg",
-                     "syslinux/syslinux-linux.cfg", "airootfs/etc/ssh/sshd_config",
-                     "airootfs/etc/systemd/system/stock.service"):
-            (stock / name).parent.mkdir(parents=True, exist_ok=True)
-            (stock / name).write_text("stock\n")
         image.overlay(worker)
         for name in image.SESSION_PROGRAMS:
             (worker / name).write_text("live build\n")

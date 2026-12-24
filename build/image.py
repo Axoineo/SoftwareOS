@@ -50,27 +50,18 @@ MASKED_GENERATORS = (
 )
 
 
+def medium():
+    """The folder on the medium that holds the system."""
+    definition = (PROFILE / "profiledef.sh").read_text()
+    return re.search(r'^install_dir="([a-z0-9]{1,8})"$', definition, re.M)[1]
+
+
 def overlay(worker):
-    """Start from the locked Archiso profile, retaining upstream hooks and permissions."""
+    """Stage SoftwareOS's own profile. Nothing comes from the profiles that Archiso ships."""
     profile = worker / "profile"
-    shutil.copytree(worker / "usr/share/archiso/configs/baseline", profile, symlinks=True)
-    etc = profile / "airootfs/etc"
-    # The baseline enables networking, SSH with root passwords and guest agents. Drop its
-    # whole service policy so an Archiso update cannot add another one unnoticed.
-    shutil.rmtree(etc / "systemd")
-    shutil.rmtree(etc / "ssh")
-    shutil.copytree(PROFILE, profile, dirs_exist_ok=True, ignore=shutil.ignore_patterns("*.license"))
+    shutil.copytree(PROFILE, profile, ignore=shutil.ignore_patterns("*.license"))
     (profile / "packages.x86_64").write_text("\n".join(package_roots(PROFILE)) + "\n")
-    definition = profile / "profiledef.sh"
-    with definition.open("a") as stream:
-        stream.write('\niso_name="softwareos"\n')
-        stream.write('file_permissions["/usr/lib/softwareos/recovery"]="0:0:755"\n')
-        stream.write('file_permissions["/usr/lib/softwareos/drop-capabilities"]="0:0:755"\n')
-    for name in ("grub/grub.cfg", "grub/loopback.cfg", "syslinux/syslinux-linux.cfg"):
-        menu = profile / name
-        menu.write_text(menu.read_text().replace("Arch Linux (", "SoftwareOS ("))
-    # The baseline has an empty root password.
-    (etc / "shadow").write_text("root:!:::::::\n")
+    etc = profile / "airootfs/etc"
     for folder, names in (("system", MASKED_UNITS), ("system-generators", MASKED_GENERATORS)):
         (etc / "systemd" / folder).mkdir(exist_ok=True)
         for name in names:
@@ -99,7 +90,6 @@ def install_session(profile, bindir):
         for name in SESSION_PROGRAMS:
             shutil.copyfile(bindir / name, root / "usr/bin" / name)
             stream.write(f'file_permissions["/usr/bin/{name}"]="0:0:755"\n')
-        stream.write('file_permissions["/etc/gshadow"]="0:0:400"\n')
     catalog = root / "usr/share/softwareos/catalog"
     catalog.mkdir(parents=True)
     for manifest in live_manifests():
@@ -136,7 +126,7 @@ def stage(worker, packages, bindir):
 
 
 def inventory(iso, packages):
-    listing = subprocess.check_output(["bsdtar", "-xOf", iso, "arch/pkglist.x86_64.txt"])
+    listing = subprocess.check_output(["bsdtar", "-xOf", iso, f"{medium()}/pkglist.x86_64.txt"])
     expected = sorted(f"{p['name']} {p['version']}" for p in packages if p["live"])
     if not expected or sorted(listing.decode().splitlines()) != expected:
         raise ValueError(f"{iso.name} package inventory differs from the lock")

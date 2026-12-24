@@ -399,7 +399,9 @@ def evidence_lines(fields, report):
             None: "boot firmware not recorded"}[efi]
     host = {True: "virtual machine, so functional evidence only, not hardware qualification",
             False: "no hypervisor detected", None: "hypervisor not recorded"}[virtual]
-    out.append((0, f"Kernel {safe(release, 60) if release else 'not recorded'}; {boot}; "
+    # The rest of the release names the kernel's packager. The JSON keeps all of it.
+    version = safe(release.partition("-")[0], 60) if release else "not recorded"
+    out.append((0, f"Kernel {version}; {boot}; "
                 f"{host}", 2))
     options = [token for token in fields.texts(kernel, "cmdline", "kernel.cmdline")
                if graphics_option(token)]

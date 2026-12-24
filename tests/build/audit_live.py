@@ -213,7 +213,7 @@ def initramfs(root):
 
 def boot_menu(text):
     for line in text.splitlines():
-        if re.match(rb"\s*(linux|append)\s", line, re.I) and KERNEL_OPTIONS.search(line):
+        if re.match(rb"\s*(linux|start)\s", line) and KERNEL_OPTIONS.search(line):
             yield f"boot entry requests a shell: {line.decode(errors='replace').strip()}"
 
 

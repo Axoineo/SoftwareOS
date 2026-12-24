@@ -732,7 +732,7 @@ class Boundaries(unittest.TestCase):
     def test_existing_formats(self):
         """The formats this tool reads are still the ones B02 and D01 write."""
         image = (ROOT / "build/image.py").read_text()
-        self.assertIn("arch/pkglist.x86_64.txt", image)
+        self.assertIn("{medium()}/pkglist.x86_64.txt", image)
         self.assertIn("expected = sorted(f\"{p['name']} {p['version']}\" for p in packages "
                       "if p[\"live\"])", image)
         installed = (ROOT / "build/installed.py").read_text()

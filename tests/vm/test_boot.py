@@ -94,11 +94,11 @@ import sys
 def send(data):
     sys.stdout.buffer.write(data)
     sys.stdout.buffer.flush()
-send(b'Arch Linux (x86_64, UEFI)')
+send(menu)
 assert sys.stdin.buffer.read(1) == b'e'
-send(b'linux /arch/boot/x86_64/vmlinuz-linux initramfs-linux.img')
+send(entry)
 assert sys.stdin.buffer.read(len(edit)) == edit
-send(b'Linux version 7.3.8\\nArch Linux 7.3.8 (ttyS0)\\r\\narchiso login: ')
+send(b'Linux version 7.3.8\\n' + issue + b'\\r\\nhost login: ')
 """
         with (
             chdir(self.root),
@@ -107,9 +107,12 @@ send(b'Linux version 7.3.8\\nArch Linux 7.3.8 (ttyS0)\\r\\narchiso login: ')
             patch.object(boot, "KEY_DELAY", 0),
             patch.object(boot, "SCREEN_DELAY", 0),
         ):
-            for brand in ("Arch Linux", "SoftwareOS"):
+            for system, issue in (("Arch Linux", b"Arch Linux 7.3.8 (ttyS0)"),
+                                  ("SoftwareOS", b"SoftwareOS (ttyS0)")):
+                menu, entry, _ = boot.MENUS[system]
                 command.return_value = [
-                    sys.executable, "-c", f"edit={boot.EDIT!r}\n" + guest.replace("Arch Linux", brand)
+                    sys.executable, "-c", f"menu, entry, issue = {menu!r}, {entry!r}, {issue!r}\n"
+                    f"edit = {boot.edit(system)!r}\n" + guest
                 ]
                 boot.run(args)
             command.return_value = [sys.executable, "-c", "print('Kernel panic')"]

@@ -101,17 +101,27 @@ def qemu_command(media, rom, variables, accel, *, installed=False, persistent=Fa
           "usb-storage,drive=stick,bus=xhci.0,removable=on"] if usb else [])
 
 
-# Archiso's stock GRUB entry has a serial menu but no kernel serial console.
-# Edit the selected entry for this boot only. Ctrl-N advances a logical line,
-# Ctrl-E goes to its end and Ctrl-X boots it. The ISO stays read-only.
+# Each system's boot menu on the serial port: a text that shows it is ready, the line of the first
+# entry that takes kernel options, and how far down it stands. Stock Archiso is the control of B01.
+MENUS = {
+    "Arch Linux": (b"Arch Linux (x86_64, UEFI)", b"linux /arch/boot/x86_64/vmlinuz-linux", 3),
+    "SoftwareOS": (b"SoftwareOS with messages", b"start quiet copytoram=n", 2),
+}
 KEY_DELAY = 0.08
 SCREEN_DELAY = 0.5
-BRANDS = (b"Arch Linux", b"SoftwareOS")
+# The menus use the serial port, but the kernel does not without these options.
 CONSOLE = b" console=tty0 console=ttyS0,115200n8 loglevel=7"
-EDIT = b"\x0e" * 3 + b"\x05" + CONSOLE + b"\x18"
 
 
 FATAL = (b"Kernel panic", b"emergency shell", b"Press any key to continue")
+
+
+def edit(system, options=b""):
+    """Keys that add options to the first entry for this boot only. The ISO stays read-only.
+
+    Ctrl-N goes down a line, Ctrl-E to its end and Ctrl-X boots.
+    """
+    return b"\x0e" * MENUS[system][2] + b"\x05" + CONSOLE + options + b"\x18"
 
 
 def observe(proc, log, timeout, options=b"", goal=None, fatal=FATAL, menu_timeout=None):
@@ -147,26 +157,24 @@ def observe(proc, log, timeout, options=b"", goal=None, fatal=FATAL, menu_timeou
             if any(text in tail for text in fatal):
                 raise RuntimeError(f"guest failed while waiting for {stage}")
             if stage == "UEFI menu":
-                brand = next((name for name in BRANDS if name + b" (x86_64, UEFI)" in tail), None)
-                if not brand:
+                system = next((name for name, menu in MENUS.items() if menu[0] in tail), None)
+                if not system:
                     continue
                 stage, keys, tail = "GRUB editor", b"e", b""
                 deadline = started + timeout
                 next_key = time.monotonic() + SCREEN_DELAY
-            elif stage == "GRUB editor" and b"initramfs-linux.img" in tail:
-                if b"linux /arch/boot/x86_64/vmlinuz-linux" not in tail:
-                    raise RuntimeError("unexpected baseline kernel entry")
-                stage, keys, tail = "Linux kernel", EDIT[:-1] + options + EDIT[-1:], b""
+            elif stage == "GRUB editor" and MENUS[system][1] in tail:
+                stage, keys, tail = "Linux kernel", edit(system, options), b""
                 next_key = time.monotonic() + SCREEN_DELAY
             elif stage == "Linux kernel" and not keys and b"Linux version " in tail:
                 stage, tail = "serial login", tail.split(b"Linux version ", 1)[1]
             if stage == "serial login" and goal:
                 if goal in tail:
-                    return brand.decode()
+                    return system
             elif stage == "serial login" and re.search(
-                brand + rb" [^\r\n]*ttyS0[^\r\n]*[\r\n]+.*?login:", tail, re.S
+                system.encode() + rb" [^\r\n]*ttyS0[^\r\n]*[\r\n]+.*?login:", tail, re.S
             ):
-                return brand.decode()
+                return system
     raise TimeoutError(f"no {stage} within {timeout}s")
 
 
@@ -189,7 +197,6 @@ def run(args):
         "iso": str(iso), "sha256": checksum, "command": command,
         "firmware": {str(p): digest(p) for p in (rom, template)},
         "timeout_seconds": args.timeout, "status": "failed",
-        "grub_input_hex": (b"e" + EDIT).hex(),
     }
     started = time.monotonic()
     try:
@@ -198,6 +205,7 @@ def run(args):
             with subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=errors) as proc:
                 try:
                     report["system"] = observe(proc, log, args.timeout)
+                    report["grub_input_hex"] = (b"e" + edit(report["system"])).hex()
                     report["status"] = "passed"
                 finally:
                     proc.terminate()

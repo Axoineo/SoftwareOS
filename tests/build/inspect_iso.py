@@ -17,8 +17,7 @@ import audit_live
 import image
 from resolve import LOCK, PROFILE, ROOT
 
-BOOT_MENUS = ("boot/grub/grub.cfg", "boot/grub/loopback.cfg", "boot/syslinux/syslinux.cfg",
-              "boot/syslinux/syslinux-linux.cfg")
+BOOT_MENU = "boot/grub/grub.cfg"
 
 
 def check_repository(folder, packages):
@@ -54,7 +53,7 @@ def check_overlay(iso):
     with tempfile.TemporaryDirectory(dir=iso.parent) as directory:
         filesystem = Path(directory) / "airootfs.erofs"
         with filesystem.open("wb") as output:
-            subprocess.run(["bsdtar", "-xOf", iso, "arch/x86_64/airootfs.erofs"],
+            subprocess.run(["bsdtar", "-xOf", iso, f"{image.medium()}/x86_64/airootfs.erofs"],
                            stdout=output, check=True)
 
         def read(name):
@@ -65,6 +64,9 @@ def check_overlay(iso):
         for name in ("hostname", "issue"):
             if read(f"etc/{name}") != (PROFILE / "airootfs/etc" / name).read_bytes():
                 raise ValueError(f"unexpected /etc/{name}")
+        # Archiso adds the image name and version at the end.
+        if not read("etc/os-release").startswith((PROFILE / "airootfs/etc/os-release").read_bytes()):
+            raise ValueError("the image does not call itself SoftwareOS")
         shadow = read("etc/shadow").splitlines()
         for user in (b"root", b"live"):
             if not any(line.startswith(user + b":!:") for line in shadow):
@@ -114,14 +116,13 @@ def check_security(iso, filesystem, folder):
     hardware = iso.name.startswith("softwareos-hardware-test-")
     if hardware != fixtures.is_file():
         raise ValueError("private image name and test data inventory disagree")
-    for name in BOOT_MENUS:
-        menu = subprocess.check_output(["bsdtar", "-xOf", iso, name])
-        if problems := list(audit_live.boot_menu(menu)):
-            raise ValueError("\n".join(problems))
+    menu = subprocess.check_output(["bsdtar", "-xOf", iso, BOOT_MENU])
+    if problems := list(audit_live.boot_menu(menu)):
+        raise ValueError("\n".join(problems))
     early = folder / "initramfs"
     early.mkdir()
     packed = subprocess.check_output(
-        ["bsdtar", "-xOf", iso, "arch/boot/x86_64/initramfs-linux.img"])
+        ["bsdtar", "-xOf", iso, f"{image.medium()}/boot/x86_64/initramfs-linux.img"])
     subprocess.run(["bsdtar", "-xf", "-", "-C", early], input=main_archive(packed), check=True)
     # Map subordinate IDs to keep the image owners without any host privilege. Extract and
     # delete inside the namespace because ordinary users cannot remove those files.

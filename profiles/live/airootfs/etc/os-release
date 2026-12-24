@@ -1,0 +1,10 @@
+# SPDX-FileCopyrightText: Copyright © 2026 Axoineo
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+NAME="SoftwareOS"
+PRETTY_NAME="SoftwareOS"
+ID=softwareos
+ID_LIKE=arch
+HOME_URL="https://github.com/Axoineo/SoftwareOS"
+SUPPORT_URL="https://github.com/Axoineo/SoftwareOS/issues"
+BUG_REPORT_URL="https://github.com/Axoineo/SoftwareOS/issues"

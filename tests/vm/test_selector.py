@@ -94,7 +94,7 @@ class SelectorTests(unittest.TestCase):
     def test_graphics_requires_a_window_then_a_usable_selector(self, _hello, _qmp, keys, screen):
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp)
-            (folder / "serial.log").write_bytes(b"SoftwareOS (x86_64, UEFI)")
+            (folder / "serial.log").write_bytes(b"SoftwareOS with messages")
             selector.exercise(None, folder, graphics=True)
             self.assertEqual([call.args[2] for call in screen.call_args_list[-3:]],
                              ["window", "restored", "keyboard"])

@@ -11,4 +11,6 @@ You may use the name and reproduce the logo accurately to identify SoftwareOS in
 
 For modified distributions, use a distinct identity and replace official boot, installer and desktop branding where it could mislead users. “Based on SoftwareOS” is an appropriate factual credit. Request permission from the relevant rights holders before presenting a product, service or merchandise as official. Open a repository issue describing the proposed use, artwork, changes and distribution channels.
 
-Artwork covered by LicenseRef-SoftwareOS-Branding has the limited copyright permissions in [the artwork terms](LICENSES/LicenseRef-SoftwareOS-Branding.txt). Earlier Apache-2.0 grants remain available for previously released artwork. This policy does not narrow those grants, software freedoms, legal exceptions or permitted descriptive uses. Third-party marks belong to their respective owners.
+Artwork covered by LicenseRef-SoftwareOS-Branding has the limited copyright permissions in [the artwork terms](LICENSES/LicenseRef-SoftwareOS-Branding.txt). Earlier Apache-2.0 grants remain available for previously released artwork. This policy does not narrow those grants, software freedoms, legal exceptions or permitted descriptive uses.
+
+SoftwareOS is based on Arch Linux. The Arch Linux project does not make, support or endorse it. Third-party marks belong to their respective owners.

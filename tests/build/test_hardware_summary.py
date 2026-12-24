@@ -175,7 +175,7 @@ class Synthetic(Reports):
         for expected in (
                 "Evidence: FIXTURE report from synthetic files, not from a machine",
                 "Machine: Example Vendor Example Desktop, BIOS 1.02",
-                "Kernel 7.3.8-arch1-1; UEFI 64-bit; no hypervisor detected",
+                "Kernel 7.3.8; UEFI 64-bit; no hypervisor detected",
                 "Findings: 0 unsupported, 0 problem, 1 missing-evidence, 0 note",
                 "  info missing-evidence kernel-log-unavailable kernel: Kernel log not read",
                 "PCI: 1 device, 1 display controller; DRM available",
@@ -231,7 +231,7 @@ class Synthetic(Reports):
         self.assertEqual(severities, ["error"] * 3 + ["warning"] * 2 + ["info"])
         for expected in ("error problem gpu-no-driver 0000:03:00.0: No kernel driver is bound",
                          "warning unsupported not-uefi", "warning unsupported virtual-machine",
-                         "Kernel 7.3.8-arch1-1; not booted through UEFI; virtual machine, so "
+                         "Kernel 7.3.8; not booted through UEFI; virtual machine, so "
                          "functional evidence only",
                          "driver none (none), KMS none, render none",
                          "DRM card0 without PCI parent on simple-framebuffer.0, driver "

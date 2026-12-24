@@ -32,5 +32,4 @@ sed -i 's/^  setup=chroot_setup$/  setup=unshare_setup/' /usr/bin/pacstrap
 
 cd /work
 export SOURCE_DATE_EPOCH="$1"
-mkarchiso -v -r -w /work/tree -o /work/out -A 'SoftwareOS development live image' \
-    -P SoftwareOS -L "SOS_$(date -d "@$1" +%Y%m%d)" /profile
+mkarchiso -v -r -w /work/tree -o /work/out /profile

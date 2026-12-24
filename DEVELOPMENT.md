@@ -105,6 +105,10 @@ Use a disposable x86-64 Arch Linux worker with reviewed sources and a private ch
 
 The [build decision](docs/adr/0002.md) explains the trust boundary and what the comparison proves. These are internal development images. Complete [source and distribution review](docs/RELEASING.md) before sharing any image.
 
+**Profile.** [`profiles/live/`](profiles/live/) is a complete profile of our own for `mkarchiso`. Nothing comes from the profiles that Archiso ships, so an Archiso update cannot add a service, a menu entry or a name. [`profiledef.sh`](profiles/live/profiledef.sh) holds the names and formats of the medium, and the builder reads them from there. [`os-release`](profiles/live/airootfs/etc/os-release) is the system's only record of its name. [`pacman.conf`](profiles/live/pacman.conf) leaves out Arch's record and logos at install time. Pacman refuses a package whose files already exist, so our record lies in `/etc`, which programs read before `/usr/lib`. The [proposal](docs/proposals/first-run.md#name) lists every place with a name.
+
+**Start entries.** The [boot menu](profiles/live/grub/grub.cfg) has three. The first one starts by itself after five seconds, shows only "Starting SoftwareOS..." and errors, and runs from the medium. "SoftwareOS with messages" shows every message. Use it when a start hangs. "SoftwareOS in memory" copies the system first, so that the medium can be removed. It needs more memory than the size of the image. The medium starts on UEFI PCs only.
+
 ### Refresh the snapshot
 
 Choose a single archive day and independently check both database hashes. Update both dates and digests in `locks/snapshot.toml` together. Start with a fresh `out/b02/` in a new worker. Run `python3 build/resolve.py --update` to propose a replacement lock. Review additions, removals, provider choices, licenses, signatures and source availability. Repeat `make resolve`, `make check`, `make rebuild-check` and the VM test. Keep the previous revision and matching cache for rollback. Changing a live package root or builder tool also requires a reviewed lock refresh.

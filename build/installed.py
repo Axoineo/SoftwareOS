@@ -12,7 +12,7 @@ import sys
 import tempfile
 
 import disk
-from image import inventory, live_manifests
+from image import inventory, live_manifests, medium
 from resolve import LOCK, ROOT, digest, verify_file
 
 OUT = ROOT / "out/d01"
@@ -30,7 +30,7 @@ def extract(iso, expected, work):
     inventory(iso, json.loads(LOCK.read_text())["packages"])
     fs = work / "airootfs.erofs"
     with fs.open("xb") as stream:
-        run("bsdtar", "-xOf", iso, "arch/x86_64/airootfs.erofs", stdout=stream)
+        run("bsdtar", "-xOf", iso, f"{medium()}/x86_64/airootfs.erofs", stdout=stream)
     tree = work / "tree"
     run("fsck.erofs", f"--extract={tree}", "--preserve", "--xattrs", fs,
         stdout=subprocess.DEVNULL)
@@ -166,8 +166,6 @@ def make_esp(tree, work, folder, kernel, initrd, cmdline, size):
     efi = tree / "usr/lib/systemd/boot/efi"
     loader, uki = work / "BOOTX64.EFI", work / "softwareos-a.efi"
     cert = folder / "test-cert.pem"
-    osrel = work / "os-release"
-    osrel.write_text('ID=softwareos\nPRETTY_NAME="SoftwareOS D01 development"\n')
     # Never accept an external key or write a private key into the image or artifacts.
     with tempfile.TemporaryDirectory(dir="/dev/shm") as tmp:
         key = Path(tmp) / "test.key"
@@ -176,7 +174,7 @@ def make_esp(tree, work, folder, kernel, initrd, cmdline, size):
             "-keyout", key, "-out", cert, stderr=subprocess.DEVNULL)
         run("ukify", "build", "--config=/dev/null", "--linux", kernel,
             "--uname", kernel.parent.name, "--initrd", initrd, "--cmdline", cmdline,
-            "--stub", efi / "linuxx64.efi.stub", f"--os-release=@{osrel}",
+            "--stub", efi / "linuxx64.efi.stub", f"--os-release=@{tree / 'etc/os-release'}",
             "--output", work / "unsigned.efi")
         for src, dst in ((efi / "systemd-bootx64.efi", loader), (work / "unsigned.efi", uki)):
             run("sbsign", "--key", key, "--cert", cert, "--output", dst, src)

@@ -16,7 +16,9 @@ Every file in [`profiles/live/airootfs`](../../profiles/live/airootfs). "Kept" m
 | Live file | Installed | Effect on an installed disk |
 | --- | --- | --- |
 | `/etc/hostname` | Kept | Every installation is called `softwareos`. |
-| `/etc/issue` | Kept | The login screen shows the name, kernel version and terminal. |
+| `/etc/issue` | Kept | The login screen shows the name and terminal. |
+| `/etc/locale.conf` | Kept | The language of messages, `C.UTF-8`. |
+| `/etc/os-release` | Kept | The system calls itself SoftwareOS. The boot file carries a copy, as systemd expects. |
 | `/etc/initcpio/hooks/softwareos-recovery` | Kept | Unused. The installed boot image has its own [hooks](../../profiles/installed/mkinitcpio.conf) and no restart prompt. |
 | `/etc/initcpio/install/softwareos-recovery` | Kept | Unused, as above. |
 | `/etc/mkinitcpio.conf.d/archiso.conf` | Removed | Right. The live hooks look for boot media. |

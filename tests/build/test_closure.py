@@ -5,6 +5,7 @@
 import configparser
 import json
 from pathlib import Path
+import re
 import subprocess
 import sys
 import tempfile
@@ -58,41 +59,29 @@ class ClosureTests(unittest.TestCase):
         self.assertNotIn("Include", config["options"])
         self.assertEqual(dict(config["softwareos"]), {"server": "file:///packages"})
 
-    def test_overlay_is_applied_only_to_the_disposable_profile(self):
+    def test_profile_is_our_own_and_the_checkout_stays_untouched(self):
         with tempfile.TemporaryDirectory() as tmp:
             worker = Path(tmp)
-            stock = worker / "usr/share/archiso/configs/baseline"
-            for name in ("profiledef.sh", "grub/grub.cfg", "grub/loopback.cfg",
-                         "syslinux/syslinux-linux.cfg",
-                         "airootfs/etc/ssh/sshd_config.d/10-archiso.conf",
-                         "airootfs/etc/systemd/system/multi-user.target.wants/sshd.service",
-                         "airootfs/etc/systemd/system/multi-user.target.wants/future.service",
-                         "airootfs/etc/systemd/network/20-ethernet.network"):
-                path = stock / name
-                path.parent.mkdir(parents=True, exist_ok=True)
-                path.write_text("Arch Linux (x86_64, UEFI)\n")
+            stock = worker / "usr/share/archiso/configs/baseline/airootfs/etc/motd"
+            stock.parent.mkdir(parents=True)
+            stock.write_text("Arch Linux")
             image.overlay(worker)
-            staged = (worker / "profile/packages.x86_64").read_text().splitlines()
-            self.assertEqual(staged, resolve.package_roots())
             live = worker / "profile"
             etc = live / "airootfs/etc"
-            self.assertIn("Arch Linux (", (stock / "grub/grub.cfg").read_text())
-            self.assertIn("SoftwareOS (", (live / "grub/grub.cfg").read_text())
+            staged = (live / "packages.x86_64").read_text().splitlines()
+            self.assertEqual(staged, resolve.package_roots())
+            self.assertFalse((etc / "motd").exists())
+            for name in ("profiledef.sh", "pacman.conf", "grub/grub.cfg", "airootfs/etc/os-release"):
+                self.assertEqual((live / name).read_bytes(), (resolve.PROFILE / name).read_bytes())
             self.assertEqual((etc / "hostname").read_text().strip(), "softwareos")
-            self.assertTrue((etc / "shadow").read_text().startswith("root:!:"))
             self.assertTrue((etc / "cloud/cloud-init.disabled").is_file())
             self.assertFalse(list(etc.rglob("*.license")))
-            self.assertFalse((etc / "ssh").exists())
-            self.assertFalse((etc / "systemd/network").exists())
-            self.assertFalse(list((etc / "systemd").rglob("*.wants")))
             self.assertLessEqual({"sshd.service", "sshd.socket", "cloud-init.target"},
                                  set(image.MASKED_UNITS))
             for folder, names in (("system", image.MASKED_UNITS),
                                   ("system-generators", image.MASKED_GENERATORS)):
                 for name in names:
                     self.assertEqual((etc / "systemd" / folder / name).readlink(), Path("/dev/null"))
-            self.assertIn('file_permissions["/usr/lib/softwareos/recovery"]="0:0:755"',
-                          (live / "profiledef.sh").read_text())
             for name in image.SESSION_PROGRAMS:
                 (worker / name).write_bytes(name.encode())
             image.install_session(live, worker)
@@ -115,6 +104,31 @@ class ClosureTests(unittest.TestCase):
                               (live / "profiledef.sh").read_text())
             catalog = live / "airootfs/usr/share/softwareos/catalog"
             self.assertEqual(sorted(p.name for p in catalog.iterdir()), [p.name for p in image.live_manifests()])
+
+    def test_first_start_entry_is_quiet_and_leaves_the_memory_free(self):
+        menu = (resolve.PROFILE / "grub/grub.cfg").read_text()
+        self.assertIn("\nset default=0\n", menu)
+        entries = re.findall(r'^menuentry "(.*?)" \{\n    (.*?)\n\}$', menu, re.M)
+        self.assertEqual(entries[:3], [("SoftwareOS", "start quiet copytoram=n"),
+                                       ("SoftwareOS with messages", "start copytoram=n"),
+                                       ("SoftwareOS in memory", "start copytoram=y")])
+        self.assertEqual(len(entries), menu.count("menuentry"))
+        kernel, = re.findall(r"^ +linux (.*)$", menu, re.M)
+        self.assertTrue(kernel.endswith(' "$@"'), "the options of an entry must reach the kernel")
+        # Ventoy looks for this line in the menu and does not follow variables.
+        initrd, = re.findall(r"^ +initrd (.*)$", menu, re.M)
+        self.assertNotIn("$", initrd)
+
+    def test_image_names_come_from_the_profile(self):
+        definition = (resolve.PROFILE / "profiledef.sh").read_text()
+        self.assertEqual(image.medium(), "sos")
+        script = 'printf "%s\\n" "$iso_name" "$iso_label" "$iso_version" "${bootmodes[@]}"'
+        # mkarchiso declares the table of permissions before it reads the profile.
+        result = subprocess.run(
+            ["bash", "-euc", "declare -A file_permissions\n" + definition + script],
+            check=True, text=True, capture_output=True,
+            env={"PATH": "/usr/bin", "SOURCE_DATE_EPOCH": "1797379200", "TZ": "UTC"})
+        self.assertEqual(result.stdout.split(), ["softwareos", "SOS_20261216", "2026.12.16", "uefi.grub"])
 
     def test_private_test_data_is_separate_and_checksummed(self):
         with tempfile.TemporaryDirectory() as tmp:

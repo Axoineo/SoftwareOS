@@ -7,6 +7,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import sys
 import tempfile
 import unittest
@@ -77,6 +78,21 @@ class LiveRootTests(unittest.TestCase):
         hooks = sorted(p.name for p in (ROOT / "profiles/live/airootfs/etc/pacman.d/hooks").iterdir())
         self.assertEqual([h for h in hooks if not h.endswith(".license")],
                          ["90-softwareos-privileges.hook", "91-softwareos-capabilities.hook"])
+
+    def test_image_calls_itself_softwareos(self):
+        overlay = ROOT / "profiles/live/airootfs"
+        # The package's own name file and logos are never installed, so there is one of each.
+        skipped = " ".join(re.findall(r"^NoExtract = (.*)$",
+                                      (ROOT / "profiles/live/pacman.conf").read_text(), re.M)).split()
+        self.assertLessEqual({"usr/lib/os-release", "etc/arch-release",
+                              "usr/share/pixmaps/archlinux-logo*"}, set(skipped))
+        text = (overlay / "etc/os-release").read_text()
+        names = dict(line.split("=", 1) for line in text.splitlines() if line and line[0] != "#")
+        # Programs read ID_LIKE to choose the right behavior. No person sees it.
+        self.assertEqual((names["ID"], names.pop("ID_LIKE")), ("softwareos", "arch"))
+        self.assertNotIn("arch", " ".join(names.values()).lower())
+        # The kernel's release, \r in this file, names Arch too.
+        self.assertEqual((overlay / "etc/issue").read_text(), "SoftwareOS (\\l)\n")
 
     def test_residual_dumpcap_capability_fails_audit(self):
         with tempfile.TemporaryDirectory() as folder:

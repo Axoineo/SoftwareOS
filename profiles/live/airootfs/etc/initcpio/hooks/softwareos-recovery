@@ -17,7 +17,8 @@ launch_interactive_shell() {
     while :; do sleep 60; done
 }
 
-# Registers this file as an early hook, so init loads the function before any other.
+# Registers this file as an early hook, so init loads the function before any other. A quiet
+# start shows this one line until the selector appears.
 run_earlyhook() {
-    :
+    echo "Starting SoftwareOS..."
 }

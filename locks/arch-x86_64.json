@@ -27,7 +27,6 @@
     "mkinitcpio-archiso",
     "pv",
     "python",
-    "syslinux",
     "ttf-dejavu",
     "blender",
     "libdecor",
@@ -6926,21 +6925,6 @@
       "licenses": [
         "BSD-3-Clause",
         "LicenseRef-AOMPL-1.0"
-      ],
-      "live": true
-    },
-    {
-      "name": "syslinux",
-      "version": "6.04.pre3.r3.g05ac953c-5",
-      "base": "syslinux",
-      "arch": "x86_64",
-      "repo": "core",
-      "filename": "syslinux-6.04.pre3.r3.g05ac953c-5-x86_64.pkg.tar.zst",
-      "sha256": "f2ab0414cbd0302591e99a1e59075ac878fb48aa8b86c221228b2316a120274e",
-      "signer": "0429897DE5F3BDAC537A30696D42BDD116E0068F",
-      "signature_sha256": "b3f5ac6e0d59dc327eabf4cbac585834fb3f8fd530b51acded73a5b6cf42926a",
-      "licenses": [
-        "GPL-2.0-or-later"
       ],
       "live": true
     },

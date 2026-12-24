@@ -20,5 +20,4 @@ mkinitcpio
 mkinitcpio-archiso
 pv
 python
-syslinux
 ttf-dejavu

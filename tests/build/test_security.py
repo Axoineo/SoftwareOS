@@ -294,11 +294,11 @@ class RecoveryTests(unittest.TestCase):
         self.assertNotIn("cap_", result.stdout.replace("removed file capabilities", ""))
 
     def test_boot_entries_cannot_request_a_shell(self):
-        ok = b"linux /arch/boot/x86_64/vmlinuz-linux archisobasedir=arch archisosearchuuid=2026\n"
+        ok = b"linux /sos/boot/x86_64/vmlinuz-linux archisobasedir=sos archisosearchuuid=2026\n"
         self.assertEqual(list(audit_live.boot_menu(ok + b"initrd /initramfs-linux.img\n")), [])
         for option in (b"init=/bin/sh", b"break", b"break=premount", b"systemd.debug_shell",
                        b"systemd.unit=rescue.target", b"SYSTEMD_SULOGIN_FORCE=1", b"single"):
-            for prefix in (b"linux /vmlinuz ", b"APPEND root=x "):
+            for prefix in (b"linux /vmlinuz ", b"    start quiet "):
                 self.assertTrue(list(audit_live.boot_menu(prefix + option)), option)
 
     def test_early_microcode_archive_is_skipped(self):

@@ -82,7 +82,7 @@ def exercise(proc, folder, graphics=False):
     request(proc, "qmp_capabilities")
     deadline = time.monotonic() + 60
     serial = folder / "serial.log"
-    while not serial.exists() or b"SoftwareOS (x86_64, UEFI)" not in serial.read_bytes():
+    while not serial.exists() or boot.MENUS["SoftwareOS"][0] not in serial.read_bytes():
         if time.monotonic() >= deadline or proc.poll() is not None:
             raise TimeoutError("missing UEFI menu")
         time.sleep(0.2)
