@@ -2,8 +2,12 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 
 """D03 integration checks without a guest, real user profile or login."""
+from contextlib import redirect_stdout
+import io
 import os
 from pathlib import Path
+import signal
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -29,6 +33,45 @@ class LoginTests(unittest.TestCase):
             self.assertEqual(identity.password(), valid)
             self.assertEqual(ask.call_count, len(answers))
 
+    def test_no_key_ends_the_first_boot_setup(self):
+        """Login needs this service, so a key that ended it would leave no way in."""
+        valid = "a longer test value"
+        with patch.object(identity.getpass, "getpass", side_effect=[EOFError, valid, EOFError,
+                                                                    valid, valid]) as ask, \
+                patch.object(identity.warnings, "simplefilter"), patch("builtins.print"), \
+                patch.object(identity.time, "sleep") as sleep:
+            self.assertEqual(identity.password(), valid)
+            self.assertEqual(ask.call_count, 5)
+            self.assertEqual(sleep.call_count, 2)  # A closed terminal must not spin.
+        with patch.object(identity, "provision"), patch.object(os, "umask"), \
+                patch.object(identity.signal, "signal") as ignore:
+            identity.main()
+        self.assertEqual({call.args for call in ignore.call_args_list},
+                         {(key, signal.SIG_IGN) for key in (signal.SIGINT, signal.SIGQUIT,
+                                                            signal.SIGTSTP)})
+
+    def test_screen_says_why_there_is_no_login(self):
+        command = subprocess.CalledProcessError(1, ["/usr/bin/chpasswd", "--root", "/run/secret"])
+        for error, reason in (
+                (RuntimeError("This disk was set up on another computer."),
+                 "This disk was set up on another computer."),
+                (OSError(28, "No space left on device", "/var/lib/secret"),
+                 "No space left on device."),
+                (OSError("/run/secret"), "A system command failed."),
+                (command, "A system command failed."),
+                (subprocess.TimeoutExpired("/run/secret", 5), "A system command failed."),
+                (ValueError("/run/secret"), "A system command failed.")):
+            with self.subTest(error=error), \
+                    patch.object(identity, "provision", side_effect=error), \
+                    patch.object(os, "umask"), patch.object(identity.signal, "signal"), \
+                    redirect_stdout(io.StringIO()) as output:
+                with self.assertRaises(type(error)) as raised:  # systemd must see the failure.
+                    identity.main()
+                self.assertIs(raised.exception, error)
+                self.assertEqual(output.getvalue().splitlines(), [
+                    "", "SoftwareOS could not prepare the account on this disk.", reason,
+                    "Your files were not changed. Press the power button to switch off."])
+
     def test_reboot_requires_same_machine_and_does_not_reenroll(self):
         with tempfile.TemporaryDirectory() as tmp:
             account = Path(tmp) / "account"
@@ -46,6 +89,7 @@ class LoginTests(unittest.TestCase):
                 return original(path)
 
             with patch.object(identity, "STATE", account), patch.object(Path, "read_text", read), \
+                    patch.object(identity, "connected_twice", return_value=False), \
                     patch.object(os, "geteuid", return_value=0), patch.object(os, "isatty", return_value=True), \
                     patch.object(os.path, "ismount", return_value=True), patch.object(identity, "password") as ask, \
                     patch.object(identity.subprocess, "run") as run:
@@ -54,7 +98,7 @@ class LoginTests(unittest.TestCase):
                                              account / "shadow", "/etc/shadow"], check=True)
                 run.reset_mock()
                 saved.write_text("b" * 32)
-                with self.assertRaisesRegex(RuntimeError, "identity changed"):
+                with self.assertRaisesRegex(RuntimeError, "set up on another computer"):
                     identity.provision()
                 ask.assert_not_called()
                 run.assert_not_called()
@@ -81,6 +125,7 @@ class LoginTests(unittest.TestCase):
             self.assertFalse(live.exists())
             self.assertTrue(enabled.exists())
             self.assertIn("Requires=softwareos-identity.service", (drop / "login.conf").read_text())
+            self.assertIn("StartLimitIntervalSec=0", (drop / "login.conf").read_text())
             self.assertFalse((units / "softwareos-storage-check.service").exists())
             self.assertIn("/var/lib/pacman none bind,ro ", (etc / "fstab").read_text())
             self.assertIn("size=256M", (etc / "fstab").read_text())
@@ -107,9 +152,10 @@ class LoginTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             boot.qemu_command(*args, persistent=True)
         for write in (False, True):
-            cmd = boot.qemu_command(*args, installed=True, persistent=write)
-            self.assertIn("snapshot=off" if write else "snapshot=on", cmd[-1])
-            self.assertEqual(cmd[cmd.index("-nic") + 1], "none")
+            for bus in boot.BUSES:
+                cmd = boot.qemu_command(*args, installed=True, persistent=write, bus=bus)
+                self.assertIn("snapshot=off" if write else "snapshot=on", cmd[-1])
+                self.assertEqual(cmd[cmd.index("-nic") + 1], "none")
 
     def test_ensure_once_before_selector_as_console_account(self):
         with patch.object(os, "getuid", return_value=1000), patch.object(os, "geteuid", return_value=1000), \

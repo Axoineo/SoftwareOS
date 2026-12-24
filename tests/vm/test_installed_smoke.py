@@ -20,6 +20,7 @@ import unittest
 from unittest.mock import patch
 
 import apps
+import boot
 import installed_smoke as suite
 import smoke
 import test_recovery as fixture
@@ -348,8 +349,9 @@ class SuiteTests(unittest.TestCase):
         boots = [{"screens": [*fixture.ENROLL, *login], **dict(first)},
                  {"screens": login, **session}]
 
-        def qemu(media, rom, variables, given, *, installed, persistent):
+        def qemu(media, rom, variables, given, *, installed, persistent, options):
             self.assertTrue(installed and persistent)
+            self.assertEqual(options, boot.SERIAL)
             self.assertEqual((variables.name, given), ("private.fd", accel))
             self.assertFalse(media.samefile(self.source))
             if len(boots) == 1:  # The files must be there before the second boot

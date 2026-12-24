@@ -26,7 +26,7 @@ Only paths change. In the programs and the service `/srv/` becomes `/home/live/i
 
 ```sh
 # Licensed under GPL-3.0-or-later
-DISK="$LOGIN_DISK" DISK_SHA256="$LOGIN_DISK_SHA256" ACCEL=kvm python3 -B tests/vm/installed_smoke.py
+make vm-performance DISK="$LOGIN_DISK" DISK_SHA256="$LOGIN_DISK_SHA256" ACCEL=kvm
 ```
 
 It needs QEMU and OVMF, e2fsprogs, Tesseract with its [English model](../../DEVELOPMENT.md) and about 8 GiB of free space for a 20 GiB disk. The saved live run took 11 minutes. Allow 15 here for the copy and the extra boot. Leave the computer idle meanwhile: the live drivers give each screen reading 15 seconds, and a rehearsal failed at that limit while other tests kept every core busy.
@@ -50,7 +50,7 @@ Some parts of such a copy can be older than others. A file read from it counts o
 
 - Run live and installed guests in pairs on one host: same accelerator, processor count, memory, display device, application pair and image inputs. Alternate their order. Both reports record the QEMU command, the applications and the digests of the added files. The [comparison tool](../../tools/compare_benchmarks.py) also needs the sampler's controls, such as the display and the workload. Neither run records them yet, so it calls every pair unconfirmed.
 - Expect different memory use for reasons other than the applications. The live system keeps its overlay and temporary files in memory or on an extra disk. The installed system limits `/tmp` to 256 MiB and checks every root block it reads.
-- [BENCHMARKS.md](../../BENCHMARKS.md) allows performance claims only from physical hardware. Installed disks have only virtio drivers, so an installed run shows function and trends inside a guest, not PC performance.
+- [BENCHMARKS.md](../../BENCHMARKS.md) allows performance claims only from physical hardware. This runner uses a virtual disk in a guest, so an installed run shows function and trends, not PC performance.
 
 ## First guest run
 

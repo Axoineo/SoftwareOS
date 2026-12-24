@@ -655,3 +655,20 @@ The automated run did not pass. Tesseract read “Wireshark” as “Uireshark�
 `make check-plan`, `make lint`, `make test` and `make build` passed 748 Python tests (25 new, with 4 expected failures and the opt-in live EGL test skipped) and 40 Rust tests, with the optional Arch query ignored. `python3 -B tests/build/independent.py` passed 38 Rust tests. REUSE lint found 277 of 277 files compliant.
 
 **Gaps** — A Makefile target and the sampler controls that a live and installed pair needs to be comparable. An installed guest shows function and trends, not PC performance. I02 remains open until H01 has passed on a PC.
+
+## I02 · Fixes for installed systems · Opus
+
+**24 December 2026** on `i02/installed-fixes`, which starts from `h01/live-ready` with `i02/performance-runner` merged in. The settings and recovery documents listed problems of an installed system and left them to Codex. Codex rests, the maintainer gave Opus the lead, and most of them are fixed. No second person has reviewed this.
+
+- **Login** — The prompt returns after any number of exits, and no key ends the first-boot setup. Before, six quick presses of Ctrl+D took away the only login until a restart, and one Ctrl+C at the password question did the same.
+- **Messages** — Failed services, the restart prompt, a kernel panic and the reason for a refused account appear on the screen. Before, they went to a serial port that most PCs do not have.
+- **Disk check** — `/var` and `/home` are checked before each mount, and errors that ext4 has recorded are repaired. A new error makes the file system read-only.
+- **Disk types** — The boot file has the drivers for NVMe, USB and eMMC disks and for RAID controllers. The kernel already had those for virtio and SATA.
+- **Two disks** — While a second disk from the same image is connected, the login is refused. Before, `/var` could come from one disk and `/home` from the other.
+- **Smaller ones** — The restart prompt no longer claims that no disk was changed. An interrupted first-boot setup no longer leaves a password hash behind.
+
+**Guests** — On a trial disk, SHA-256 `d905cf4a21673efd5be1565852de5661fe175d89fbe345623d3d966878b037ec`, eight of the nine cases of `make vm-recovery` passed on 24 December. Every refused start named its reason on the screen, and the disk started as an NVMe, SATA and USB disk. The ninth case, `two-disks`, needs a disk built from this revision. The old disk stayed without a login after the same 30 exits.
+
+**Tests** — `make check` and `make build` passed 775 Python tests, with 1 opt-in skip, and 54 Rust tests. The independent checks passed, and so did REUSE lint for 285 files. All 79 planted faults were caught, 5 of them after stricter tests.
+
+**Gaps** — No physical disk or PC has been tried. Whether an installed system keeps a small log after a restart is a privacy choice for the maintainer. See the [handoff](docs/handoffs/I02-installed-fixes.md). I02 remains open.

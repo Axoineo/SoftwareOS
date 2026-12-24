@@ -52,13 +52,26 @@ def verify_iso(iso, expected):
     return actual
 
 
-def qemu_command(media, rom, variables, accel, *, installed=False, persistent=False, usb=False):
+# An installed boot file shows its messages on the screen and names no serial port. While Secure
+# Boot is off, systemd's UEFI stub also takes boot options from the virtual firmware. SERIAL
+# sends every message to the log and nothing to the screen. SCREEN shows what a person sees and
+# adds only the kernel's errors, on both.
+SERIAL = "console=ttyS0,115200n8 loglevel=4 systemd.show_status=true"
+SCREEN = "console=ttyS0,115200n8 console=tty0 loglevel=4"
+BUSES = {"virtio": [], "nvme": ["nvme,drive=disk,serial=guest,bootindex=0"],
+         "sata": ["ide-hd,drive=disk,bootindex=0"],
+         "usb": ["qemu-xhci,id=xhci", "usb-storage,drive=disk,bus=xhci.0,bootindex=0"]}
+
+
+def drive(path):
+    """QEMU parses commas as option separators, even without a shell."""
+    return str(path).replace(",", ",,")
+
+
+def qemu_command(media, rom, variables, accel, *, installed=False, persistent=False, usb=False,
+                 options=SERIAL, bus="virtio"):
     if accel not in ("tcg", "kvm"):
         raise ValueError("ACCEL must be tcg or kvm")
-    # QEMU parses commas as option separators, even without a shell.
-    def drive(path):
-        return str(path).replace(",", ",,")
-
     if usb and (installed or persistent):
         raise ValueError("USB tests use only a read-only live image")
     if persistent and not installed:
@@ -67,7 +80,8 @@ def qemu_command(media, rom, variables, accel, *, installed=False, persistent=Fa
         target = f"if=none,id=stick,format=raw,readonly=on,file={drive(media)}"
     elif installed:
         snapshot = "off" if persistent else "on"
-        target = f"if=virtio,format=raw,snapshot={snapshot},file={drive(media)}"
+        slot = "if=virtio" if bus == "virtio" else "if=none,id=disk"
+        target = f"{slot},format=raw,snapshot={snapshot},file={drive(media)}"
     else:
         target = f"if=ide,media=cdrom,format=raw,readonly=on,file={drive(media)}"
     return [
@@ -79,6 +93,9 @@ def qemu_command(media, rom, variables, accel, *, installed=False, persistent=Fa
         "-sandbox", "on,obsolete=deny,elevateprivileges=deny,spawn=deny,resourcecontrol=deny",
         "-drive", f"if=pflash,unit=0,format=raw,readonly=on,file={drive(rom)}",
         "-drive", f"if=pflash,unit=1,format=raw,file={drive(variables)}",
+        *(["-smbios", "type=11,value=io.systemd.stub.kernel-cmdline-extra=" + drive(options)]
+          if installed else []),
+        *(word for device in (BUSES[bus] if installed else []) for word in ("-device", device)),
         "-drive", target,
     ] + (["-device", "qemu-xhci,id=xhci", "-device",
           "usb-storage,drive=stick,bus=xhci.0,removable=on"] if usb else [])

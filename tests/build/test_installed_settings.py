@@ -4,9 +4,7 @@
 """Which live settings an installed disk keeps, compared with docs/installation/live-settings.md.
 
 The real builder code stages the live profile and configures both installed variants in temporary
-folders. No image, device or privilege is used. Tests marked expectedFailure describe changes
-proposed in docs/handoffs/I02-settings.md. When the product changes, they pass unexpectedly and the
-suite fails until the marks are removed.
+folders. No image, device or privilege is used.
 """
 
 import configparser
@@ -140,12 +138,10 @@ class InstalledSettings(unittest.TestCase):
     def test_live_tty1_always_returns(self):
         self.assertEqual(restart_policy(self.before), ("0", "2s"))
 
-    @unittest.expectedFailure
     def test_installed_tty1_always_returns(self):
         """Without the live policy, six quick Ctrl+D presses end the only console until a restart."""
         self.assertEqual(restart_policy(self.after["login"]), restart_policy(self.before))
 
-    @unittest.expectedFailure
     def test_restart_prompt_fits_an_installed_system(self):
         """An installed system has no live session, and its disks may well have changed."""
         for files in self.after.values():

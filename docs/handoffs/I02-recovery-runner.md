@@ -15,12 +15,12 @@ Changed paths: `tests/vm/recovery.py`, `tests/vm/test_recovery.py`, `docs/instal
 
    ```sh
    # Licensed under GPL-3.0-or-later
-   DISK="$LOGIN_DISK" DISK_SHA256="$LOGIN_DISK_SHA256" ACCEL=kvm python3 -B tests/vm/recovery.py
+   make vm-recovery DISK="$LOGIN_DISK" DISK_SHA256="$LOGIN_DISK_SHA256" ACCEL=kvm
    ```
 
-   It makes eight boots. It also copies the disk seven times, about 5.8 GiB each, and keeps at most three copies at once. It refuses to start without that space. The first run took ten minutes. Name one or more cases to run only those.
+   It makes fifteen boots. It also copies the disk eleven times, about 5.8 GiB each, and keeps at most three copies at once. It refuses to start without that space. The first run, with five cases, took ten minutes. Add `CASES="identity left-login"` to run only some cases.
 2. If a case fails, its folder under `out/i02/recovery-*/` keeps the disk, the serial log and, for a refused login, `refused.png` and `refused.txt`. Delete the folder afterwards, because used disks hold secrets.
-3. If you accept it, add a `vm-recovery` target to the Makefile and cite the report in the [I02 sheet](../installation/deployment-record.md#sheet-for-i02).
+3. If you accept it, cite the report in the [I02 sheet](../installation/deployment-record.md#sheet-for-i02).
 
 ## Cases
 
@@ -35,6 +35,21 @@ The first guest enrolls, signs in and saves preferences with the D03 runner's ow
 | `damaged-home` | The first 8 KiB of `home` are erased | `/home` fails to mount, the restart prompt appears on the serial port and the screen offers no login | `e2fsck` repairs the copy from the backup superblock, and the original password works again |
 
 After every case `e2fsck -fn` must find `home` clean, and the project and preferences must be byte for byte the same. The report is written only after all chosen cases have passed.
+
+## Changes with the fixes
+
+[`i02/installed-fixes`](I02-installed-fixes.md) changed the installed system, and the runner with it:
+
+- An installed disk no longer names a serial port. The runners add it for one boot through the virtual firmware. In a refused start the runner adds only the kernel's errors and leaves the screen as a person sees it.
+- `identity`, `damaged-home`, `hash-tree` and `boot-file` now also fail if the screen does not give the reason. `damaged-home` presses Enter at the restart prompt and expects a restart.
+- `restored` first presses Ctrl+C and Ctrl+D at the password question, which must come again.
+
+| New case | Change with the guest off | The guest must show |
+| --- | --- | --- |
+| `disk-errors` | Wrong link counts and ext4's error mark on `state` and `home` | A normal login. Afterwards `e2fsck -fn` finds both clean. |
+| `left-login` | None | One Ctrl+D takes the login prompt away. After 30 more within 15 seconds the prompt still returns, and a login works. |
+| `disk-types` | None | The same disk starts as an NVMe, SATA and USB disk, with a login each time |
+| `two-disks` | A second disk from the same image is attached | The screen asks to remove it and offers no login. Without it, the login works. |
 
 ## First guest run
 
@@ -55,7 +70,7 @@ The run also confirmed two gaps of an installed disk that were known only from i
 
 ## Not covered
 
-A full `/var` at first boot, ext4 errors recorded before a boot and the two installer retries are still only proposals in the recovery matrix. Real disks and real power cuts are outside this runner.
+A full `/var` at first boot, a damaged `/var` and the two installer retries are still only proposals in the recovery matrix. Real disks and real power cuts are outside this runner.
 
 ## Evidence
 

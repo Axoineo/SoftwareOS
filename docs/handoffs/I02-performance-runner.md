@@ -31,12 +31,12 @@ Three new tests cover both, and all 8 faults planted in them were caught.
 
    ```sh
    # Licensed under GPL-3.0-or-later
-   DISK="$LOGIN_DISK" DISK_SHA256="$LOGIN_DISK_SHA256" ACCEL=kvm python3 -B tests/vm/installed_smoke.py
+   make vm-performance DISK="$LOGIN_DISK" DISK_SHA256="$LOGIN_DISK_SHA256" ACCEL=kvm
    ```
 
    Allow 15 minutes and 8 GiB of free space. This computer has no Tesseract English model installed system-wide. Set `TESSDATA_PREFIX` to the folder that has `eng.traineddata`, which is `out/u01/ocr` in the primary checkout.
 2. If it fails, its folder `out/i02/performance-*/` keeps every screen, both serial logs and the used disk. Delete the folder afterwards, because used disks hold secrets.
-3. If you accept it, add a `vm-performance` target to the Makefile. The [I02 sheet](../installation/deployment-record.md#sheet-for-i02) stays empty until H01 has passed.
+3. The [I02 sheet](../installation/deployment-record.md#sheet-for-i02) stays empty until H01 has passed.
 4. **Comparable pairs need one decision.** `tools/compare_benchmarks.py` calls a pair unconfirmed until the sampler's reports contain their controls. The observer already passes `BENCH_CONTROLS` on to the sampler. Each runner would only have to add one JSON file and one `Environment=` line to the observer's service. The names and values must be the same in both, so neither runner was changed.
 
 ## Changes to the recovery runner

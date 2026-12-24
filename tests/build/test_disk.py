@@ -123,8 +123,9 @@ class DiskTests(unittest.TestCase):
             mounts = (etc / "fstab").read_text().splitlines()
             self.assertIn("/dev/mapper/root / ext4 ro 0 0", mounts)
             for label, mount in (("state", "/var"), ("home", "/home")):
-                self.assertIn(f"PARTUUID={self.parts[label].uuid} {mount} ext4 nosuid,nodev 0 0",
-                              mounts)
+                # The last 2 has the file system checked before it is mounted.
+                self.assertIn(f"PARTUUID={self.parts[label].uuid} {mount} ext4 "
+                              "nosuid,nodev,errors=remount-ro 0 2", mounts)
             probe = units / "multi-user.target.wants/softwareos-storage-check.service"
             self.assertIn("User=live", probe.read_text().splitlines())
             self.assertIn("NoNewPrivileges=yes", probe.read_text().splitlines())
@@ -137,3 +138,17 @@ class DiskTests(unittest.TestCase):
                     "systemd.verity_root_options=panic-on-corruption"):
             self.assertIn(arg, cmdline)
         self.assertNotIn("rw", cmdline)
+
+    def test_failures_reach_the_screen_and_a_good_start_is_quiet(self):
+        for login in (False, True):
+            cmdline = installed.command_line(self.parts, "a" * 64, login).split()
+            # Without console= the kernel and systemd use the screen.
+            self.assertEqual([arg for arg in cmdline if arg.startswith("console=")], [])
+            for arg in ("quiet", "systemd.show_status=error", "panic=15", "drm.panic_screen=user"):
+                self.assertIn(arg, cmdline)
+
+    def test_boot_file_can_read_the_disks_of_any_pc(self):
+        text = (installed.PROFILE / "mkinitcpio.conf").read_text()
+        hooks, = [line for line in text.splitlines() if line.startswith("HOOKS=")]
+        # autodetect would keep only the drivers of the computer that builds the image.
+        self.assertEqual(hooks, "HOOKS=(systemd block sd-verity)")

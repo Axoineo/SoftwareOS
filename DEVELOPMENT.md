@@ -243,6 +243,8 @@ Set `DISK` and `DISK_SHA256` from the first command's output before running the 
 
 Use the [B01 OVMF pair](#boot-as-an-ordinary-user) and optionally `ACCEL=kvm`. The runner hashes a private copy and checks its GPT. The first guest must demonstrate a verified read-only root and write a file as UID 1000 on the separate home filesystem. After shutdown the runner flips one bit in the copy, starts with fresh variables and requires an explicit dm-verity corruption report for data block zero and a kernel panic. A timeout or a generic boot failure fails the test. The original stays unchanged. Retain the serial logs, QEMU diagnostics and successful report in `out/d01/run-*/`. Discard failed builds and temporary media with the worker. No login, installer, rollback or physical hardware qualification is part of this check.
 
+An installed disk shows its messages on the screen and names no serial port. The runners add `console=ttyS0,115200n8` for one boot through the virtual firmware (`SERIAL` and `SCREEN` in [`boot.py`](tests/vm/boot.py)). For a VM of your own with a serial log, copy the `-smbios` option from the `command.txt` that a [recovery run](docs/handoffs/I02-recovery-runner.md) saves for each boot. It has no effect with Secure Boot on.
+
 ## D02 installer preview
 
 Use a disposable x86-64 worker with the [D01 tools](#d01-installed-disk), GNU cpio, GNU objcopy, QEMU and OVMF. Keep the verified `mkinitcpio-busybox` archive in the B02 package cache. Allow space for two additional copies of the source disk. Run as an ordinary user. Set `DISK` to the **source** raw file from `make image` and `DISK_SHA256` to its trusted digest. The runner creates the destination itself.
@@ -273,6 +275,18 @@ make vm-state DISK="$DISK" DISK_SHA256="$DISK_SHA256" ACCEL=kvm
 The [login image](docs/adr/0010.md) replaces the automatic D01 storage check. Only use the new disk with `vm-state`. The runner performs two D02 installs. Each receives a separate firmware UUID and variable store. It enrolls a disposable password on tty1, tests a wrong password, signs in as `live`, toggles order with O, selects a number and pins that entry with P. Press Enter after each command. It powers off and signs in again with the same VM identity. A maintenance guest checks the saved preferences and a synthetic project, fills the guest home partition, remounts it read-only and verifies successful writes after recovery.
 
 Keep `out/d03/build-*/build.json`, `out/d03/run-*/report.json`, serial logs and screenshots private. The report requires two different identity digests. Inspect the failed phase if there is no report. Start each retry with fresh targets. Never use personal passwords, attach both clones to one normal boot or publish enrolled disks. The automated test passwords are discarded. For an interactive development VM, boot a fresh copy of the login image alone with a unique persistent firmware UUID, a private OVMF variable store, a VGA console and no network or host disks. Preserve that UUID to log in again.
+
+## I02 installed system checks
+
+Use a disk from `make login-image` on the [D03 worker](#d03-installed-login). Both runners only read `DISK` and work on private copies. They also need e2fsprogs. Reserve the guest slot and leave the computer otherwise idle, because screens are read with time limits.
+
+```sh
+# Licensed under GPL-3.0-or-later
+make vm-recovery DISK="$DISK" DISK_SHA256="$DISK_SHA256" ACCEL=kvm
+make vm-performance DISK="$DISK" DISK_SHA256="$DISK_SHA256" ACCEL=kvm
+```
+
+The [recovery cases](docs/handoffs/I02-recovery-runner.md#cases) move, damage and repair copies of a used disk. The user's files must stay identical, and a refused start must say why on the screen. `CASES="identity disk-types"` runs only some of them. The [performance run](docs/installation/performance-run.md) is the I01 suite on an installed disk. Neither completes I02 before H01 has passed on a PC.
 
 ## A01 graphical creation
 
