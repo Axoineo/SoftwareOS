@@ -728,7 +728,7 @@ The automated run did not pass. Tesseract read “Wireshark” as “Uireshark�
 
 ## B02 · Start picture · Opus
 
-**25 December 2026** on `live/first-run`. The maintainer asked for a start like Fedora's and approved the download of Plymouth, 1.1 MB. No second person has reviewed this, and no PC has run it.
+**25 December 2026** on `live/first-run`. The maintainer asked for a start like Fedora's and approved the download of Plymouth, 1.1 MB. No second person has reviewed this. The PC ran it in the [second run](docs/hardware/h01-2026-12-25.md#start).
 
 - **Picture** — The live system starts with the PC maker's logo, a loading circle and the SoftwareOS logo in place of a list of checks. The maker's logo comes from the PC's firmware. A PC without one shows our emblem. The theme, the settings and the list for the start file are SoftwareOS's own, and none of the package's themes is installed. The lock grew by this one package.
 - **Errors** — A missing medium, a required service that fails and a stopped kernel end the picture and say what happened. The restart prompt now names the failed service. A service that fails without stopping the start appears in the hardware report. After a minute one line says that Esc shows the messages.
@@ -755,7 +755,7 @@ The automated run did not pass. Tesseract read “Wireshark” as “Uireshark�
 
 ## B02 · SoftwareOS's own image · Opus
 
-**25 December 2026** on `live/own-names` from `c28dd52`. After the second run the maintainer asked for a key box in the middle that does not look selected, for an end of the entry with messages, and for no trace of Arch wherever a person can look, as far as that is possible. No second person has reviewed this, and no PC has run it.
+**25 December 2026** on `live/own-names` from `c28dd52`. After the second run the maintainer asked for a key box in the middle that does not look selected, for an end of the entry with messages, and for no trace of Arch wherever a person can look, as far as that is possible. No second person has reviewed this.
 
 - **Builder** — SoftwareOS makes its image itself in place of Archiso's `mkarchiso`. [ADR 0012](docs/adr/0012.md) has the reasons and the layout. The lock has 485 packages, 18 fewer than before and no new one. 458 of them are in the system, 35 fewer.
 - **System** — It has no package manager, no tools for start files, no manuals and no development files. A list in `/usr/share/softwareos/packages` gives the catalog its versions. The builder saves the complete database beside each image.
@@ -767,4 +767,6 @@ The automated run did not pass. Tesseract read “Wireshark” as “Uireshark�
 
 **Tests** — All parts of `make check` passed, with 813 Python tests, 1 opt-in skip and 77 Rust tests. The independent checks and `make graphics-test` passed, and so did REUSE lint for 309 files. The image for the PC, `c0c56418…`, passed its inspection and all guest checks, among them the recovery of an installed disk with nine cases and a start through Ventoy.
 
-**Gaps** — No PC has run this image, and guests render in software. The loader for 32-bit firmware was built but not started. An installed disk still starts without a picture. Compiled-in version names stay, see the [ADR](docs/adr/0012.md#names-that-stay). See the [handoff](docs/handoffs/H01-own-image.md).
+**On the PC** — The image started on the HP ProDesk 600 G3 in a short [third run](docs/hardware/h01-2026-12-25.md#third-run-with-softwareoss-own-image), 23.0 s after Ventoy's menu and without any text before the start screen. Its hardware report passed.
+
+**Gaps** — The PC has not run the applications, the menu or safe graphics from this image. Its screen is black for 5.4 s before the start screen. Guests render in software. The loader for 32-bit firmware was built but not started. An installed disk still starts without a picture. Compiled-in version names stay, see the [ADR](docs/adr/0012.md#names-that-stay). See the [handoff](docs/handoffs/H01-own-image.md).

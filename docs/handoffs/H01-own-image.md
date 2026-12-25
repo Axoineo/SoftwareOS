@@ -5,7 +5,7 @@ SPDX-License-Identifier: CC-BY-4.0
 
 # SoftwareOS's own image, key box and second physical run
 
-**25 December 2026** · Opus on `live/own-names` from `origin/main` `c28dd52`, in the worktree `/home/alice/softwareos-opus-first-run`. After the second run on the PC the maintainer asked for three things: a key box in the middle that does not look selected, no entry "SoftwareOS with messages", and no trace of Arch anywhere a person can look, as far as that is possible. **No second reviewer has looked at this work, and no PC has run the new image.**
+**25 December 2026** · Opus on `live/own-names` from `origin/main` `c28dd52`, in the worktree `/home/alice/softwareos-opus-first-run`. After the second run on the PC the maintainer asked for three things: a key box in the middle that does not look selected, no entry "SoftwareOS with messages", and no trace of Arch anywhere a person can look, as far as that is possible. **No second reviewer has looked at this work.** The new image has started on the maintainer's PC.
 
 ## What changed
 
@@ -68,7 +68,8 @@ The image is `c0c56418…` of 25 December, built from the code of commit `2c21cf
 
 ## What the runs do not show
 
-- **No PC has started this image.** The [second run](../hardware/h01-2026-12-25.md) used the one before it, with Archiso's start file and loader. Its results do not cover the new ones. The change from the firmware's screen to nouveau is the same code as before.
+- **The PC has run only a part.** In the [third run](../hardware/h01-2026-12-25.md#third-run-with-softwareoss-own-image) the image started through Ventoy without a key, and its hardware report passed. The menu with Esc, safe graphics and the applications have run only in guests.
+- On the PC's NVIDIA T400 the screen is black for 5.4 s between the start picture and the start screen.
 - The loader for 32-bit firmware was built and read but not started.
 - Guests render in software.
 - An installed disk starts without a picture and with systemd's messages, as before.
@@ -76,8 +77,8 @@ The image is `c0c56418…` of 25 December, built from the code of commit `2c21cf
 
 ## Next safe action
 
-1. The maintainer decides about the push of `live/own-names`, its pull request and the new image for their stick. Each needs a yes.
-2. A short third run on the PC: the start, both entries, the key box, a file window in Blender and Wireshark's window about itself.
+1. The maintainer merges [Axoineo/SoftwareOS#37](https://github.com/Axoineo/SoftwareOS/pull/37).
+2. One rule for the keys on all text screens, and the cause of the black screen on the T400.
 3. Then the [open decisions](../proposals/first-run.md#decisions), step 3 first. Each download needs a yes of its own.
 
 **Reviewer** · None yet. **Released** · The guest slot is free.
