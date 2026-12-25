@@ -5,9 +5,9 @@
 
 An application runner supplies only its catalog entry, input files, keyboard steps,
 expected screen text and a check of the files it saved. This module boots the verified,
-read-only ISO with no network device, adds the inputs through Archiso's overlay disk,
-starts the entry from the selector with the virtual keyboard and reads saved files back
-from the overlay disk afterwards. See tests/vm/wireshark.py for an example.
+read-only ISO with no network device, adds the inputs through a disk that keeps the live
+system's changes, starts the entry from the selector with the virtual keyboard and reads saved
+files back from that disk afterwards. See tests/vm/wireshark.py for an example.
 """
 import json
 import os
@@ -23,7 +23,10 @@ import time
 import boot
 import selector
 
-UPPER = "persistent_/x86_64/upperdir"
+# The start file keeps changes on the file system with this label, below these two folders. See
+# profiles/live/start/hooks/softwareos-iso.
+CHANGES = "softwareos.changes"
+UPPER, WORK = "upper", "work"
 LIVE_HOME = "/home/live"
 
 # US layout. Each character is one key, optionally with shift.
@@ -138,7 +141,8 @@ def overlay_disk(folder, label, inputs, *, journal=True):
         raise ValueError("overlay label must be 1-16 uppercase letters or digits")
     tree = folder / "disk"
     upper = tree / UPPER
-    (upper.parent / "workdir").mkdir(parents=True)
+    for name in (UPPER, WORK):
+        (tree / name).mkdir(parents=True)
     for guest, data in inputs.items():
         path = Path(guest)
         if not path.is_absolute() or ".." in path.parts or path.is_relative_to(LIVE_HOME):
@@ -249,7 +253,7 @@ def guest(command, folder, label, timeout, qmp, drive):
                              stdout=subprocess.PIPE, stderr=errors) as proc:
         try:
             try:
-                boot.observe(proc, log, timeout, f" cow_label={label}".encode(),
+                boot.observe(proc, log, timeout, f" {CHANGES}={label}".encode(),
                              menu_timeout=timeout // 4)
             except TimeoutError:
                 if b"BdsDxe: loading" not in (folder / "serial.log").read_bytes():

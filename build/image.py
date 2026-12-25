@@ -18,6 +18,11 @@ from resolve import LOCK, OUT, PROFILE, ROOT, digest, package_roots, resolve, ve
 from applications import selected
 
 HARDWARE_TOOLS = ("hardware.py", "hardware_console.py", "hardware_summary.py")
+# On the medium. build/worker.sh writes both, and the start file's hook looks for the first one.
+SYSTEM_FILE = "softwareos/system.erofs"
+START_FILE = "softwareos/initrd.img"
+# In the system: the name and version of each package, one per line
+PACKAGE_LIST = "usr/share/softwareos/packages"
 THEME = "usr/share/plymouth/themes/softwareos"
 # The names that Plymouth's two-step module looks for. The second one takes the place of the
 # PC maker's logo when the firmware has none.
@@ -34,13 +39,10 @@ def live_manifests():
 # Everything here is either remote access, a hypervisor or cloud control channel, or
 # disk, deployment and key management. An ordinary live session needs none of it.
 MASKED_UNITS = (
-    "archlinux-keyring-wkd-sync.timer", "avahi-daemon.service", "avahi-daemon.socket",
-    "cloud-init.target", "debug-shell.service", "dirmngr@etc-pacman.d-gnupg.socket",
-    "gpg-agent-browser@etc-pacman.d-gnupg.socket", "gpg-agent-extra@etc-pacman.d-gnupg.socket",
-    "gpg-agent-ssh@etc-pacman.d-gnupg.socket", "gpg-agent@etc-pacman.d-gnupg.socket",
-    "hv_kvp_daemon.service", "hv_vss_daemon.service", "keyboxd@etc-pacman.d-gnupg.socket",
-    "qemu-guest-agent.service", "shadow.timer", "sshd.service", "sshd.socket",
-    "sshdgenkeys.service", "systemd-bootctl.socket", "systemd-cryptenroll.socket",
+    "avahi-daemon.service", "avahi-daemon.socket", "cloud-init.target", "debug-shell.service",
+    "hv_kvp_daemon.service", "hv_vss_daemon.service", "qemu-guest-agent.service", "shadow.timer",
+    "sshd.service", "sshd.socket", "sshdgenkeys.service", "systemd-bootctl.socket",
+    "systemd-cryptenroll.socket",
     "systemd-factory-reset.socket", "systemd-firstboot.service", "systemd-importd.service",
     "systemd-importd.socket", "systemd-machined.service", "systemd-machined.socket",
     "systemd-pcrlock.socket", "systemd-portabled.service", "systemd-repart.service",
@@ -57,38 +59,26 @@ MASKED_GENERATORS = (
 )
 
 
-def medium():
-    """The folder on the medium that holds the system."""
-    definition = (PROFILE / "profiledef.sh").read_text()
-    return re.search(r'^install_dir="([a-z0-9]{1,8})"$', definition, re.M)[1]
-
-
-def overlay(worker):
-    """Stage SoftwareOS's own profile. Nothing comes from the profiles that Archiso ships."""
-    profile = worker / "profile"
+def prepare(tree):
+    """Put SoftwareOS's own files into an empty tree. The packages follow in build/worker.sh."""
     # systemd ignores a unit in a *.wants folder that is not a link.
-    shutil.copytree(PROFILE, profile, symlinks=True, ignore=shutil.ignore_patterns("*.license"))
-    (profile / "packages.x86_64").write_text("\n".join(package_roots(PROFILE)) + "\n")
-    etc = profile / "airootfs/etc"
+    shutil.copytree(PROFILE / "system", tree, symlinks=True,
+                    ignore=shutil.ignore_patterns("*.license"))
+    etc = tree / "etc"
     for folder, names in (("system", MASKED_UNITS), ("system-generators", MASKED_GENERATORS)):
         (etc / "systemd" / folder).mkdir(exist_ok=True)
         for name in names:
             (etc / "systemd" / folder / name).symlink_to("/dev/null")
     (etc / "cloud").mkdir(exist_ok=True)
     (etc / "cloud/cloud-init.disabled").touch()
-    # The image already has the library cache and the log catalog. Without these two marks of
-    # systemd-update-done(8) every start builds both again, from the slow stick.
-    for folder in (etc, profile / "airootfs/var"):
-        folder.mkdir(exist_ok=True)
-        (folder / ".updated").touch()
 
 
-def start_picture(profile, package):
+def start_picture(tree, package):
     """Complete the start theme with SoftwareOS's logos and Plymouth's loading circle.
 
     The image has no theme of the package, so the circle comes from the verified package itself.
     """
-    theme = profile / "airootfs" / THEME
+    theme = tree / THEME
     for name, source in THEME_LOGOS.items():
         shutil.copyfile(ROOT / "assets/branding/boot" / source, theme / name)
     spinner = "usr/share/plymouth/themes/spinner"
@@ -101,10 +91,8 @@ SESSION_PROGRAMS = ("softwareos-selector", "softwareos-graphics", "softwareos-se
                     "softwareos-window")
 
 
-def install_session(profile, bindir):
-    root = profile / "airootfs"
-    etc = root / "etc"
-    # Archiso populates the home directory from this preinstalled account.
+def install_session(tree, bindir):
+    etc = tree / "etc"
     (etc / "passwd").write_text(
         "root:x:0:0::/root:/usr/bin/nologin\n"
         "live:x:1000:1000:SoftwareOS Live:/home/live:/usr/bin/softwareos-selector\n"
@@ -112,59 +100,79 @@ def install_session(profile, bindir):
     (etc / "group").write_text("root:x:0:root\nlive:x:1000:\n")
     (etc / "gshadow").write_text("root:::root\nlive:!::\n")
     (etc / "shadow").write_text("root:!:::::::\nlive:!:::::::\n")
-    (root / "usr/bin").mkdir(parents=True, exist_ok=True)
-    with (profile / "profiledef.sh").open("a") as stream:
-        for name in SESSION_PROGRAMS:
-            shutil.copyfile(bindir / name, root / "usr/bin" / name)
-            stream.write(f'file_permissions["/usr/bin/{name}"]="0:0:755"\n')
-    catalog = root / "usr/share/softwareos/catalog"
+    (tree / "usr/bin").mkdir(parents=True, exist_ok=True)
+    for name in SESSION_PROGRAMS:
+        shutil.copy(bindir / name, tree / "usr/bin" / name)
+    catalog = tree / "usr/share/softwareos/catalog"
     catalog.mkdir(parents=True)
     for manifest in live_manifests():
         shutil.copyfile(manifest, catalog / manifest.name)
-    tools = root / "usr/lib/softwareos"
+    tools = tree / "usr/lib/softwareos"
     tools.mkdir(parents=True, exist_ok=True)
     for name in HARDWARE_TOOLS:
         shutil.copyfile(ROOT / "tools" / name, tools / name)
-        (tools / name).chmod(0o644)
 
 
-def stage(worker, packages, bindir):
+def set_modes(tree):
+    """Give every file fixed permissions. Only the right to run one comes from the checkout."""
+    for folder, _, names in os.walk(tree):
+        os.chmod(folder, 0o755)
+        for path in (Path(folder) / name for name in names):
+            if not path.is_symlink():
+                path.chmod(0o755 if path.stat().st_mode & 0o100 else 0o644)
+    for name in ("shadow", "gshadow"):
+        (tree / "etc" / name).chmod(0o400)
+
+
+def unpack(package, folder):
+    """Unpack one locked package from the cache, without the package manager's own records."""
+    path = OUT / "cache" / package["filename"]
+    verify_file(path, package["sha256"])
+    subprocess.run([
+        "bsdtar", "--no-same-owner", "--no-same-permissions", "--exclude=.MTREE",
+        "--exclude=.PKGINFO", "--exclude=.BUILDINFO", "--exclude=.INSTALL", "-xf", path,
+        "-C", folder], check=True)
+
+
+def stage(worker, packages, bindir, test_inputs):
+    """Unpack the builder's tools, collect the live packages and prepare the system's tree."""
     repo = worker / "packages"
     repo.mkdir(parents=True)
     for package in packages:
-        name = package["filename"]
-        path = OUT / "cache" / name
+        if package["tool"]:
+            unpack(package, worker)
         if package["live"]:
             for suffix, field in (("", "sha256"), (".sig", "signature_sha256")):
-                dest = repo / (name + suffix)
+                dest = repo / (package["filename"] + suffix)
                 shutil.copyfile(OUT / "cache" / dest.name, dest)
                 verify_file(dest, package[field])
-            path = repo / name
-        # The host kernel runs the namespace. Only the live root needs Linux.
-        if package["name"] != "linux":
-            subprocess.run([
-                "bsdtar", "--no-same-owner", "--no-same-permissions",
-                "--exclude=.MTREE", "--exclude=.PKGINFO", "--exclude=.BUILDINFO",
-                "--exclude=.INSTALL", "-xf", path, "-C", worker,
-            ], check=True)
-    overlay(worker)
+    tree = worker / "work/system"
+    prepare(tree)
     plymouth, = (p["filename"] for p in packages if p["name"] == "plymouth")
-    start_picture(worker / "profile", repo / plymouth)
-    install_session(worker / "profile", bindir)
+    start_picture(tree, repo / plymouth)
+    install_session(tree, bindir)
+    checksums = None if test_inputs is None else install_test_inputs(tree, test_inputs)
+    set_modes(tree)
+    for name in ("grub", "start"):
+        shutil.copytree(PROFILE / name, worker / "profile" / name)
+    shutil.copyfile(PROFILE / "pacman.conf", worker / "profile/pacman.conf")
+    (worker / "profile/packages").write_text("\n".join(package_roots(PROFILE)) + "\n")
     shutil.copyfile(ROOT / "build/worker.sh", worker / "build.sh")
+    shutil.copy(ROOT / "build/drop-privileges.sh", worker)
+    return checksums
 
 
-def inventory(iso, packages):
-    listing = subprocess.check_output(["bsdtar", "-xOf", iso, f"{medium()}/pkglist.x86_64.txt"])
+def inventory(listing, packages):
+    """Return the image's package list if it holds exactly the live packages of the lock."""
     expected = sorted(f"{p['name']} {p['version']}" for p in packages if p["live"])
     if not expected or sorted(listing.decode().splitlines()) != expected:
-        raise ValueError(f"{iso.name} package inventory differs from the lock")
+        raise ValueError("the image's package inventory differs from the lock")
     return listing
 
 
-def install_test_inputs(profile, inputs):
+def install_test_inputs(tree, inputs):
     """Add inert, generated data only to a separately named private test ISO."""
-    folder = profile / "airootfs/usr/share/softwareos/fixtures"
+    folder = tree / "usr/share/softwareos/fixtures"
     folder.mkdir(parents=True)
     checksums = []
     if not inputs:
@@ -176,9 +184,6 @@ def install_test_inputs(profile, inputs):
         path.write_bytes(data)
         path.chmod(0o644)
         checksums.append(f"{digest(path)}  {name}\n")
-    with (profile / "profiledef.sh").open("a") as stream:
-        stream.write('\niso_name="softwareos-hardware-test"\n')
-        stream.write("airootfs_image_tool_options=('-zlz4' -E 'ztailpacking')\n")
     return "".join(checksums)
 
 
@@ -186,9 +191,12 @@ def build(lock, *, test_inputs=None):
     day = datetime.fromisoformat(lock["snapshot"]["core"]["date"]).replace(tzinfo=timezone.utc)
     folder = Path(tempfile.mkdtemp(prefix="build-", dir=OUT))
     print(f"Building in {folder}, see build.log", flush=True)
+    # The private image is large and written only once to a stick, so it trades size for speed.
+    name, compression = (("softwareos", "lzma,109") if test_inputs is None
+                         else ("softwareos-hardware-test", "lz4"))
     command = ["unshare", "--map-auto", "--map-root-user", "--mount", "--net", "--pid",
                "--fork", "--kill-child", "--uts", "--ipc", "--", "bash",
-               str(ROOT / "build/isolate.sh"), str(int(day.timestamp()))]
+               str(ROOT / "build/isolate.sh"), str(int(day.timestamp())), name, compression]
     (folder / "command.txt").write_text(shlex.join(command) + "\n")
     worker = folder / "worker"
     target = folder / "cargo"
@@ -198,18 +206,15 @@ def build(lock, *, test_inputs=None):
     gtk = subprocess.check_output(["pkg-config", "--cflags", "--libs", "gtk+-3.0"], text=True)
     subprocess.run(["cc", "-Wall", "-Wextra", "-Werror", ROOT / "tests/graphics/window.c",
                     "-o", bindir / "softwareos-window", *shlex.split(gtk)], check=True)
-    stage(worker, lock["packages"], bindir)
-    if test_inputs is not None:
-        checksums = install_test_inputs(worker / "profile", test_inputs)
+    checksums = stage(worker, lock["packages"], bindir, test_inputs)
     with (folder / "build.log").open("wb") as log:
         subprocess.run(command, cwd=folder, check=True, stdout=log, stderr=subprocess.STDOUT)
     artifacts = folder / "artifacts"
     (worker / "work/out").rename(artifacts)
     shutil.rmtree(worker)
     iso, = artifacts.glob("softwareos-*-x86_64.iso")
-    listing = inventory(iso, lock["packages"])
-    (artifacts / "pkglist.x86_64.txt").write_bytes(listing)
-    if test_inputs is not None:
+    listing = inventory((artifacts / "pkglist.x86_64.txt").read_bytes(), lock["packages"])
+    if checksums is not None:
         (artifacts / "fixtures.sha256").write_text(checksums)
     shutil.copyfile(LOCK, artifacts / LOCK.name)
     (artifacts / "selector.sha256").write_text(
@@ -230,7 +235,6 @@ def main():
     args = parser.parse_args()
     if os.geteuid() == 0:
         raise ValueError("run as an ordinary user on a disposable Arch worker")
-    # mkarchiso gives overlay files umask permissions. Never ship group-writable ones.
     os.umask(0o022)
     lock = resolve()
     listing = build(lock)

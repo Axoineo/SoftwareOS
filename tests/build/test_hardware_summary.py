@@ -192,8 +192,8 @@ class Synthetic(Reports):
                 "  1.000 s card1-DP-1 status disconnected -> connected",
                 "  2.000 s card1-DP-1 status connected -> disconnected"):
             self.assertIn(expected, out)
-        self.assertNotIn("Report problems", out)
-        self.assertNotIn("more lines", out)
+        for absent in ("Report problems", "more lines", "arch1"):
+            self.assertNotIn(absent, out)
         self.assertIn(f"Tool SHA256 {report['tool']['sha256']}", lines)
 
     def test_result_sheet_values_survive_the_console_width(self):

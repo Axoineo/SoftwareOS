@@ -3,6 +3,7 @@
 
 """Keep Q01 available on the offline live profile without adding capture privileges."""
 
+from fnmatch import fnmatchcase
 import hashlib
 import json
 import os
@@ -47,21 +48,35 @@ class LiveRootTests(unittest.TestCase):
 
     def test_firmware_notices_include_every_recorded_file(self):
         with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            self.assertEqual(len(list(audit_live.firmware_notices(root))), 5)
+            root, database = Path(tmp, "system"), Path(tmp, "database")
+
+            def notices():
+                return list(audit_live.firmware_notices(root, audit_live.package_files(database)))
+
+            self.assertEqual(len(notices()), 5)
             for name in ("amdgpu", "intel", "nvidia", "radeon", "whence"):
                 package = f"linux-firmware-{name}"
-                path = root / "var/lib/pacman/local" / f"{package}-1-1/files"
+                path = database / "local" / f"{package}-1:1.2-1/files"
                 path.parent.mkdir(parents=True)
                 prefix = f"usr/share/licenses/{package}/"
                 path.write_text(f"%FILES%\n{prefix}\n{prefix}notice\n{prefix}second\n")
                 (root / prefix).mkdir(parents=True)
                 for file in ("notice", "second"):
                     (root / prefix / file).write_text("terms")
-            self.assertFalse(list(audit_live.firmware_notices(root)))
+            self.assertEqual(notices(), [])
             (root / prefix / "second").write_text("")
-            self.assertEqual(list(audit_live.firmware_notices(root)),
-                             [f"missing firmware notice {prefix}second"])
+            self.assertEqual(notices(), [f"missing firmware notice {prefix}second"])
+
+    def test_each_application_comes_from_its_main_package(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            manifest = Path(tmp, "viewer.toml")
+            manifest.write_text('packages = ["viewer-ui", "viewer"]\nexecutable = "/usr/bin/viewer"\n')
+            for files, wrong in (({"viewer-ui": ["usr/bin/viewer"]}, False),
+                                 ({"viewer-ui": ["usr/bin/other"], "viewer": ["usr/bin/viewer"]}, True),
+                                 ({}, True)):
+                with self.subTest(files=files):
+                    problems = list(audit_live.application_owners(files, [manifest]))
+                    self.assertEqual(bool(problems), wrong, problems)
 
     def test_minimal_live_inputs(self):
         lock = json.loads((ROOT / "locks/arch-x86_64.json").read_text())
@@ -73,28 +88,46 @@ class LiveRootTests(unittest.TestCase):
         self.assertFalse(removed.intersection(installed))
         self.assertTrue({"python", "libcap"} <= installed)
 
-    def test_no_per_package_capability_hooks(self):
-        # One hook covers every package. A second one would fail on a stripped file.
-        hooks = sorted(p.name for p in (ROOT / "profiles/live/airootfs/etc/pacman.d/hooks").iterdir())
-        self.assertEqual([h for h in hooks if not h.endswith(".license")],
-                         ["90-softwareos-privileges.hook", "91-softwareos-capabilities.hook"])
-
     def test_image_calls_itself_softwareos(self):
-        overlay = ROOT / "profiles/live/airootfs"
+        system = ROOT / "profiles/live/system"
         # The package's own name file and logos are never installed, so there is one of each.
         skipped = " ".join(re.findall(r"^NoExtract = (.*)$",
                                       (ROOT / "profiles/live/pacman.conf").read_text(), re.M)).split()
         self.assertLessEqual({"usr/lib/os-release", "etc/arch-release",
                               "usr/share/pixmaps/archlinux-logo*", "etc/plymouth/plymouthd.conf",
-                              "usr/share/plymouth/themes/*", "usr/lib/initcpio/install/plymouth*"},
-                             set(skipped))
-        text = (overlay / "etc/os-release").read_text()
+                              "usr/share/plymouth/themes/*", "usr/lib/initcpio/*"}, set(skipped))
+        # A file of the profile takes the place of the package's file, which would come as *.pacnew.
+        for name in ("etc/login.defs", "etc/plymouth/plymouthd.conf"):
+            self.assertIn(name, skipped)
+            self.assertTrue((system / name).is_file())
+        text = (system / "etc/os-release").read_text()
         names = dict(line.split("=", 1) for line in text.splitlines() if line and line[0] != "#")
-        # Programs read ID_LIKE to choose the right behavior. No person sees it.
-        self.assertEqual((names["ID"], names.pop("ID_LIKE")), ("softwareos", "arch"))
-        self.assertNotIn("arch", " ".join(names.values()).lower())
-        # The kernel's release, \r in this file, names Arch too.
-        self.assertEqual((overlay / "etc/issue").read_text(), "SoftwareOS (\\l)\n")
+        self.assertEqual((names["ID"], names["DEFAULT_HOSTNAME"]), ("softwareos", "softwareos"))
+        self.assertNotIn("ID_LIKE", names)
+        self.assertNotIn("arch", text.lower())
+        # The kernel's release, \r in this file, would name another system.
+        self.assertEqual((system / "etc/issue").read_text(), "SoftwareOS (\\l)\n")
+
+    def test_license_notices_among_the_documentation_stay(self):
+        rows = re.findall(r"^NoExtract = (.*)$",
+                          (ROOT / "profiles/live/pacman.conf").read_text(), re.M)
+        # The last match wins, so the exceptions have to follow the rule.
+        patterns = " ".join(rows).split()
+
+        def extracted(name):
+            for pattern in reversed(patterns):
+                if fnmatchcase(name, pattern.removeprefix("!")):
+                    return pattern.startswith("!")
+            return True
+
+        for name, wanted in (
+                ("usr/share/doc/acl/COPYING", True), ("usr/share/doc/embree4/LICENSE.txt", True),
+                ("usr/share/doc/libelf/AUTHORS", True), ("usr/share/doc/opensubdiv/license.html", True),
+                ("usr/share/doc/blender/license/license.md", True),
+                ("usr/share/doc/acl/CHANGES", False), ("usr/share/man/man1/ls.1.gz", False),
+                ("usr/include/stdio.h", False), ("usr/lib/libz.a", False), ("usr/lib/libz.so", True),
+                ("usr/share/licenses/zlib/LICENSE", True), ("etc/login.defs", False)):
+            self.assertEqual(extracted(name), wanted, name)
 
     def test_residual_dumpcap_capability_fails_audit(self):
         with tempfile.TemporaryDirectory() as folder:

@@ -11,21 +11,16 @@ SPDX-License-Identifier: CC-BY-4.0
 
 ## Live files
 
-Every file in [`profiles/live/airootfs`](../../profiles/live/airootfs). "Kept" means byte for byte.
+Every file in [`profiles/live/system`](../../profiles/live/system). "Kept" means byte for byte.
 
 | Live file | Installed | Effect on an installed disk |
 | --- | --- | --- |
 | `/etc/hostname` | Kept | Every installation is called `softwareos`. |
 | `/etc/issue` | Kept | The login screen shows the name and terminal. |
 | `/etc/locale.conf` | Kept | The language of messages, `C.UTF-8`. |
+| `/etc/login.defs` | Kept | Right. New passwords are stored with yescrypt, and a wrong one costs three seconds. |
 | `/etc/os-release` | Kept | The system calls itself SoftwareOS. The boot file carries a copy, as systemd expects. |
-| `/etc/initcpio/hooks/softwareos-recovery` | Kept | Unused. The installed boot image has its own [hooks](../../profiles/installed/mkinitcpio.conf) and no restart prompt. |
-| `/etc/initcpio/install/plymouth` | Kept | Unused, as above. An installed disk has no start picture yet. |
-| `/etc/initcpio/install/softwareos-recovery` | Kept | Unused, as above. |
-| `/etc/mkinitcpio.conf.d/archiso.conf` | Removed | Right. The live hooks look for boot media. |
-| `/etc/pacman.d/hooks/90-softwareos-privileges.hook` | Kept | Already applied to every file. The root is read-only, so no package changes later. |
-| `/etc/pacman.d/hooks/91-softwareos-capabilities.hook` | Kept | As above. |
-| `/etc/plymouth/plymouthd.conf` | Kept | Unused. `plymouth.enable=0` on the command line turns the start picture off. |
+| `/etc/plymouth/plymouthd.conf` | Kept | Unused. An installed disk has no start picture yet, and `plymouth.enable=0` on the command line turns it off. |
 | `/etc/sysctl.d/60-softwareos.conf` | Kept | Right. The same kernel restrictions apply. |
 | `/etc/systemd/coredump.conf.d/softwareos.conf` | Kept | Right. A crash never saves process memory, which matters more on a disk that persists. |
 | `/etc/systemd/journald.conf.d/softwareos.conf` | Kept | **Decide.** The journal stays in memory, so no log survives a restart. See [gap 3](#gaps-for-review). |
@@ -34,15 +29,16 @@ Every file in [`profiles/live/airootfs`](../../profiles/live/airootfs). "Kept" m
 | `/etc/systemd/system/emergency.service.d/recovery.conf` | Kept | Right. It shows a restart prompt and no shell. |
 | `/etc/systemd/system/getty@tty1.service.d/selector.conf` | Removed | Right. It holds the automatic login. `login.conf` below repeats its restart policy. |
 | `/etc/systemd/system/rescue.service.d/recovery.conf` | Kept | As for emergency mode. |
-| `/usr/lib/softwareos/drop-capabilities` | Kept | Used only by the package hook. |
 | `/usr/lib/softwareos/recovery` | Kept | Right. Its text is true on both systems. |
 | `/usr/lib/systemd/system/plymouth-quit.service.d/softwareos.conf` | Kept | Off by the same option. |
 | `/usr/lib/systemd/system/softwareos-slow-start.service` | Kept | Unused without a start picture. |
 | `/usr/lib/systemd/system/softwareos-slow-start.timer` | Kept | Off by the same option. |
 | `/usr/lib/systemd/system/sysinit.target.wants/softwareos-slow-start.timer` | Kept | As above. |
+| `/usr/lib/sysusers.d/softwareos.conf` | Kept | Right. The group is in `/etc/group` already. |
+| `/usr/lib/tmpfiles.d/softwareos.conf` | Kept | Right. It makes `/run/lock` at every start. |
 | `/usr/share/plymouth/themes/softwareos/softwareos.plymouth` | Kept | Unused without a start picture. The builder adds the pictures beside it. |
 
-The builder's masks are not files in the profile. All masked units and generators in [`build/image.py`](../../build/image.py) stay masked in both variants, and `cloud-init.disabled` stays. So do the two empty `.updated` marks, which say that the image already has its library cache and its log catalog. An installed disk needs only the one in `/var`, because its `/etc` is read-only.
+The rules for the live start file are not among them. They lie in [`profiles/live/start`](../../profiles/live/start), and the installed boot file has its own [hooks](../../profiles/installed/mkinitcpio.conf). The builder's masks are not files in the profile either. All masked units and generators in [`build/image.py`](../../build/image.py) stay masked in both variants, and `cloud-init.disabled` stays. So do the two empty `.updated` marks, which say that the image already has its library cache and its log catalog. An installed disk needs only the one in `/var`, because its `/etc` is read-only.
 
 ## Changes on the installed root
 
@@ -50,9 +46,8 @@ The builder's masks are not files in the profile. All masked units and generator
 
 | Path | Login | Storage check | Purpose |
 | --- | --- | --- | --- |
-| `/etc/fstab` | Changed | Changed | Read-only verified root, separate `/var` and `/home` with a check before each mount, 256 MiB `/tmp`. Login also mounts the package database read-only. |
+| `/etc/fstab` | Changed | Changed | Read-only verified root, separate `/var` and `/home` with a check before each mount, 256 MiB `/tmp`. |
 | `/etc/machine-id` | Changed | Changed | Empty. The login disk takes its ID from the firmware. |
-| `/etc/mkinitcpio.conf.d/archiso.conf` | Removed | Removed | No live boot hooks |
 | `/etc/passwd` | Changed | — | The login shell and account name |
 | `/etc/shells` | Changed | — | Lists the login shell |
 | `/etc/systemd/system/console-getty.service` | Added | Added | Mask |
@@ -70,7 +65,7 @@ The builder's masks are not files in the profile. All masked units and generator
 | `/usr/lib/softwareos/state/preferences.py` | Added | — | Preference store |
 | `/usr/lib/softwareos/storage-check.sh` | — | Added | Storage probe |
 
-`filesystems()` later moves `/var`, `/home` and the package database. [D01](../adr/0008.md) and [D03](../adr/0010.md) describe that step, and it is outside this test.
+`filesystems()` later moves `/var` and `/home`. [D01](../adr/0008.md) and [D03](../adr/0010.md) describe that step, and it is outside this test.
 
 ## Gaps for review
 

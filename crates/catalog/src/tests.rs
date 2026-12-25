@@ -118,8 +118,6 @@ fn reject_invalid_fields_types_and_commands() {
 
 struct Fixture {
     root: PathBuf,
-    installed: BTreeMap<String, String>,
-    owner: &'static str,
 }
 
 impl Fixture {
@@ -131,14 +129,7 @@ impl Fixture {
             NEXT.fetch_add(1, Ordering::Relaxed)
         ));
         fs::create_dir(&root).unwrap();
-        let fixture = Self {
-            root,
-            installed: ["editor", "viewer-ui", "viewer-data"]
-                .into_iter()
-                .map(|name| (name.to_owned(), "1.2-3".to_owned()))
-                .collect(),
-            owner: "editor",
-        };
+        let fixture = Self { root };
         for dir in [
             "",
             "usr",
@@ -155,6 +146,7 @@ impl Fixture {
         }
         fixture.manifest("a.toml", VIEWER);
         fixture.manifest("b.toml", EDITOR);
+        fixture.packages("editor 1.2-3\nviewer-data 1.2-3\nviewer-ui 1.2-3\n");
         for app in REGISTRY {
             let executable = fixture.path(app.executable);
             fs::write(&executable, b"fixture only").unwrap();
@@ -173,6 +165,11 @@ impl Fixture {
         permissions(path, 0o644);
     }
 
+    fn packages(&self, text: &str) {
+        fs::write(self.path(PACKAGES), text).unwrap();
+        permissions(self.path(PACKAGES), 0o644);
+    }
+
     fn system(&self) -> System<'_> {
         System {
             root: &self.root,
@@ -181,7 +178,7 @@ impl Fixture {
     }
 
     fn load(&self) -> io::Result<Vec<Entry>> {
-        load_from(&self.system(), self, REGISTRY)
+        load_from(&self.system(), REGISTRY)
     }
 }
 
@@ -195,34 +192,20 @@ impl Drop for Fixture {
     }
 }
 
-impl Packages for Fixture {
-    fn installed(&self) -> io::Result<BTreeMap<String, String>> {
-        Ok(self.installed.clone())
-    }
-
-    fn owner(&self, executable: &str) -> io::Result<String> {
-        match executable {
-            "/usr/bin/editor" => Ok(self.owner.into()),
-            "/usr/bin/viewer" => Ok("viewer-ui".into()),
-            _ => panic!("unexpected owner query"),
-        }
-    }
-}
-
 #[test]
 fn order_by_id_and_disable_only_the_incomplete_entry() {
-    let mut fixture = Fixture::new();
+    let fixture = Fixture::new();
     let ready = fixture.load().unwrap();
     assert_eq!(ready.len(), 2);
     assert_eq!(ready[0].version(), Some("1.2-3"));
     assert!(ready.iter().all(Entry::is_available));
     assert_eq!(ready[0].application().id, "editor");
-    fixture.installed.remove("viewer-data");
+    fixture.packages("editor 1.2-3\nviewer-ui 1.2-3\n");
     let partial = fixture.load().unwrap();
     assert_eq!(partial[0], ready[0]);
     assert_eq!(partial[1].missing_packages(), ["viewer-data"]);
     assert!(!partial[1].is_available());
-    fixture.installed.remove("viewer-ui");
+    fixture.packages("editor 1.2-3\n");
     fs::remove_file(fixture.path("/usr/bin/viewer")).unwrap();
     assert_eq!(
         fixture.load().unwrap()[1].missing_packages(),
@@ -232,8 +215,8 @@ fn order_by_id_and_disable_only_the_incomplete_entry() {
 
 #[test]
 fn duplicate_ids_are_invalid_even_if_uninstalled() {
-    let mut fixture = Fixture::new();
-    fixture.installed.clear();
+    let fixture = Fixture::new();
+    fixture.packages("");
     fixture.manifest("second.toml", EDITOR);
     assert!(
         fixture
@@ -245,11 +228,8 @@ fn duplicate_ids_are_invalid_even_if_uninstalled() {
 }
 
 #[test]
-fn reject_missing_wrongly_owned_and_unsafe_files() {
-    let mut fixture = Fixture::new();
-    fixture.owner = "unexpected";
-    assert!(fixture.load().is_err());
-    fixture.owner = "editor";
+fn reject_missing_and_unsafe_executables() {
+    let fixture = Fixture::new();
     for mode in [0o775, 0o757, 0o644, 0o4755, 0o2755] {
         permissions(fixture.path("/usr/bin/editor"), mode);
         assert_eq!(
@@ -273,12 +253,13 @@ fn reject_missing_wrongly_owned_and_unsafe_files() {
 }
 
 #[test]
-fn reject_links_and_writable_ancestors_and_manifests() {
+fn reject_links_and_writable_ancestors_and_data() {
     for name in [
         "/usr/bin",
         "/usr/bin/editor",
         CATALOG,
         "/usr/share/softwareos/catalog/a.toml",
+        PACKAGES,
     ] {
         let fixture = Fixture::new();
         let path = fixture.path(name);
@@ -309,45 +290,41 @@ fn invalid_entry_prevents_a_partial_catalog() {
 }
 
 #[test]
-fn package_inventory_failure_is_not_a_missing_package() {
-    struct Broken;
-
-    impl Packages for Broken {
-        fn installed(&self) -> io::Result<BTreeMap<String, String>> {
-            Err(Error::other("inventory unavailable"))
-        }
-
-        fn owner(&self, _: &str) -> io::Result<String> {
-            panic!("failed inventory cannot authorize owner queries");
-        }
-    }
-
+fn an_unusable_package_list_is_not_a_missing_package() {
     let fixture = Fixture::new();
+    for text in [
+        "editor",
+        "editor ",
+        " 1.2-3",
+        "editor 1.2 3",
+        "editor 1.2-\u{e9}",
+        "editor 1.2-3\neditor 1.2-3",
+        "editor 1.2-3\n\nviewer-ui 1.2-3",
+    ] {
+        fixture.packages(text);
+        let error = fixture.load().unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::InvalidData, "{text:?}");
+    }
+    fixture.packages(&"x".repeat(MAX_LIST_BYTES as usize + 1));
     assert_eq!(
-        load_from(&fixture.system(), &Broken, REGISTRY)
-            .unwrap_err()
-            .to_string(),
-        "inventory unavailable"
+        fixture.load().unwrap_err().kind(),
+        ErrorKind::PermissionDenied
     );
+    fs::remove_file(fixture.path(PACKAGES)).unwrap();
+    assert_eq!(fixture.load().unwrap_err().kind(), ErrorKind::NotFound);
 }
 
 #[test]
-#[ignore = "requires a provisioned Arch installation with a real local pacman database"]
-fn local_arch_package_queries() {
-    assert!(Pacman.installed().unwrap().contains_key("pacman"));
-    assert_eq!(Pacman.owner(PACMAN).unwrap(), "pacman");
-}
-
-#[test]
-fn alternative_catalog_checks_packages_and_owner() {
-    let mut fixture = Fixture::new();
+fn alternative_catalog_checks_its_packages() {
+    let fixture = Fixture::new();
     fs::remove_file(fixture.path(CATALOG).join("a.toml")).unwrap();
-    fixture.installed.remove("editor");
+    fixture.packages("viewer-ui 1.2-3\n");
     let entries = fixture.load().unwrap();
     assert_eq!(entries.len(), 1);
     assert_eq!(entries[0].missing_packages(), ["editor"]);
-    fixture.installed.insert("editor".into(), "1.0-1".into());
+    fixture.packages("editor 1:1.0-1\n");
     let entries = fixture.load().unwrap();
     assert_eq!(entries[0].application().id, "editor");
+    assert_eq!(entries[0].version(), Some("1:1.0-1"));
     assert!(entries[0].is_available());
 }

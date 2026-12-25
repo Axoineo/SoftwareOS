@@ -22,7 +22,7 @@ import image
 import installed
 
 DOC = ROOT / "docs/installation/live-settings.md"
-LIVE = image.PROFILE / "airootfs"
+LIVE = image.PROFILE / "system"
 UNITS = "etc/systemd/system"
 VARIANTS = {"login": True, "storage check": False}
 
@@ -72,11 +72,11 @@ class InstalledSettings(unittest.TestCase):
     @staticmethod
     def stage(worker):
         """The live root as the builder writes it, plus the few package files configure() touches."""
-        image.overlay(worker)
+        tree = worker / "system"
+        image.prepare(tree)
         for name in image.SESSION_PROGRAMS:
             (worker / name).write_text("live build\n")
-        image.install_session(worker / "profile", worker)
-        tree = worker / "profile/airootfs"
+        image.install_session(tree, worker)
         for name in ("fstab", "shells"):
             (tree / "etc" / name).write_text("# from the filesystem package\n")
         (tree / "etc/machine-id").write_text("uninitialized\n")

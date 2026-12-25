@@ -7,7 +7,7 @@ SPDX-License-Identifier: CC-BY-4.0
 
 ## H01 · Live hardware preparation
 
-**In progress on 23 December 2026** · Codex integrated the three [Opus handoffs](docs/handoffs/H01-live.md#opus-review) on `h01/live-hardware` from `c324351`. The reviewed remote commits are `eb5ab58`, `7adf411` and `7b1ca8c`. The two expected failures in the edge-case branch are resolved in the integration. All 27 focused tests passed, including peripheral firmware fallback, a shared filename across devices and a USB display behind a PCI controller.
+**Integrated on 23 December 2026 and [passed on 25 December](#h01--second-physical-run--opus)** · Codex integrated the three [Opus handoffs](docs/handoffs/H01-live.md#opus-review) on `h01/live-hardware` from `c324351`. The reviewed remote commits are `eb5ab58`, `7adf411` and `7b1ca8c`. The two expected failures in the edge-case branch are resolved in the integration. All 27 focused tests passed, including peripheral firmware fallback, a shared filename across devices and a USB display behind a PCI controller.
 
 The lock contains 503 verified packages with 493 live, SHA-256 `47f176097f346c243d21f427a3d69240c3cd201bab6c0e8f8de059e4423a859b`. The additional firmware packages, WHENCE and Mesa's Vulkan drivers use the existing snapshot. The maintainer approved the download of the drivers on 24 December. See [ADR 0011](docs/adr/0011.md) and the [physical test sheet](docs/hardware/qualification.md). The [first physical run](#h01--first-physical-run--opus) followed on 24 December.
 
@@ -178,7 +178,7 @@ On `review/a02-quality`, the pre-fix A02 runner raised a key error for the compo
 
 **20 December 2026** on `platform/generic-app-checks` from `cf2fa14`. Two A02 pieces worked only for Wireshark.
 
-- **File capabilities** — A [hook](profiles/live/airootfs/etc/pacman.d/hooks/91-softwareos-capabilities.hook) now removes them from every program in every package, like the set-ID hook. It replaces the `dumpcap` hook, which would have failed on an already stripped file because `setcap -r` returns 1 there. A test grants capabilities to three files in a user namespace, including a path with a space, and confirms the script removes all three.
+- **File capabilities** — A hook, since 25 December [one step of the builder](build/drop-privileges.sh), now removes them from every program in every package, like the set-ID hook. It replaces the `dumpcap` hook, which would have failed on an already stripped file because `setcap -r` returns 1 there. A test grants capabilities to three files in a user namespace, including a path with a space, and confirms the script removes all three.
 - **VM qualification** — The [shared toolkit](tests/vm/apps.py) holds the guest, keyboard, selector, input and read-back code. [The Wireshark runner](tests/vm/wireshark.py) keeps only its steps and the saved-capture check. Toolkit tests use a made-up application. Adding every printable ASCII character found a missing `^` key. A real overlay image round trip confirms root-owned 0644 inputs and read-back.
 
 `make check` and REUSE lint results are in the [A02 handoff](docs/handoffs/A02.md#application-independent-checks). No image was built and no guest ran. The installed dumpcap check and the Wireshark VM workflow remain pending.
@@ -443,7 +443,7 @@ The successful run reported a clocksource watchdog timeout and missing wireless 
 
 ### Reproduction and limitations
 
-See the [B01 procedure](DEVELOPMENT.md#b01-baseline-boot). The offline worker used a fresh user, mount, process and network namespace. It used a local mirror of signature-checked packages from the builder's Arch databases. The worker selected pacstrap's existing user-namespace mount routine to avoid host device access. The installed baseline profile matched the signed Archiso package, including symlinks. The stock profile and mkarchiso were unchanged.
+**Updated 25 December 2026** · Only this first check used Archiso's stock image. Its builder left with [ADR 0012](docs/adr/0012.md), and the [B01 procedure](DEVELOPMENT.md#b01-boot-in-a-guest) starts SoftwareOS's own image. The offline worker used a fresh user, mount, process and network namespace. It used a local mirror of signature-checked packages from the builder's Arch databases. The worker selected pacstrap's existing user-namespace mount routine to avoid host device access. The installed baseline profile matched the signed Archiso package, including symlinks. The stock profile and mkarchiso were unchanged.
 
 ```sh
 # Licensed under GPL-3.0-or-later
@@ -705,7 +705,7 @@ The automated run did not pass. Tesseract read “Wireshark” as “Uireshark�
 - **Passed on the PC** — Start from USB, hardware rendering on both GPUs, unplugging and replugging the monitor, and saving and reopening files in Blender and Wireshark. It is the first proof that Mesa's Vulkan drivers work on an NVIDIA card.
 - **Failed on the PC** — The mouse could not close, move or resize any window. One mouse rule in `tests/graphics/rc.xml` had turned off all of labwc's default rules, and the guest tests used only the keyboard.
 - **Fixed** — The file now lists every button, drag and shortcut a person needs, with Alt+Tab to switch windows. The new `make vm-windows` uses a virtual mouse. The tested program fails it in both applications at the same point as the PC. The repaired one passes in both.
-- **Open** — H01 is not qualified yet. One short run with the next image is left: the window buttons, ten counted switches and photos of two file checks.
+- **Left for a second run** — The window buttons, ten counted switches and photos of two file checks. They [passed](#h01--second-physical-run--opus) on the next day.
 - **Slow start** — Copying the 3.3 GiB system into memory took 2 minutes and 8 seconds from the USB stick. The [proposal for the first start](docs/proposals/first-run.md) removes that copy and compares the maintainer's other ideas with the plan. The [first parts](#b02-and-u01--own-live-profile-quiet-start-and-text-screens--opus) are built.
 
 **Tests** — All parts of `make check` passed, with 786 Python tests, 1 opt-in skip and 56 Rust tests. The independent checks passed. `make graphics-test` passed its twelve starts with the new rules. REUSE lint passed for 290 files.
@@ -728,7 +728,7 @@ The automated run did not pass. Tesseract read “Wireshark” as “Uireshark�
 
 ## B02 · Start picture · Opus
 
-**25 December 2026** on `live/first-run`. The maintainer asked for a start like Fedora's and approved the download of Plymouth, 1.1 MB. No second person has reviewed this, and no PC has run it.
+**25 December 2026** on `live/first-run`. The maintainer asked for a start like Fedora's and approved the download of Plymouth, 1.1 MB. No second person has reviewed this. The PC ran it in the [second run](docs/hardware/h01-2026-12-25.md#start).
 
 - **Picture** — The live system starts with the PC maker's logo, a loading circle and the SoftwareOS logo in place of a list of checks. The maker's logo comes from the PC's firmware. A PC without one shows our emblem. The theme, the settings and the list for the start file are SoftwareOS's own, and none of the package's themes is installed. The lock grew by this one package.
 - **Errors** — A missing medium, a required service that fails and a stopped kernel end the picture and say what happened. The restart prompt now names the failed service. A service that fails without stopping the start appears in the hardware report. After a minute one line says that Esc shows the messages.
@@ -741,3 +741,32 @@ The automated run did not pass. Tesseract read “Wireshark” as “Uireshark�
 **Tests** — All parts of `make check` passed, with 806 Python tests, 1 opt-in skip, 77 Rust tests and 1 ignored. The independent checks and `make graphics-test` passed, and so did REUSE lint for 306 files. The image for the PC passed its inspection and all guest checks.
 
 **Gaps** — Only a real PC can show its maker's logo and the change from the firmware's screen to the graphics driver. An installed disk has no picture yet. Behind Esc, Plymouth writes every message twice once the graphics driver has loaded. See the [handoff](docs/handoffs/H01-first-run.md#start-picture).
+
+## H01 · Second physical run · Opus
+
+**Passed on 25 December 2026** · The maintainer ran the image `5e3adde0…` on the same HP ProDesk 600 G3 with its NVIDIA T400. Opus read the 11 photos and a video into the [result sheet](docs/hardware/h01-2026-12-25.md). H01 is done with it, and the README counts 16 of 26 release tickets. No second person has reviewed the sheet.
+
+- **Passed** — Everything the [first run](docs/hardware/h01-2026-12-24.md#what-is-left) left open: moving, resizing and closing windows with the mouse, ten switches, Blender's seven objects and the bytes of the saved capture. The hardware report passed with 0 errors and 0 warnings.
+- **Start** — HP's logo, the loading circle and the SoftwareOS logo appeared, and Esc opened the hidden menu.
+- **Evidence** — Four points have no photo and rest on the maintainer's report: closing a window, the number of switches, the list of seven names and the filter on the saved copy.
+- **Found** — The box with the next key looked like a selected line. The entry with messages named Archiso, and a file window showed one of its folders. On the T400 the circle stands still for 1.8 s and the screen is then black for at least 1.3 s, probably while the graphics driver takes over.
+
+**Gaps** — One PC and one monitor. AMD, Intel with a monitor, laptops, sound and network have not run.
+
+## B02 · SoftwareOS's own image · Opus
+
+**25 December 2026** on `live/own-names` from `c28dd52`. After the second run the maintainer asked for a key box in the middle that does not look selected, for an end of the entry with messages, and for no trace of Arch wherever a person can look, as far as that is possible. No second person has reviewed this.
+
+- **Builder** — SoftwareOS makes its image itself in place of Archiso's `mkarchiso`. [ADR 0012](docs/adr/0012.md) has the reasons and the layout. The lock has 485 packages, 18 fewer than before and no new one. 458 of them are in the system, 35 fewer.
+- **System** — It has no package manager, no tools for start files, no manuals and no development files. A list in `/usr/share/softwareos/packages` gives the catalog its versions. The builder saves the complete database beside each image.
+- **Names** — In the image of the second run 621 files named Arch, programs included. Now 315 do, and only through a version, an address for bug reports or a note of the compiler inside a program. No file name and no text says Arch Linux, Archiso or pacman, except license notices and one quoted address in a script of Blender. The audit reads every file and fails on a new one. Version names such as `7.3.8-arch1-1` stay until SoftwareOS builds the kernel, systemd and Mesa itself.
+- **Start** — One hook of our own finds the medium and says what to do when that fails. "SoftwareOS (safe graphics)" took the place of the two entries with messages and with a copy in memory. Esc shows the messages of any start.
+- **Smaller and faster** — The private test image went from 3.64 to 3.19 GB, its start file from 39.7 to 25.5 MB and the loader for ordinary PCs from 8.2 to 1.8 MB. In a guest the start screen appears after 9.0 s in place of 10.4 s, with the 3 s in which Esc opens the menu. Medians of four starts each, turn by turn.
+- **Key box** — In the middle, in brackets and without a color behind it, on the start screen, in the hardware report and in the trial list.
+- **Fixed on the way** — Install scripts of some packages use programs that the packages do not ask for, and pacman goes on when one is missing. The builder has these programs ready and stops when a script reports a missing one.
+
+**Tests** — All parts of `make check` passed, with 813 Python tests, 1 opt-in skip and 77 Rust tests. The independent checks and `make graphics-test` passed, and so did REUSE lint for 309 files. The image for the PC, `c0c56418…`, passed its inspection and all guest checks, among them the recovery of an installed disk with nine cases and a start through Ventoy.
+
+**On the PC** — The image started on the HP ProDesk 600 G3 in a short [third run](docs/hardware/h01-2026-12-25.md#third-run-with-softwareoss-own-image), 23.0 s after Ventoy's menu and without any text before the start screen. Its hardware report passed.
+
+**Gaps** — The PC has not run the applications, the menu or safe graphics from this image. Its screen is black for 5.4 s before the start screen. Guests render in software. The loader for 32-bit firmware was built but not started. An installed disk still starts without a picture. Compiled-in version names stay, see the [ADR](docs/adr/0012.md#names-that-stay). See the [handoff](docs/handoffs/H01-own-image.md).

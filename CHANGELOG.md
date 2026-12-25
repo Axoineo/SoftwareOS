@@ -7,6 +7,7 @@ SPDX-License-Identifier: CC-BY-4.0
 
 ## Unreleased
 
+- Made the live image with SoftwareOS's own builder in place of Archiso's tool. The running system has no package manager, the image is smaller, and its audit fails when a file name or text names another system. Added a start with safe graphics to the boot menu.
 - Gave the live image its own profile and name. It starts with the PC maker's logo, a loading circle and the SoftwareOS logo in place of a list of checks, and shows text only when an error stops the start. The boot menu stays hidden until someone presses Esc.
 - Hardened the live image. Removed recovery shells, network and SSH listeners, guest agents and set-ID programs. Added image and running guest checks.
 - Added a reproducible Blender scene recipe and a three-packet offline capture with optional Blender and TShark checks.

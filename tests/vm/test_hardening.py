@@ -3,8 +3,9 @@
 
 """Check the hardening probe's verdicts and recovery runner without a VM."""
 from contextlib import ExitStack
+import os
 from pathlib import Path
-import subprocess
+import socket
 import sys
 import tempfile
 import unittest
@@ -12,6 +13,7 @@ from unittest.mock import patch
 
 import boot
 import hardening
+import probe
 
 GOOD = "\n".join([
     "[network]", "[ssh]", "[units]", "dbus.socket", "getty@tty1.service", "[failed]",
@@ -22,6 +24,62 @@ GOOD = "\n".join([
     *(f"{name} denied" for name in hardening.DENIED),
     "[sampler]", *(f"{name} allowed" for name in hardening.ALLOWED[1:]), "[end]",
 ])
+
+
+class ProbeTests(unittest.TestCase):
+    """What the probe reads from the kernel's own lists, with small samples of them."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.folder = Path(tmp.name)
+
+    def test_only_sockets_that_take_something_are_listeners(self):
+        head = "  sl  local_address rem_address   st tx_queue rx_queue\n"
+        (self.folder / "tcp").write_text(
+            head + "   0: 00000000:0016 00000000:0000 0A 0:0\n   1: 0100007F:B291 0100007F:0050 01 0:0\n")
+        (self.folder / "udp6").write_text(head + "  9: 0000:14E9 0000:0000 07 0:0\n")
+        (self.folder / "packet").write_text("sk RefCnt Type\n0000 3 2\n")
+        self.assertEqual(list(probe.listeners(self.folder)),
+                         ["tcp 00000000:0016", "udp6 0000:14E9", "packet 0000 3 2"])
+
+    def test_processes_have_a_user_a_terminal_and_a_program(self):
+        for number, program, terminal in (("7", "a (b) c", 1025), ("8", "agetty", 0)):
+            (self.folder / number).mkdir()
+            (self.folder / number / "stat").write_text(f"{number} ({program}) S 1 7 7 {terminal} -1 4\n")
+        user = probe.user_name(self.folder.stat().st_uid)
+        self.assertEqual(sorted(probe.processes({1025: "tty1"}, self.folder)),
+                         [f"{user} ? agetty", f"{user} tty1 a (b) c"])
+
+    def test_a_server_for_the_host_of_a_virtual_pc_is_found(self):
+        try:
+            server = socket.socket(socket.AF_VSOCK, socket.SOCK_STREAM)
+        except OSError:
+            self.skipTest("this kernel has no such sockets")
+        with server:
+            server.bind((socket.VMADDR_CID_ANY, socket.VMADDR_PORT_ANY))
+            server.listen(1)
+            self.assertIn(f"vsock port {server.getsockname()[1]}", list(probe.vsock_listeners()))
+
+    def test_only_programs_with_more_rights_are_privileged(self):
+        for name, mode in (("plain", 0o755), ("sudo", 0o4755), ("write", 0o2755)):
+            (self.folder / name).touch()
+            (self.folder / name).chmod(mode)
+        self.assertEqual(sorted(probe.privileged(str(self.folder))),
+                         [str(self.folder / name) for name in ("sudo", "write")])
+
+    def test_the_report_has_every_part_that_the_verdict_reads(self):
+        with patch.object(probe, "output", return_value=[]), \
+                patch.object(probe, "privileged", return_value=[]), \
+                patch.object(probe, "processes", return_value=[]), \
+                patch.object(probe.os, "stat", return_value=os.stat("/")), \
+                patch.object(probe, "attempt", side_effect=lambda name, *_: f"{name} denied"), \
+                patch.object(probe.Path, "read_text", return_value="0\n"):
+            parts = {name: list(rows) for name, rows in probe.report()}
+        self.assertEqual(set(parts) | {"end"}, set(hardening.sections(GOOD)))
+        names = {row.split()[0] for name in ("live", "sampler") for row in parts[name]}
+        self.assertEqual(names, {*hardening.DENIED, *hardening.ALLOWED})
+        self.assertEqual({row.split()[0] for row in parts["sysctl"]}, set(hardening.EXPECTED_SYSCTL))
 
 
 class HardeningTests(unittest.TestCase):
@@ -60,10 +118,10 @@ import sys
 def send(data):
     sys.stdout.buffer.write(data)
     sys.stdout.buffer.flush()
-send({boot.MENUS["SoftwareOS"][0]!r})
+send({boot.MENU!r})
 sys.stdin.buffer.read(1)
-send({boot.MENUS["SoftwareOS"][1]!r})
-edit = {boot.edit("SoftwareOS", options)!r}
+send({boot.ENTRY!r})
+edit = {boot.edit(options)!r}
 assert sys.stdin.buffer.read(len(edit)) == edit
 send(b'Linux version 7\\n')
 {after.format(goal=goal)}
@@ -96,8 +154,7 @@ send(b'Linux version 7\\n')
         root = Path(__file__).resolve().parents[2]
         for path in [root / "build/image.py", *(root / "profiles").rglob("*")]:
             if path.is_file():
-                self.assertNotIn("probe", path.read_text(), path)
-        subprocess.run(["sh", "-n", hardening.PROBE], check=True)
+                self.assertNotRegex(path.read_text(), r"probe\.py|softwareos[.-]probe", path)
 
 
 if __name__ == "__main__":

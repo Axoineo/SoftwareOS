@@ -28,9 +28,9 @@ SPDX-License-Identifier: CC-BY-4.0
 
 The screen follows the [Fedora example](https://discussion.fedoraproject.org/t/fedora-boot-screen-shows-both-fedora-logo-and-lenovo-logo-how-to-remove-lenovo-logo-2025-edition/151279) that the maintainer chose. The PC maker's logo stays where the firmware put it, the loading circle is below it, and the SoftwareOS logo is at the bottom.
 
-- **Speed, built.** The first entry of the boot menu has `copytoram=n`. The stick then stays plugged in, as with other live systems, and 3.3 GiB of memory stay free for the application. The entry "SoftwareOS in memory" keeps the copy for people who want to remove the stick.
+- **Speed, built.** The system runs from the stick and is no longer copied to memory first. The stick then stays plugged in, as with other live systems, and 3.3 GiB of memory stay free for the application.
 - **Ready caches, built.** A live system forgets its last start, so systemd took every start for the first one after an update. It opened 886 library files to build a cache that the image already had, byte for byte the same. The image now marks this cache and the log catalog as current.
-- **Picture in place of the checks, built.** The first entry also has `quiet splash`. Errors still appear. The entry "SoftwareOS with messages" shows everything.
+- **Picture in place of the checks, built.** Errors still appear, and Esc shows everything.
 - **PC maker's logo, built.** It comes from the PC's own firmware, through the ACPI table BGRT. SoftwareOS ships no logo of another company. The test PC has one from HP. A PC without one shows the SoftwareOS emblem in its place.
 - **Boot menu, built.** It is hidden. The first entry starts after 3 seconds in place of Archiso's 15, and Esc opens the menu before that. The PC maker's logo stays on the screen from the firmware to the picture. If the kernel cannot be read, the loader says so and then shows the menu.
 - **Cost.** Plymouth is one package, a download of 1.1 MB, and the start file grows by 0.7 MB. The picture adds 0.06 seconds with a drive as slow as the USB stick. It ends before the first application starts.
@@ -39,12 +39,12 @@ The screen follows the [Fedora example](https://discussion.fedoraproject.org/t/f
 | --- | --- |
 | A normal start | Logos and the loading circle. Esc switches to the messages and back. |
 | The start takes more than a minute | One line under the circle: "Still starting. Press Esc for details." |
-| The medium is missing or damaged | The picture goes away. The existing [recovery text](../../profiles/live/airootfs/etc/initcpio/hooks/softwareos-recovery) says what to do. |
+| The medium is missing or damaged | The picture goes away. The [start file's text](../../profiles/live/start/hooks/softwareos-iso) says what to do. |
 | A required service fails | The picture goes away. The restart prompt names the service. |
 | The kernel stops | The kernel's own message |
 | Something fails that does not stop the start | Nothing during the start. The hardware report lists it. |
 
-The entry "SoftwareOS with messages" also starts without the picture. It is the way back if the picture itself causes trouble on a PC. Ventoy shows its own menu and a few lines before SoftwareOS starts, and SoftwareOS cannot change those.
+The boot menu has one more start, "SoftwareOS (safe graphics)", for a PC whose screen stays black. It took the place of an entry with messages, which was a tool for developers. Ventoy shows its own menu and a few lines before SoftwareOS starts, and SoftwareOS cannot change those.
 
 | Measured on 24 December, without the copy | Drive at 27 MiB/s, like the USB stick | Drive without a limit |
 | --- | --- | --- |
@@ -55,11 +55,11 @@ The entry "SoftwareOS with messages" also starts without the picture. It is the 
 
 These are single runs in a guest with software rendering, not on the test PC. They include the moment the test needs to notice the screen, except for the second row. That one is from 25 December and from the guest's own log. The guest got the marks through its overlay. The trial image built later has them, and its start screen appeared 6.9 seconds after Enter in the boot menu, in place of 8.2.
 
-**Done when** the picture adds at most one second, a guest has shown every row of the table with the screens, both entries start on the test PC, and a report names what still takes time. The first two were met on 25 December, see the [handoff](../handoffs/H01-first-run.md#start-picture). The goal in [BENCHMARKS.md](../../BENCHMARKS.md) is eight seconds from kernel entry to the selector. The newest image logs the selector in after 4.6 seconds in a guest with the drive at the stick's speed, so the goal looks possible. Only the PC can show it. QEMU's firmware has a logo of its own, so guests can test both kinds of PC.
+**Done when** the picture adds at most one second, a guest has shown every row of the table with the screens, both entries start on the test PC, and a report names what still takes time. All but the report were met on 25 December, see the [handoff](../handoffs/H01-first-run.md#start-picture) and the [run on the PC](../hardware/h01-2026-12-25.md#start). The goal in [BENCHMARKS.md](../../BENCHMARKS.md) is eight seconds from kernel entry to the selector. The newest image logs the selector in after 4.6 seconds in a guest with the drive at the stick's speed, so the goal looks possible. Only the PC can show it. QEMU's firmware has a logo of its own, so guests can test both kinds of PC.
 
 ## Image without applications
 
-The tested system was rebuilt without the 240 packages that only Blender and Wireshark need. The system image shrinks from 3.55 to 1.13 GB, and the ISO from 3.64 to 1.23 GB. The same method reproduced the full system image within 0.01 %. Wi-Fi firmware, the network and Flatpak will add roughly 0.2 GB.
+The tested system was rebuilt without the 240 packages that only Blender and Wireshark need. The system image shrinks from 3.55 to 1.13 GB, and the ISO from 3.64 to 1.23 GB. The same method reproduced the full system image within 0.01 %. These numbers belong to the image of 24 December. SoftwareOS's own builder has since made the image with the applications 0.45 GB smaller, and the one without them was not measured again. Wi-Fi firmware, the network and Flatpak will add roughly 0.2 GB.
 
 These sizes use the fast LZ4 compression of the test image. The public ISO uses LZMA, which made a sample of a tenth of the files 23 % smaller, so it should come to about 1 GB before those additions. Stronger compression also costs time at every read. Step 1 compares LZ4, zstd and LZMA by the time to the selector.
 
@@ -69,7 +69,7 @@ H01, I01, I02 and Q01 need two known applications, so `make hardware-iso` keeps 
 
 | Source | Verdict | Why |
 | --- | --- | --- |
-| AUR with `yay` | No | [ADR 0001](../adr/0001.md) excludes it. Build scripts from strangers run on the PC and install as administrator. In June 2026 [about 1,500 AUR packages](https://www.privacyguides.org/news/2026/06/12/around-1-500-aur-packages-compromised-with-rootkit-like-malware/) were taken over to steal credentials. It also needs compilers, `sudo` and a writable system, which SoftwareOS removed on purpose. |
+| AUR with `yay` | No | [ADR 0001](../adr/0001.md) excludes it. Build scripts from strangers run on the PC and install as administrator. In June 2026 [about 1,500 AUR packages](https://www.privacyguides.org/news/2026/06/12/around-1-500-aur-packages-compromised-with-rootkit-like-malware/) were taken over to steal credentials. It also needs `sudo` and a writable system, which SoftwareOS removed on purpose, and compilers, which are only there as long as Blender's packages ask for them. |
 | Arch packages with pacman | No | They are signed and fast, but they write into the system. An installed system is [read-only and verified](../adr/0008.md). Arch does not support new packages on an older system. |
 | Flathub with Flatpak | **Candidate** | Signed, installed without administrator rights into the user's home, independent of the system version and separated from other files. |
 | One signed image for each application, built by SoftwareOS | Fallback | Full control and native speed. Every application needs its own builds, tests and hosting, so the list stays short. |
@@ -111,7 +111,7 @@ The maintainer first saw a graphical sketch and chose a text screen. That fits t
 
 The list is alphabetical. The arrow keys, Page Up, Page Down, Home and End move in it. Typing searches in names, in IDs, which often hold a shorter name, and in summaries. Enter chooses an application. The first one is the primary application, marked `[P]`, and more get `[x]`. Without it, the next one becomes the primary. Each line shows the name, the version and the download for this PC, including missing libraries. Below the list stand a summary, one label and the total with its space on disk.
 
-The last row shows every key that works, each before what it does, with arrow signs for moving. At its right end a blue box names the key for the next step, `[ Press Tab to continue ]`. The start screen and the hardware report end the same way. Tab opens a second page with everything that was chosen and what it needs. Enter confirms there, and no download starts before that. Esc always goes one step back.
+Below the list, in the middle of the screen, a box in bold letters names the key for the next step, `[ Press Tab to continue ]`. Only the current line of a list has a colored background, so the box never looks selected. The last row shows every other key that works, each before what it does, with arrow signs for moving. The start screen and the hardware report end the same way. Tab opens a second page with everything that was chosen and what it needs. Enter confirms there, and no download starts before that. Esc always goes one step back.
 
 [The screen](../../crates/selector/examples/software/list.rs) and its tests are built, and [the start screen](../../crates/selector/src/main.rs) uses the same parts. No image contains the list yet, because it has no source of software. A [trial program](../../crates/selector/examples/software/main.rs) shows it in any terminal with a list from a file. The console font has no Asian or accented letters, so 13 of 3,397 names appear in plain letters.
 
@@ -132,20 +132,23 @@ Two additions would open more of the list. They should start only when an applic
 
 ## Name
 
-People see SoftwareOS and not Arch, as Ubuntu does with Debian. The name is not laid over Arch's. In each place there is one file, and it is SoftwareOS's own. The image takes nothing from the example profiles that Archiso ships. [Arch's policy](https://terms.archlinux.org/docs/trademark-policy/) asks for the same: a system with larger changes does not call itself by Arch's name and may say that it is based on Arch Linux. The [README](../../README.md) and the [branding policy](../../TRADEMARKS.md) say so.
+People see SoftwareOS and not Arch, as Ubuntu does with Debian. The name is not laid over Arch's. In each place there is one file, and it is SoftwareOS's own. SoftwareOS also has [its own image builder](../adr/0012.md), and the system has no package manager of another system. [Arch's policy](https://terms.archlinux.org/docs/trademark-policy/) asks for the same: a system with larger changes does not call itself by Arch's name and may say that it is based on Arch Linux. The [README](../../README.md) and the [branding policy](../../TRADEMARKS.md) say so.
 
 | Place | Before | Now |
 | --- | --- | --- |
 | Boot menu | Archiso's menu with the name replaced | A small menu of our own, for UEFI |
-| Start | `Welcome to Arch Linux!` and lines with `archiso` | The start picture with SoftwareOS's logo |
+| Loader | Arch's line in its version list | No such line |
+| Start | `Welcome to Arch Linux!` and lines with `archiso` | The start picture with SoftwareOS's logo. Behind Esc the start file's own text |
 | Login line | `SoftwareOS 7.3.8-arch1-1 (tty1)` | `SoftwareOS (tty1)` |
 | Start screen | Version `17:5.3.1-2` | Version `5.3.1` |
-| Hardware report | Kernel `7.3.8-arch1-1` | Kernel `7.3.8`. The JSON keeps the full name. |
-| Folder on the stick | `arch` | `sos` |
+| Hardware report | Kernel `7.3.8-arch1-1`, Mesa `26.3.2-arch1.1` | `7.3.8` and `26.3.2`. The JSON keeps the full names. |
+| Folder on the stick | `arch` | `softwareos` |
+| Labels on the medium | `SOS_20261216` and `PREPARED BY MKARCHISO` | `SOFTWAREOS` for each |
+| Folder in an application's file window | `bootmnt` | None |
 | The system's own record, `os-release` | Arch Linux | SoftwareOS, in one file for the stick, the installed disk and its boot file |
 | Logos in the system | Four pictures of Arch's logo | SoftwareOS's own, for the start picture |
 
-Arch's name stays in package names, licenses, `ID_LIKE=arch`, which programs read, and the release names of the kernel and systemd, `7.3.8-arch1-1` and `262.2-1-arch`. A quiet start shows neither. "SoftwareOS with messages" shows both. Other names need our own builds of these two, and [ADR 0001](../adr/0001.md) uses Arch's packages.
+The image audit reads every file name and every text in the system and fails when one names Arch. Its name stays in the authors' license notices, and in what the packages have compiled in: the release names of the kernel, systemd and Mesa. A person can still meet the kernel's, `7.3.8-arch1-1`, in an application's window about itself, or after changing the kernel's options in the boot menu. [ADR 0012](../adr/0012.md#names-that-stay) says what changing them would need.
 
 ## Network and first start
 
@@ -195,7 +198,7 @@ Until then every new part has to pay for itself. Network, Flatpak and the start 
 
 | Order | Ticket | Result | Needs |
 | --- | --- | --- | --- |
-| 1 | New, B03 | Fast and quiet start, built. The same image has the repaired window buttons, so one more run on the PC can also close H01. | The second run on the test PC |
+| 1 | New, B03 | Fast and quiet start, built. The second run on the test PC showed it and closed H01. | Done |
 | 2 | F01, moved forward | Measured decision on Flatpak | Flatpak, 36 MB. Both applications with their libraries, 1.4 GB. GIMP for the check of its rights, 0.5 GB. |
 | 3 | New, N01 | Network on request | H01's PC and its Wi-Fi stick |
 | 4 | New, C02 | A source for the software list, the first start and the ISO without applications | 2 and 3 |
@@ -204,7 +207,7 @@ Until then every new part has to pay for itself. Network, Flatpak and the start 
 
 **Why the pilot comes before the updates.** Without applications the system is 1.7 GB on disk in place of 6.0 GB. Updates, disk layout and compatibility reports built for the large system would have to change later. The updates also need the network from step 3.
 
-**The release bar.** Three new tickets and F01 before the release make it 15 of 30, so it falls from 58 % to 50 %. No finished work is lost.
+**The release bar.** Three new tickets and F01 before the release make it 16 of 30, so it falls from 62 % to 53 %. No finished work is lost.
 
 ## Decisions
 

@@ -12,7 +12,7 @@ SPDX-License-Identifier: CC-BY-4.0
 
 # SoftwareOS
 
-**First public ISO · v1.0** `███████████████░░░░░░░░░░░` **58%** · 15 of 26 tickets complete
+**First public ISO · v1.0** `████████████████░░░░░░░░░░` **62%** · 16 of 26 tickets complete
 
 **Maximum performance. Minimum overhead.**
 

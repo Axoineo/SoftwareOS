@@ -19,6 +19,9 @@ from resolve import LOCK, PROFILE, ROOT
 
 BOOT_MENU = "boot/grub/grub.cfg"
 LOADERS = "EFI/BOOT/BOOTx64.EFI", "EFI/BOOT/BOOTIA32.EFI"
+KERNEL = "softwareos/vmlinuz"
+# boot.cat belongs to the start from a disc.
+MEDIUM = {BOOT_MENU, *LOADERS, KERNEL, image.START_FILE, image.SYSTEM_FILE, "EFI/boot.cat"}
 
 
 def check_repository(folder, packages):
@@ -50,23 +53,55 @@ def check_repository(folder, packages):
         raise ValueError(f"missing repository packages {sorted(pending)}")
 
 
-def check_overlay(iso):
+def check_medium(iso):
+    """Require SoftwareOS's name on the medium, only the known files and the reviewed menu."""
+    with iso.open("rb") as stream:
+        stream.seek(16 * 2048)
+        header = stream.read(2048)
+    # The label, the publisher and the preparer. This header has capital letters only.
+    names = [header[start:end].decode("ascii").strip()
+             for start, end in ((40, 72), (318, 446), (446, 574))]
+    if names != ["SOFTWAREOS"] * 3:
+        raise ValueError(f"unexpected names of the medium: {', '.join(names)}")
+    listing = subprocess.check_output(["bsdtar", "-tf", iso], text=True).splitlines()
+    folders = {str(parent) for name in MEDIUM for parent in Path(name).parents}
+    files = {name.strip("./") for name in listing} - folders - {""}
+    if files != MEDIUM:
+        raise ValueError(f"unexpected files on the medium: {sorted(files ^ MEDIUM)}")
+    if read_medium(iso, BOOT_MENU) != (PROFILE / "grub/grub.cfg").read_bytes():
+        raise ValueError("the boot menu differs from the profile")
+    # Each loader has its settings built in.
+    settings = (PROFILE / "grub/loader.cfg").read_bytes()
+    for name in LOADERS:
+        loader = read_medium(iso, name)
+        if settings not in loader:
+            raise ValueError(f"{name} does not have the settings of the profile")
+        if audit_live.OTHER_SYSTEM.search(loader):
+            raise ValueError(f"{name} names another system")
+
+
+def read_medium(iso, name):
+    return subprocess.check_output(["bsdtar", "-xOf", iso, name])
+
+
+def check_system(iso, listing):
     with tempfile.TemporaryDirectory(dir=iso.parent) as directory:
-        filesystem = Path(directory) / "airootfs.erofs"
+        filesystem = Path(directory) / "system.erofs"
         with filesystem.open("wb") as output:
-            subprocess.run(["bsdtar", "-xOf", iso, f"{image.medium()}/x86_64/airootfs.erofs"],
-                           stdout=output, check=True)
+            subprocess.run(["bsdtar", "-xOf", iso, image.SYSTEM_FILE], stdout=output, check=True)
 
         def read(name):
             return subprocess.check_output(
                 ["dump.erofs", "--cat", f"--path=/{name}", filesystem]
             )
 
+        if read(image.PACKAGE_LIST) != listing:
+            raise ValueError("the system's package list differs from the saved inventory")
         for name in ("hostname", "issue"):
-            if read(f"etc/{name}") != (PROFILE / "airootfs/etc" / name).read_bytes():
+            if read(f"etc/{name}") != (PROFILE / "system/etc" / name).read_bytes():
                 raise ValueError(f"unexpected /etc/{name}")
-        # Archiso adds the image name and version at the end.
-        if not read("etc/os-release").startswith((PROFILE / "airootfs/etc/os-release").read_bytes()):
+        # The builder adds the image's name and version at the end.
+        if not read("etc/os-release").startswith((PROFILE / "system/etc/os-release").read_bytes()):
             raise ValueError("the image does not call itself SoftwareOS")
         shadow = read("etc/shadow").splitlines()
         for user in (b"root", b"live"):
@@ -76,7 +111,7 @@ def check_overlay(iso):
         if login not in read("etc/passwd").splitlines():
             raise ValueError("live user must log in to the selector")
         override = "etc/systemd/system/getty@tty1.service.d/selector.conf"
-        if read(override) != (PROFILE / "airootfs" / override).read_bytes():
+        if read(override) != (PROFILE / "system" / override).read_bytes():
             raise ValueError("unexpected tty1 configuration")
         for manifest in image.live_manifests():
             name = manifest.name
@@ -112,37 +147,29 @@ def main_archive(data):
     raise ValueError("unexpected initramfs layout")
 
 
-def check_loaders(iso):
-    """build/worker.sh explains why the loaders must not use configfile."""
-    for name in LOADERS:
-        loader = subprocess.check_output(["bsdtar", "-xOf", iso, name])
-        if f'\n    source "(${{ARCHISO_HINT}})/{BOOT_MENU}"\n'.encode() not in loader:
-            raise ValueError(f"{name} does not load the boot menu with source")
-
-
 def check_security(iso, filesystem, folder):
     fixtures = iso.parent / "fixtures.sha256"
     hardware = iso.name.startswith("softwareos-hardware-test-")
     if hardware != fixtures.is_file():
         raise ValueError("private image name and test data inventory disagree")
-    menu = subprocess.check_output(["bsdtar", "-xOf", iso, BOOT_MENU])
-    if problems := list(audit_live.boot_menu(menu)):
+    if problems := list(audit_live.boot_menu(read_medium(iso, BOOT_MENU))):
         raise ValueError("\n".join(problems))
-    early = folder / "initramfs"
+    early, database = folder / "start-file", folder / "database"
     early.mkdir()
-    packed = subprocess.check_output(
-        ["bsdtar", "-xOf", iso, f"{image.medium()}/boot/x86_64/initramfs-linux.img"])
-    subprocess.run(["bsdtar", "-xf", "-", "-C", early], input=main_archive(packed), check=True)
+    database.mkdir()
+    subprocess.run(["bsdtar", "-xf", "-", "-C", early],
+                   input=main_archive(read_medium(iso, image.START_FILE)), check=True)
+    subprocess.run(["bsdtar", "-xf", iso.parent / "database.tar.zst", "-C", database], check=True)
     # Map subordinate IDs to keep the image owners without any host privilege. Extract and
     # delete inside the namespace because ordinary users cannot remove those files.
     script = '''
 trap 'rm -rf -- "$2"' EXIT
-fsck.erofs --extract="$2" --preserve --xattrs "$1" >/dev/null && python3 -B "$3" "$2" "$4" "${@:5}"
+fsck.erofs --extract="$2" --preserve --xattrs "$1" >/dev/null && python3 -B "$3" "$2" "${@:4}"
 '''
     result = subprocess.run(
         ["unshare", "--map-auto", "--map-root-user", "--", "bash", "-c", script, "audit",
-         filesystem, folder / "root", audit_live.__file__, early, fixtures if hardware else "-",
-         *(p.name for p in image.live_manifests())],
+         filesystem, folder / "root", audit_live.__file__, early, database,
+         fixtures if hardware else "-"],
         stderr=subprocess.PIPE, text=True)
     if result.returncode:
         raise ValueError(f"live security policy\n{result.stderr.strip()}")
@@ -153,13 +180,11 @@ def inspect(folder):
         raise ValueError("artifact lock differs from checkout")
     packages = json.loads(LOCK.read_text())["packages"]
     iso, = folder.glob("softwareos-*-x86_64.iso")
-    listing = image.inventory(iso, packages)
-    if listing != (folder / "pkglist.x86_64.txt").read_bytes():
-        raise ValueError("saved inventory differs from ISO")
+    listing = image.inventory((folder / "pkglist.x86_64.txt").read_bytes(), packages)
     check_repository(folder, packages)
-    check_overlay(iso)
-    check_loaders(iso)
-    print(f"{iso.name} passed inventory, repository, live root, loader and security checks")
+    check_medium(iso)
+    check_system(iso, listing)
+    print(f"{iso.name} passed inventory, repository, medium, live root and security checks")
 
 
 if __name__ == "__main__":

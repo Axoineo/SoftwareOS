@@ -4,15 +4,15 @@
 """Compare saved package inventories with each other and with the lock, offline.
 
     python3 -I -B tools/compare_inventory.py --lock ARTIFACTS/arch-x86_64.json \\
-        live=ARTIFACTS/pkglist.x86_64.txt installed=SAVED/installed.txt \\
+        live=ARTIFACTS/pkglist.x86_64.txt installed=SAVED/packages \\
         [--build out/d01/build-XXXX/build.json] [--sums ARTIFACTS/SHA256SUMS] [--json]
 
 Each inventory is LABEL=PATH. A regular file is a package list with one "name version" line per
-package, as B02 saves in pkglist.x86_64.txt and `pacman -Q` prints. A folder is a saved pacman
-database: the folder holding local/, such as a copy of an installed root's
-usr/lib/sysimage/pacman, or local/ itself. Each local/NAME-VERSION/desc gives %NAME% and
-%VERSION%. The lock's live packages are the reference when --lock is given, otherwise the first
-inventory is. With the lock, the inventories are also compared with each other.
+package, as B02 saves in pkglist.x86_64.txt and every system has in usr/share/softwareos/packages.
+A folder is an unpacked database.tar.zst of a build: the folder holding local/, or local/ itself.
+Each local/NAME-VERSION/desc gives %NAME% and %VERSION%. The lock's live packages are the
+reference when --lock is given, otherwise the first inventory is. With the lock, the inventories
+are also compared with each other.
 
 --build names a D01 or D03 build.json. With --lock its lock digest must be the lock's. With
 --sums, B02's SHA256SUMS must list its ISO digest. Every given inventory file or lock whose file

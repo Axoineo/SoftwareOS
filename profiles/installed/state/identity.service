@@ -3,7 +3,7 @@
 
 [Unit]
 Description=Prepare the SoftwareOS local account
-RequiresMountsFor=/var/lib/pacman /home
+RequiresMountsFor=/home
 After=local-fs.target systemd-user-sessions.service
 Before=getty@tty1.service
 ConditionKernelCommandLine=softwareos.login

@@ -35,7 +35,7 @@ Run `make setup` before the first build and after a lockfile change. It fetches 
 | `make resolve` | Fetch missing snapshot files and verify the complete reviewed package lock |
 | `make iso` | Verify the cached inputs offline and make one development ISO in a new disposable root |
 | `make rebuild-check` | Make two independent images and compare their installed packages with the lock and each other |
-| `make vm` | Verify a supplied ISO digest and boot it in a headless UEFI guest. See [B01](#b01-baseline-boot). |
+| `make vm` | Verify a supplied ISO digest and boot it in a headless UEFI guest. See [B01](#b01-boot-in-a-guest). |
 | `make vm-selector` | Boot the live ISO and exercise tty1 with a virtual keyboard and screen checks |
 | `make graphics-test` | Exercise a private headless labwc session with a GTK test window |
 | `make vm-graphics` | Repeat the keyboard checks and verify return from labwc in a disposable guest |
@@ -60,26 +60,7 @@ The [Makefile](Makefile) registers pending work. Each pending command fails with
 
 The README progress bar counts completed tickets in the dependency tree for L03, including L03 itself. Each ticket counts once, regardless of effort. After changing a dependency or status, run `make progress` and commit the README with the backlog and evidence. Only mark a ticket done after its acceptance checks pass. The checked-in bar also works offline. `make check-plan` verifies it.
 
-## B01 baseline boot
-
-This optional integration test uses Archiso’s stock `baseline` profile on x86-64. The [official monthly installer](https://wiki.archlinux.org/title/Archiso) uses `releng` and a different boot menu. Keep the baseline private, disconnected and disposable. No SoftwareOS applications or hardening are present.
-
-### Build in a disposable Arch worker
-
-Provision a clean worker with Python 3.11+, Archiso, GRUB, current Arch signing keys and access to a trusted, complete package mirror. Use a reviewed copy of the repository and a fresh writable directory. Keep administrator access, package hooks and generated system files in the worker. The preflight only reads the profile. The build always uses the worker's installed profile, never a caller-supplied one.
-
-```sh
-# Licensed under GPL-3.0-or-later
-builder="$PWD/build/bootstrap"
-"$builder"
-mkdir -p out/b01
-cd out/b01
-"$builder" --build-in-worker
-```
-
-The builder writes its command, ISO and SHA-256 sidecar into a new `baseline-*` directory. Retain the build log and the trusted checksum separately from any untrusted transfer. Copy only the ISO and evidence back to the test machine. Verify the origin before booting. A digest cannot authenticate an unknown publisher.
-
-### Boot as an ordinary user
+## B01 boot in a guest
 
 Use QEMU's x86-64 system emulator with sandbox support and the non-Secure Boot x64 OVMF firmware. From the checkout root, supply the path to the ISO and the 64-character digest printed by the trusted build.
 
@@ -90,9 +71,9 @@ make vm ISO="$ISO" ISO_SHA256="$ISO_SHA256"
 
 The runner defaults to software emulation (`ACCEL=tcg`), two vCPUs and 1536 MiB. Use `ACCEL=kvm` only on a worker with KVM access. It searches standard Arch and Debian firmware paths. If needed, set both `OVMF_CODE` and `OVMF_VARS` to a matching x64 pair from one package. Size checks detect mixed flash layouts but cannot authenticate the files.
 
-Only a fresh copy of the firmware variables is writable. The guest gets a read-only CD, no attached data disk, no shared folders and no NIC. The runner edits the stock GRUB entry in memory to add the serial console and kernel information messages for this boot. It requires the x86-64 UEFI menu, Linux kernel output and an Arch login on ttyS0. The runner targets the Archiso 92 GRUB layout. It fails on an unexpected menu, early exit, panic or 300-second timeout. The VM stops at the login prompt without signing in.
+Only a fresh copy of the firmware variables is writable. The guest gets a read-only CD, no attached data disk, no shared folders and no NIC. The runner opens the hidden boot menu and edits the first entry in memory to add the serial console and kernel information messages for this boot. It requires that menu, Linux kernel output and a SoftwareOS login on ttyS0. It fails on an unexpected menu, early exit, panic or 300-second timeout. The VM stops at the login prompt without signing in.
 
-Each launch stores `serial.log`, `qemu.log`, `SHA256SUMS`, `command.txt` and `report.json` under a new `out/b01/run-*` directory. The report includes QEMU arguments, firmware hashes and GRUB input. Use `make vm` for a replay with clean variables. Review logs and paths before sharing. Running `make check` uses only local fixtures and pipes, with no guest launch or downloads.
+Each launch stores `serial.log`, `qemu.log`, `SHA256SUMS`, `command.txt` and `report.json` under a new `out/b02/run-*` directory. The report includes QEMU arguments, firmware hashes and GRUB input. Use `make vm` for a replay with clean variables. Review logs and paths before sharing. Running `make check` uses only local fixtures and pipes, with no guest launch or downloads.
 
 ## B02 locked live image
 
@@ -101,22 +82,32 @@ Use a disposable x86-64 Arch Linux worker with reviewed sources and a private ch
 1. Review [the snapshot](locks/snapshot.toml), [base roots](profiles/live/packages.x86_64), [application profile](profiles/live/applications.toml) and [lock](locks/arch-x86_64.json). Run `make resolve` with HTTPS access to the Arch Linux Archive. Save the verified `out/b02/inputs/` databases and `out/b02/cache/` packages and detached signatures together. A changed file stops resolution. Investigate the mismatch and quarantine the suspect copy before retrying.
 2. Disconnect the worker. Run `make iso` for a single build or `make rebuild-check` for the two-build acceptance test. Each run prints its own `out/b02/build-*/` directory. Inspect `build.log` and `command.txt`. A failed build can leave a partial worker directory. Retain logs and discard the disposable worker after testing.
 3. In each completed `artifacts/` directory, run `sha256sum -c SHA256SUMS`. Retain the trusted build output separately. The printed ISO digest identifies this specific build.
-4. From the checkout root, run `python3 -B tests/build/inspect_iso.py "$ARTIFACTS"` for each trusted local artifacts directory. Set `ARTIFACTS` to its path and provide `dump.erofs` from erofs-utils on PATH. The check uses temporary space for one live filesystem, compares package records and signatures against the checkout, verifies the local database signature and reads the live overlay without mounting it. The public key from the build checks internal consistency only.
-5. Once image construction finishes, use the ISO and SHA-256 values printed by the builder with `make vm ISO="$ISO" ISO_SHA256="$ISO_SHA256"`. For a SoftwareOS image, inspect `out/b02/run-*/report.json` and `serial.log` for a SoftwareOS UEFI menu, kernel and ttyS0 login. This checks the separate serial login prompt. See U01 below to test the application selector.
+4. From the checkout root, run `python3 -B tests/build/inspect_iso.py "$ARTIFACTS"` for each trusted local artifacts directory. Set `ARTIFACTS` to its path and provide `dump.erofs` from erofs-utils on PATH. The check uses temporary space for one live filesystem, compares package records and signatures against the checkout, verifies the local database signature and reads the system and the medium without mounting them. The public key from the build checks internal consistency only.
+5. Once image construction finishes, use the ISO and SHA-256 values printed by the builder with `make vm ISO="$ISO" ISO_SHA256="$ISO_SHA256"`. Inspect `out/b02/run-*/report.json` and `serial.log` for the menu, the kernel and the ttyS0 login. This checks the separate serial login prompt. See U01 below to test the application selector.
 
 The [build decision](docs/adr/0002.md) explains the trust boundary and what the comparison proves. These are internal development images. Complete [source and distribution review](docs/RELEASING.md) before sharing any image.
 
-**Profile.** [`profiles/live/`](profiles/live/) is a complete profile of our own for `mkarchiso`. Nothing comes from the profiles that Archiso ships, so an Archiso update cannot add a service, a menu entry or a name. [`profiledef.sh`](profiles/live/profiledef.sh) holds the names and formats of the medium, and the builder reads them from there. [`os-release`](profiles/live/airootfs/etc/os-release) is the system's only record of its name. [`pacman.conf`](profiles/live/pacman.conf) leaves out Arch's record and logos at install time. Pacman refuses a package whose files already exist, so our record lies in `/etc`, which programs read before `/usr/lib`. The [proposal](docs/proposals/first-run.md#name) lists every place with a name.
+**Profile.** [`image.py`](build/image.py) prepares the system tree and starts the [worker](build/worker.sh), which makes the image. No live media tool of another system is involved, see [ADR 0012](docs/adr/0012.md).
 
-**Start entries.** The [boot menu](profiles/live/grub/grub.cfg) has three and stays hidden. The first one starts by itself after three seconds, shows the [start picture](#start-picture) and errors, and runs from the medium. To open the menu, press Esc once a second until it shows, because nothing on the screen says when its three seconds begin. "SoftwareOS with messages" shows every message and no picture. Use it when a start hangs. "SoftwareOS in memory" copies the system first, so that the medium can be removed. It needs more memory than the size of the image. The medium starts on UEFI PCs only.
+| In [`profiles/live/`](profiles/live/) | Contents |
+| --- | --- |
+| `system/` | SoftwareOS's own files at their places in the running system. [`os-release`](profiles/live/system/etc/os-release) is its only record of its name. |
+| `packages.x86_64`, `applications.toml` | The packages of the system and the applications |
+| `pacman.conf` | What a package's files leave out: parts that SoftwareOS has itself, names of another system, development files and manuals |
+| `start/` | The start file, which finds the medium and mounts the system |
+| `grub/` | The search for the medium, built into the loader, and the boot menu |
 
-`mkarchiso` writes a loader that reads this menu with GRUB's `configfile`. That clears the PC maker's logo from the screen, and a second Esc leaves the menu for GRUB's command line. The [worker](build/worker.sh) puts `source` in its place, in the unpacked copy of the tool only. The build stops if an Archiso update changes that line, and the inspection reads both loaders of the finished image.
+The running system has no package manager. `/usr/share/softwareos/packages` lists its packages. `artifacts/database.tar.zst` holds the complete records of the build. When a package update brings a file with another system's name, the image audit names it. Leave the file out in `pacman.conf`, or add SoftwareOS's own file if the system needs one.
+
+**Start entries.** The [boot menu](profiles/live/grub/grub.cfg) stays hidden. "SoftwareOS" starts by itself after three seconds and shows the [start picture](#start-picture) and errors. To open the menu, press Esc once a second until it shows, because nothing on the screen says when its three seconds begin. "SoftwareOS (safe graphics)" is for a PC whose screen stays black. The kernel then leaves the graphics card alone, and applications draw in software on the firmware's screen. The other entries open the firmware's settings, restart and shut down. The medium starts on UEFI PCs only, and it has to stay plugged in.
+
+The loader reads the menu with GRUB's `source`. With `configfile` the PC maker's logo would leave the screen, and a second Esc would leave the menu for GRUB's command line.
 
 ### Start picture
 
-Plymouth shows the PC maker's logo, a loading circle and the SoftwareOS logo until the selector takes over. SoftwareOS has one [theme](profiles/live/airootfs/usr/share/plymouth/themes/softwareos/softwareos.plymouth), its own [settings](profiles/live/airootfs/etc/plymouth/plymouthd.conf) and its own [start file hook](profiles/live/airootfs/etc/initcpio/install/plymouth). None of the package's themes is installed. The builder takes both logos from [`assets/branding/boot`](assets/branding/boot/) and the circle from the verified Plymouth package. The audit compares them in the system and in the start file.
+Plymouth shows the PC maker's logo, a loading circle and the SoftwareOS logo until the selector takes over. SoftwareOS has one [theme](profiles/live/system/usr/share/plymouth/themes/softwareos/softwareos.plymouth), its own [settings](profiles/live/system/etc/plymouth/plymouthd.conf) and its own [start file hook](profiles/live/start/install/plymouth). None of the package's themes is installed. The builder takes both logos from [`assets/branding/boot`](assets/branding/boot/) and the circle from the verified Plymouth package. The audit compares them in the system and in the start file.
 
-Esc switches between the picture and the messages. After a minute one line under the circle says so. The start file prints nothing, so an Esc in the first second or two stops the circle, and the messages follow when the system has some. Once the graphics driver has loaded, Plymouth writes each message twice, because it counts the firmware's screen and the driver's as two. The picture ends before every text that a person has to read. A [setting](profiles/live/airootfs/usr/lib/systemd/system/plymouth-quit.service.d/softwareos.conf) for Plymouth's last unit first tells systemd to stop its messages, so none of them flash up before the selector. `plymouth.enable=0 disablehooks=plymouth` on the kernel line starts without it, as the other two entries do. With a serial console on the kernel line Plymouth shows messages instead, so only `make vm-start` sees the picture. It opens no serial console and compares the screen itself. In the normal case nobody presses a key, and the firmware's logo has to stay on the screen until the picture.
+Esc switches between the picture and the messages. Use it when a start hangs. After a minute one line under the circle says so. The start file prints nothing, so an Esc in the first second or two stops the circle, and the messages follow when the system has some. Once the graphics driver has loaded, Plymouth writes each message twice, because it counts the firmware's screen and the driver's as two. The picture ends before every text that a person has to read. A [setting](profiles/live/system/usr/lib/systemd/system/plymouth-quit.service.d/softwareos.conf) for Plymouth's last unit first tells systemd to stop its messages, so none of them flash up before the selector. `plymouth.enable=0 disablehooks=plymouth` in place of `quiet splash` on the kernel line starts without it. With a serial console on the kernel line Plymouth shows messages instead, so only `make vm-start` sees the picture. It opens no serial console and compares the screen itself. In the normal case nobody presses a key, and the firmware's logo has to stay on the screen until the picture.
 
 ```sh
 # Licensed under GPL-3.0-or-later
@@ -141,9 +132,7 @@ To exercise the calculator-only image after [inspection](#b02-locked-live-image)
 
 To add a native Wayland application, submit a schema 1 manifest named after its ID with the owning package first. Review the executable, dependencies, permissions, services, licenses and session needs. Cargo runs the Python 3.11+ catalog validator at build time. Run `make check`, rebuild the image, inspect it and run `make vm-selector` against the same profile. Qualify launch, dialogs, file handling, shutdown, crash recovery and resource usage separately. A catalog entry alone establishes no compatibility guarantee.
 
-The [catalog contract](docs/adr/0003.md) defines the eight fields, trust checks and failure handling. Run `cargo test --locked --offline -p softwareos-catalog` after setup. The unit tests read the supplied manifests directly, exercise disposable files with the test user's UID and simulate package availability. Production always checks UID 0.
-
-On Arch, separately run `cargo test --locked --offline -p softwareos-catalog local_arch_package_queries -- --ignored` to check the installed pacman client and its owner through read-only queries. The ordinary CI worker has no Arch package database. Neither test launches an application.
+The [catalog contract](docs/adr/0003.md) defines the eight fields, trust checks and failure handling. Run `cargo test --locked --offline -p softwareos-catalog` after setup. The unit tests read the supplied manifests directly, exercise disposable files with the test user's UID and write their own package lists. Production always checks UID 0. No test launches an application.
 
 ## P01 application fixtures
 
@@ -191,9 +180,9 @@ The guest uses a standard QEMU VGA display. The runner presses G in the selector
 
 ## Q02 live hardening
 
-[ADR 0006](docs/adr/0006.md) explains the policy. `make check` runs its negative tests offline. The `inspect_iso.py` step in [B02](#b02-locked-live-image) also audits accounts, units, modes, secrets, boot entries and the initramfs of a built ISO. It needs `fsck.erofs` and `dump.erofs` from erofs-utils, `unshare` and the builder's subordinate ID ranges.
+[ADR 0006](docs/adr/0006.md) explains the policy. `make check` runs its negative tests offline. The `inspect_iso.py` step in [B02](#b02-locked-live-image) also audits accounts, units, modes, secrets, names, boot entries and the start file of a built ISO. It needs `fsck.erofs` and `dump.erofs` from erofs-utils, `unshare` and the builder's subordinate ID ranges.
 
-The offline profile omits cloud provisioning, SSH and guest integration agents. Keep Python explicit for the [Q01 sampler](BENCHMARKS.md). A [pacman hook](profiles/live/airootfs/etc/pacman.d/hooks/91-softwareos-capabilities.hook) removes file capabilities from every program on install and upgrade, whichever application brings them. Wireshark's `dumpcap` is one example. Do not add per-package capability hooks. Verify the final filesystem with the same ISO audit. Offline analysis needs no capture privileges.
+The offline profile omits cloud provisioning, SSH and guest integration agents. Keep Python explicit for the [Q01 sampler](BENCHMARKS.md). After the installation [one step](build/drop-privileges.sh) removes set-ID bits and file capabilities from every program, whichever application brings them. Wireshark's `dumpcap` is one example. Do not add rules for single packages. Verify the final filesystem with the same ISO audit. Offline analysis needs no capture privileges.
 
 Then check the running system. Provide QEMU and OVMF as in B01, plus `mke2fs` from e2fsprogs.
 
@@ -202,7 +191,7 @@ Then check the running system. Provide QEMU and OVMF as in B01, plus `mke2fs` fr
 make vm-hardening ISO="$ISO" ISO_SHA256="$ISO_SHA256"
 ```
 
-Four fresh guests boot the unmodified ISO. The first adds a root [probe](tests/vm/probe.sh) through a disposable Archiso overlay disk. It lists listeners, units, sessions and privileged files, then attempts forbidden actions as the live user. The others request missing media, an initramfs break and emergency mode, send a command and require a restart. Set `ACCEL=kvm` where available. Inspect `out/q02/run-*/`. Run this after builds and benchmarks finish.
+Four fresh guests boot the unmodified ISO. The first adds a root [probe](tests/vm/probe.py) through a disposable disk for changes. It lists listeners, units, sessions and privileged files, then attempts forbidden actions as the live user. The others request missing media, a stop in the start file and emergency mode, send a command and require a restart. Set `ACCEL=kvm` where available. Inspect `out/q02/run-*/`. Run this after builds and benchmarks finish.
 
 When a package change reports an unreviewed unit, find out what it does. Mask it in [the builder](build/image.py) unless the session needs it. Add it to the reviewed list in [the audit](tests/build/audit_live.py) only with a reason in the ticket.
 
@@ -234,7 +223,7 @@ This creates a private directory under `out/i01/`. Run `sha256sum -c SHA256SUMS`
 
 Use a private ISO built with the [locked profile](#b02-locked-live-image). For a full physical test of the reference workflows, use a disconnected disposable build worker with the trusted [P01 readers](tests/fixtures/README.md#generate-and-verify) on PATH. Run `make hardware-iso` as the ordinary builder. It regenerates the P01 inputs, verifies the capture, renders and reopens the project and packs only the two data files. Temporary homes isolate the readers' settings. The generated project can contain build paths. Keep the output private.
 
-The `softwareos-hardware-test-*` image uses LZ4 for faster test builds. Its fixture inventory is `fixtures.sha256` beside the ISO. The public build path `make iso` retains the upstream compression settings and omits these inputs. A different catalog may use its own workflow data. The selector and hardware probes do not depend on the reference readers.
+The `softwareos-hardware-test-*` image uses LZ4 for faster test builds. Its fixture inventory is `fixtures.sha256` beside the ISO. The public build path `make iso` uses LZMA, which takes longer and gives a smaller image, and omits these inputs. A different catalog may use its own workflow data. The selector and hardware probes do not depend on the reference readers.
 
 Verify `SHA256SUMS` and run `python3 -B tests/build/inspect_iso.py "$ARTIFACTS"` against the trusted local artifacts directory before the VM check. Inspection compares the exact test files, hashes, owner and permissions and rejects test data on ordinary images. Use the [U01 tools](#u01-live-selector), space for a sparse 16,000,000,000-byte file and a fresh OVMF variable store.
 
@@ -261,7 +250,7 @@ Use the [physical checklist and result sheet](docs/hardware/qualification.md) to
 
 ## D01 installed disk
 
-Use a disconnected [B02 worker](#b02-locked-live-image) with working subordinate IDs. Install Bubblewrap, erofs-utils, e2fsprogs, cryptsetup, mtools, systemd-ukify with its Python dependencies, OpenSSL and sbsigntools in the worker. Keep at least 30 GiB free for scratch files. Use a filesystem supporting sparse files and extended attributes. Follow the B02 inspection procedure first. Supply the audited local ISO and its trusted SHA-256. The builder checks the digest, package inventory and selected catalog. Never process an untrusted ISO.
+Use a disconnected [B02 worker](#b02-locked-live-image) with working subordinate IDs. Install Bubblewrap 0.11 or later, erofs-utils, e2fsprogs, cryptsetup, mtools, systemd-ukify with its Python dependencies, OpenSSL and sbsigntools in the worker. Keep at least 30 GiB free for scratch files. Use a filesystem supporting sparse files and extended attributes. Follow the B02 inspection procedure first. Supply the audited local ISO and its trusted SHA-256. The builder checks the digest, package inventory and selected catalog. Never process an untrusted ISO.
 
 ```sh
 # Licensed under GPL-3.0-or-later

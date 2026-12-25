@@ -12,7 +12,7 @@ import sys
 import tempfile
 
 import disk
-from image import inventory, live_manifests, medium
+from image import PACKAGE_LIST, SYSTEM_FILE, inventory, live_manifests, unpack
 from resolve import LOCK, ROOT, digest, verify_file
 
 OUT = ROOT / "out/d01"
@@ -27,13 +27,13 @@ def extract(iso, expected, work):
     if iso.suffix != ".iso" or not re.fullmatch("[a-f0-9]{64}", expected):
         raise ValueError("provide ISO and ISO_SHA256 from the trusted build")
     verify_file(iso, expected)
-    inventory(iso, json.loads(LOCK.read_text())["packages"])
-    fs = work / "airootfs.erofs"
+    fs = work / "system.erofs"
     with fs.open("xb") as stream:
-        run("bsdtar", "-xOf", iso, f"{medium()}/x86_64/airootfs.erofs", stdout=stream)
+        run("bsdtar", "-xOf", iso, SYSTEM_FILE, stdout=stream)
     tree = work / "tree"
     run("fsck.erofs", f"--extract={tree}", "--preserve", "--xattrs", fs,
         stdout=subprocess.DEVNULL)
+    inventory((tree / PACKAGE_LIST).read_bytes(), json.loads(LOCK.read_text())["packages"])
     return tree
 
 
@@ -82,7 +82,6 @@ def configure(tree, parts, login=False):
         (units / "getty@.service").symlink_to("/dev/null")
     for name in ("serial-getty@", "console-getty"):
         (units / f"{name}.service").symlink_to("/dev/null")
-    (etc / "mkinitcpio.conf.d/archiso.conf").unlink()
     (etc / "machine-id").write_text("")
     # The installed root must never depend on live media or an overlay. /var and /home are
     # checked before each mount and turn read-only if ext4 finds an error later.
@@ -93,9 +92,6 @@ def configure(tree, parts, login=False):
         f"PARTUUID={parts['home'].uuid} /home ext4 {options}\n"
         "tmpfs /tmp tmpfs mode=1777,nosuid,nodev,size=256M 0 0\n")
     if login:
-        # The catalog checks each path component and refuses symlinks.
-        with (etc / "fstab").open("a") as stream:
-            stream.write("/usr/lib/sysimage/pacman /var/lib/pacman none bind,ro 0 0\n")
         return
     service = "softwareos-storage-check.service"
     shutil.copyfile(PROFILE / service, units / service)
@@ -104,11 +100,18 @@ def configure(tree, parts, login=False):
 
 
 def initramfs(tree, work, version):
-    # Use the target's mkinitcpio and modules. Expose only an empty output directory.
-    boot = work / "boot"
+    # The system has no tool that makes start files. In this sandbox the locked tools of the
+    # builder lie below it, so the start file gets everything the system has from the system.
+    # Expose only an empty output directory.
+    tools, boot = work / "tools", work / "boot"
+    tools.mkdir()
     boot.mkdir()
+    for package in json.loads(LOCK.read_text())["packages"]:
+        if package["tool"]:
+            unpack(package, tools)
     run("bwrap", "--unshare-all", "--die-with-parent", "--new-session", "--clearenv",
-        "--setenv", "PATH", "/usr/bin", "--ro-bind", tree, "/", "--dev", "/dev",
+        "--setenv", "PATH", "/usr/bin", "--overlay-src", tools, "--overlay-src", tree,
+        "--ro-overlay", "/", "--dev", "/dev",
         "--proc", "/proc", "--tmpfs", "/tmp", "--ro-bind", PROFILE / "mkinitcpio.conf",
         "/tmp/installed.conf", "--bind", boot, "/boot", "--", "/usr/bin/mkinitcpio",
         "-n", "--nopost", "-t", "/tmp", "-c", "/tmp/installed.conf", "-k", version,
@@ -116,16 +119,7 @@ def initramfs(tree, work, version):
     return boot / "initrd"
 
 
-def filesystems(tree, work, parts, login=False):
-    # Keep the package database with its matching binaries across slot changes.
-    db = tree / "var/lib/pacman"
-    target = tree / "usr/lib/sysimage/pacman"
-    target.parent.mkdir(exist_ok=True)
-    db.rename(target)
-    if login:
-        db.mkdir(mode=0o755)
-    else:
-        db.symlink_to("/usr/lib/sysimage/pacman")
+def filesystems(tree, work, parts):
     files = {}
     for label, source in (("state", "var"), ("home", "home"), ("system-a", None)):
         seed = tree
@@ -196,7 +190,7 @@ def build(folder, work, tree, size, parts, expected, login=False):
     configure(tree, parts, login)
     kernel, = (tree / "usr/lib/modules").glob("*/vmlinuz")
     initrd = initramfs(tree, work, kernel.parent.name)
-    files, roothash = filesystems(tree, work, parts, login)
+    files, roothash = filesystems(tree, work, parts)
     cmdline = command_line(parts, roothash, login)
     files["esp"] = make_esp(tree, work, folder, kernel, initrd, cmdline, parts["esp"].size)
     path = disk.assemble(folder, size, parts, files)

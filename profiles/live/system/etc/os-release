@@ -1,10 +1,11 @@
 # SPDX-FileCopyrightText: Copyright © 2026 Axoineo
 # SPDX-License-Identifier: GPL-3.0-or-later
 
+# The builder adds the name and the version of the image.
 NAME="SoftwareOS"
 PRETTY_NAME="SoftwareOS"
 ID=softwareos
-ID_LIKE=arch
+DEFAULT_HOSTNAME=softwareos
 HOME_URL="https://github.com/Axoineo/SoftwareOS"
 SUPPORT_URL="https://github.com/Axoineo/SoftwareOS/issues"
 BUG_REPORT_URL="https://github.com/Axoineo/SoftwareOS/issues"

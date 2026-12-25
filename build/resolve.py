@@ -23,7 +23,10 @@ OUT = ROOT / "out/b02"
 PROFILE = ROOT / "profiles/live"
 LOCK = ROOT / "locks/arch-x86_64.json"
 KEYS = Path("/usr/share/pacman/keyrings")
-BUILD_TOOLS = ["archiso", "grub"]
+# What the builder's own root needs. The start file takes its programs from there, so plymouth is
+# one of them. The package manager and the tools for start files are not in the image.
+BUILD_TOOLS = ["archlinux-keyring", "dosfstools", "erofs-utils", "grub", "libisoburn", "mkinitcpio",
+               "mtools", "pacman", "plymouth"]
 
 sys.path.insert(0, str(ROOT / "SoftwareOS/tools"))
 from applications import configuration
@@ -89,15 +92,14 @@ def closure(work, pins, url, roots, online):
     def select(packages):
         lines = subprocess.check_output([
             "pacman", "--config", conf, "--dbpath", work, "--cachedir", work,
+            # The kernel package asks for a tool that makes start files. The image has none.
+            "--assume-installed", "initramfs=1",
             "-Sp", "--noconfirm", "--print-format", "%r/%f", *packages
         ], text=True)
         return set(lines.splitlines())
 
-    target = select(roots)
-    total = select(roots + BUILD_TOOLS)
-    if not target or not target <= total:
-        raise ValueError("builder selection conflicts with live package closure")
-    return target, total
+    # Two separate roots, so a package of one can never bring anything into the other.
+    return select(roots), select(BUILD_TOOLS)
 
 
 def package_metadata(sync, pins, selected):
@@ -146,7 +148,8 @@ def resolve(online=False, update=False):
     OUT.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=OUT) as directory:
         work = Path(directory)
-        target, total = closure(work, pins, url, roots, online)
+        target, tools = closure(work, pins, url, roots, online)
+        total = target | tools
         ring = work / "arch.gpg"
         subprocess.run(["gpg", "--no-options", "--homedir", work, "--batch", "--dearmor",
                         "-o", ring, KEYS / "archlinux.gpg"], check=True)
@@ -170,10 +173,11 @@ def resolve(online=False, update=False):
                 "base": meta["BASE"][0], "arch": meta["ARCH"][0],
                 "repo": repo, "filename": filename, "sha256": sha, "signer": signer,
                 "signature_sha256": hashlib.sha256(sig).hexdigest(),
-                "licenses": meta["LICENSE"], "live": key in target,
+                "licenses": meta["LICENSE"], "live": key in target, "tool": key in tools,
             }
 
-        print(f"Verifying {len(total)} packages ({len(target)} live)", flush=True)
+        print(f"Verifying {len(total)} packages ({len(target)} live, {len(tools)} tools)",
+              flush=True)
         with ThreadPoolExecutor(max_workers=6) as pool:
             packages = list(pool.map(verify, package_metadata(work / "sync", pins, total)))
     lock = {"schema": 1, "snapshot": pins, "archive": url, "roots": roots,

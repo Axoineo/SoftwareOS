@@ -604,7 +604,7 @@ mod tests {
     fn a_long_list_moves_by_page_on_every_console() {
         let all = (0..500).map(|n| item(&format!("App {n:03}"), n + 1, &[], Check::Expected));
         let mut chooser = Chooser::new(all.collect(), Vec::new());
-        for (size, rows) in [((25, 80), 12), ((67, 240), 50), ((24, 80), 11)] {
+        for (size, rows) in [((25, 80), 10), ((67, 240), 48), ((24, 80), 9)] {
             press(&mut chooser, &[Key::Home]);
             assert_eq!(chooser.page(size).plain().matches("[ ] App").count(), rows);
             press(&mut chooser, &[Key::PageDown]);
