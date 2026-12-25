@@ -90,7 +90,8 @@ NO_HOME = """
 
 SoftwareOS stopped because a system service failed.
 Unsaved work is lost on restart.
-Press Enter to restart.
+
+ Enter  Restart
 """
 NO_ROOT = "KERNEL PANIC!\n\nPlease reboot your computer.\n\ndm-verity device corrupted\n"
 

@@ -54,6 +54,8 @@ pub struct Chooser {
     chosen: Vec<usize>,
     /// The second page shows what was chosen. Only an answer from there leads on.
     checking: bool,
+    /// Enter took the current application because none was chosen. Going back undoes that.
+    taken: bool,
     height: usize,
     notice: String,
 }
@@ -69,6 +71,7 @@ impl Chooser {
             current: 0,
             chosen: Vec::new(),
             checking: false,
+            taken: false,
             height: 1,
             notice: String::new(),
         };
@@ -78,11 +81,13 @@ impl Chooser {
 
     /// Without a search, list everything that can be chosen. A search looks in names first,
     /// then in IDs, which often hold a shorter name, and in summaries. It ends with
-    /// software that is not available, so that a person learns why.
+    /// software that is not available, so that a person learns why. Spaces do not count,
+    /// because the space bar chooses.
     fn find(&mut self) {
-        let text = self.search.trim().to_lowercase();
+        let plain = |text: &str| text.replace(' ', "").to_lowercase();
+        let text = plain(&self.search);
         let rank = |item: &Software| {
-            let name = item.name.to_lowercase();
+            let name = plain(&item.name);
             let blocked = matches!(item.check, Check::Blocked(_));
             let place = if text.is_empty() {
                 return (!blocked).then_some(0);
@@ -92,7 +97,7 @@ impl Chooser {
                 1
             } else if item.id.to_lowercase().contains(&text) {
                 2
-            } else if item.summary.to_lowercase().contains(&text) {
+            } else if plain(&item.summary).contains(&text) {
                 3
             } else {
                 return None;
@@ -118,14 +123,19 @@ impl Chooser {
                     let ids = ids.map(|index| self.software[*index].id.clone());
                     return Some(Answer::Continue(ids.collect()));
                 }
-                Key::Escape => self.checking = false,
+                Key::Escape => {
+                    self.checking = false;
+                    if std::mem::take(&mut self.taken) {
+                        self.chosen.clear();
+                    }
+                }
                 _ => {}
             }
             return None;
         }
         let last = self.found.len().saturating_sub(1);
         match key {
-            Key::Char(' ') if self.search.is_empty() => {}
+            Key::Char(' ') => self.choose(),
             Key::Char(letter) => {
                 self.search.push(letter);
                 self.find();
@@ -148,11 +158,13 @@ impl Chooser {
             Key::PageDown => self.current = (self.current + self.height).min(last),
             Key::Home => self.current = 0,
             Key::End => self.current = last,
-            Key::Enter => self.choose(),
-            Key::Tab if self.chosen.is_empty() => {
-                self.notice = "Choose at least one application first.".into();
+            Key::Enter => {
+                if self.chosen.is_empty() {
+                    self.choose();
+                    self.taken = !self.chosen.is_empty();
+                }
+                self.checking = !self.chosen.is_empty();
             }
-            Key::Tab => self.checking = true,
             _ => {}
         }
         None
@@ -232,7 +244,7 @@ impl Chooser {
         }
         let mut names = self.chosen.iter().map(|i| &*self.software[*i].name);
         let Some(primary) = names.next() else {
-            return "Nothing chosen yet.".into();
+            return "Nothing chosen yet. Enter continues with the highlighted application.".into();
         };
         let mut text = format!("Primary: {primary}");
         let more: Vec<_> = names.collect();
@@ -276,16 +288,17 @@ impl Chooser {
         page.foot.space();
         page.foot.line(Style::Plain, &self.status(width));
         page.foot.space();
-        let enter = match here {
+        let space = match here {
             Some(index) if self.chosen.contains(&index) => "Remove",
             _ => "Choose",
         };
+        page.foot.keys(&[(ARROWS, "Move"), ("Space", space)]);
         let escape = match &*self.search {
             "" => "Back",
             _ => "Clear search",
         };
-        let keys = [(ARROWS, "Move"), ("Enter", enter), ("Esc", escape)];
-        page.foot.keys(&keys, "Press Tab to continue");
+        page.foot
+            .steps(Some(("Esc", escape)), Some(("Enter", "Continue")), &[]);
 
         self.height = page.free().max(1);
         for place in window(self.current, self.found.len(), page.free()) {
@@ -328,7 +341,7 @@ impl Chooser {
             .line(Style::Plain, &sides(&count, &self.total(), width));
         page.foot.space();
         page.foot
-            .keys(&[("Esc", "Change")], "Press Enter to confirm");
+            .steps(Some(("Esc", "Back")), Some(("Enter", "Install")), &[]);
         for place in window(0, self.chosen.len(), page.free()) {
             let (index, before) = (self.chosen[place], &self.chosen[..place]);
             // Each one adds to those above it, so that the column sums up to the total.
@@ -365,6 +378,7 @@ mod tests {
     use super::*;
 
     const CONSOLE: (usize, usize) = (25, 80);
+    const SPACE: Key = Key::Char(' ');
 
     fn item(name: &str, megabytes: u64, libraries: &[usize], check: Check) -> Software {
         Software {
@@ -449,7 +463,9 @@ mod tests {
             "Download",
             "1 of 4",
             "Type to search: _",
-            "\u{2191} \u{2193} Move   Enter Choose   Esc Back",
+            "\u{2191} \u{2193} Move   Space Choose",
+            "Esc Back   ",
+            "   Enter Continue",
         ] {
             assert!(text.contains(part), "{part}");
         }
@@ -466,16 +482,22 @@ mod tests {
     #[test]
     fn a_search_prefers_names_and_explains_what_is_missing() {
         let mut chooser = chooser();
-        type_text(&mut chooser, " PHOTO");
+        type_text(&mut chooser, "PHOTO");
         assert_eq!(
             names(&chooser),
             ["photo editor", "My Photo Book", "Old Photo Tool"]
         );
         press(&mut chooser, &[Key::End]);
         assert!(screen(&mut chooser).contains("Not available yet: needs X11."));
-        press(&mut chooser, &[Key::Enter]);
-        assert!(screen(&mut chooser).contains("Old Photo Tool cannot be chosen."));
-        assert!(chooser.chosen.is_empty());
+        for key in [Key::Char(' '), Key::Enter] {
+            press(&mut chooser, &[key]);
+            assert!(screen(&mut chooser).contains("Old Photo Tool cannot be chosen."));
+            assert!(chooser.chosen.is_empty() && !chooser.checking);
+        }
+        // The space bar chooses, so a name is found without its spaces.
+        press(&mut chooser, &[Key::Escape]);
+        type_text(&mut chooser, "photoe");
+        assert_eq!(names(&chooser), ["photo editor"]);
 
         press(&mut chooser, &[Key::Escape]);
         type_text(&mut chooser, "pictures");
@@ -494,6 +516,7 @@ mod tests {
             &mut chooser,
             &[
                 Key::Enter,
+                Key::Char(' '),
                 Key::Down,
                 Key::PageDown,
                 Key::End,
@@ -510,15 +533,15 @@ mod tests {
     #[test]
     fn the_first_choice_is_the_primary_application() {
         let mut chooser = chooser();
-        press(&mut chooser, &[Key::End, Key::Enter]);
+        press(&mut chooser, &[Key::End, SPACE]);
         let text = screen(&mut chooser);
         assert!(text.contains("> [P] Viewer") && text.contains("Primary: Viewer"));
-        assert!(text.contains("Enter Remove"));
-        press(&mut chooser, &[Key::Home, Key::Enter, Key::Down]);
+        assert!(text.contains("Space Remove"));
+        press(&mut chooser, &[Key::Home, SPACE, Key::Down]);
         let text = screen(&mut chooser);
         assert!(text.contains("  [x] Album") && text.contains("Primary: Viewer   Also: Album"));
         let continued = |chooser: &mut Chooser| {
-            press(chooser, &[Key::Tab]);
+            press(chooser, &[Key::Enter]);
             chooser.press(Key::Enter)
         };
         let ids = |names: &[&str]| {
@@ -527,40 +550,53 @@ mod tests {
         };
         assert_eq!(continued(&mut chooser), ids(&["Viewer", "Album"]));
         // Removing it hands the role to the next choice.
-        press(&mut chooser, &[Key::Escape, Key::End, Key::Enter]);
+        press(&mut chooser, &[Key::Escape, Key::End, SPACE]);
         assert!(screen(&mut chooser).contains("Primary: Album  "));
         assert_eq!(continued(&mut chooser), ids(&["Album"]));
-        press(&mut chooser, &[Key::Escape, Key::Home, Key::Enter]);
+        press(&mut chooser, &[Key::Escape, Key::Home, SPACE]);
         assert!(screen(&mut chooser).contains("Nothing chosen yet."));
     }
 
     #[test]
-    fn the_box_names_the_next_step_and_escape_goes_back() {
+    fn enter_goes_on_and_escape_goes_back() {
         let mut chooser = chooser();
-        let next = |chooser: &mut Chooser| {
-            let page = chooser.page(CONSOLE);
-            page.styled(Style::Next).unwrap().to_owned()
-        };
-        assert_eq!(next(&mut chooser), "[ Press Tab to continue ]");
-        press(&mut chooser, &[Key::Tab]);
-        assert!(screen(&mut chooser).contains("Choose at least one application first."));
-
         type_text(&mut chooser, "photo");
-        press(&mut chooser, &[Key::Enter, Key::Tab]);
-        assert_eq!(next(&mut chooser), "[ Press Enter to confirm ]");
+        press(&mut chooser, &[SPACE, Key::Down, Key::Enter]);
         let text = screen(&mut chooser);
-        for part in ["Check your software", "Esc Change", "\n1 application  "] {
+        for part in [
+            "Check your software",
+            "Esc Back   ",
+            "   Enter Install",
+            "[P] photo editor",
+            "\n1 application  ",
+        ] {
             assert!(text.contains(part), "{part}");
         }
-        // Only Enter confirms. Esc shows the list as it was, and there it goes one step back.
-        press(&mut chooser, &[Key::Tab, Key::Down, Key::Char('x')]);
-        assert_eq!(next(&mut chooser), "[ Press Enter to confirm ]");
-        press(&mut chooser, &[Key::Escape]);
+        // Only Enter installs. Esc shows the list as it was, and there it goes one step back.
+        press(&mut chooser, &[Key::Tab, Key::Down, SPACE, Key::Char('x')]);
+        assert!(screen(&mut chooser).contains("Check your software"));
+        press(&mut chooser, &[Key::Escape, Key::Up]);
         assert!(screen(&mut chooser).contains("Type to search: photo_"));
         assert!(current(&chooser.page(CONSOLE)).starts_with("> [P] photo editor "));
         press(&mut chooser, &[Key::Escape]);
         assert!(screen(&mut chooser).contains("Type to search: _"));
         assert_eq!(chooser.press(Key::Escape), Some(Answer::Back));
+    }
+
+    #[test]
+    fn enter_alone_takes_the_highlighted_application() {
+        let mut chooser = chooser();
+        press(&mut chooser, &[Key::Enter]);
+        assert!(screen(&mut chooser).contains("[P] Album"));
+        // Back in the list nothing is chosen, so that another one can take its place.
+        press(&mut chooser, &[Key::Escape]);
+        assert!(screen(&mut chooser).contains("Nothing chosen yet."));
+        press(&mut chooser, &[Key::End, Key::Enter]);
+        let ids = vec!["org.example.Viewer".into()];
+        assert_eq!(chooser.press(Key::Enter), Some(Answer::Continue(ids)));
+        // What was chosen with the space bar stays.
+        press(&mut chooser, &[Key::Escape, SPACE, Key::Enter, Key::Escape]);
+        assert!(screen(&mut chooser).contains("Primary: Viewer"));
     }
 
     #[test]
@@ -576,20 +612,20 @@ mod tests {
         };
         assert_eq!(size(&chooser, "photo editor"), 450);
         assert_eq!(size(&chooser, "Viewer"), 320);
-        press(&mut chooser, &[Key::End, Key::Enter]);
+        press(&mut chooser, &[Key::End, SPACE]);
         assert_eq!(size(&chooser, "photo editor"), 150);
         assert_eq!(
             size(&chooser, "Viewer"),
             320,
             "its own size does not depend on itself"
         );
-        press(&mut chooser, &[Key::Up, Key::Enter]);
+        press(&mut chooser, &[Key::Up, SPACE]);
         assert_eq!(size(&chooser, "Viewer"), 20);
         let text = screen(&mut chooser);
         assert!(text.contains("Download 470 MB, 1.1 GB on disk\n"), "{text}");
         assert!(text.contains("Tested on SoftwareOS."));
         // On the second page the column sums up to the total.
-        press(&mut chooser, &[Key::Tab]);
+        press(&mut chooser, &[Key::Enter]);
         let text = screen(&mut chooser);
         let rows = text.lines().filter(|line| line.starts_with("  ["));
         let rows: Vec<_> = rows
@@ -613,9 +649,9 @@ mod tests {
             assert!(current(&chooser.page(size)).contains(&format!("App {:03}", 499 - rows)));
         }
         // Even a console that is too small shows no broken row, on either page.
-        press(&mut chooser, &[Key::Enter]);
+        press(&mut chooser, &[SPACE]);
         for size in [(12, 30), (5, 10), (1, 1)] {
-            for keys in [[Key::Down, Key::PageDown], [Key::Tab, Key::Escape]] {
+            for keys in [[Key::Down, Key::PageDown], [Key::Enter, Key::Escape]] {
                 assert_eq!(chooser.page(size).lines().len(), size.0);
                 press(&mut chooser, &keys[..1]);
                 assert_eq!(chooser.page(size).lines().len(), size.0);

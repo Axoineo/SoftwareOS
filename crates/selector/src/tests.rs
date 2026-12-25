@@ -167,7 +167,8 @@ fn console_shows_versions_missing_dependencies_and_keys() {
         "  Viewer",
         "Missing",
         "Editor is ready to start.",
-        "[ Press Enter to start ]",
+        "\u{2191} \u{2193} Move",
+        "Enter Start",
         "R Reload",
         "G Graphics check",
     ] {
@@ -176,7 +177,7 @@ fn console_shows_versions_missing_dependencies_and_keys() {
     assert!(!text.contains("4.5-1"));
     supervisor.press(Key::Down, catalog);
     let text = screen(&supervisor, "");
-    assert!(text.contains("> Viewer") && text.contains("[ Press Enter to check again ]"));
+    assert!(text.contains("> Viewer") && text.contains("Enter Check again"));
     assert!(text.contains("Missing packages: viewer-ui, viewer-data"));
 }
 
@@ -260,9 +261,9 @@ fn only_a_confirmed_installed_entry_requests_a_launch() {
 fn error_blocks_selection_and_retry_restores_only_a_valid_catalog() {
     let mut supervisor = Supervisor::new(bad_catalog);
     let text = screen(&supervisor, "");
-    assert!(text.contains("selection disabled") && text.contains("[ Press R to retry ]"));
-    for key in [Key::Enter, Key::Down, Key::Escape, Key::Char('g')] {
-        assert_eq!(supervisor.press(key, catalog), "Press R to retry");
+    assert!(text.contains("selection disabled") && text.contains("Enter Try again"));
+    for key in [Key::Down, Key::Escape, Key::Char('g')] {
+        assert_eq!(supervisor.press(key, catalog), "Press Enter to try again");
         assert!(supervisor.take_launch().is_none());
     }
     supervisor.press(Key::Char('r'), bad_catalog);
@@ -271,7 +272,8 @@ fn error_blocks_selection_and_retry_restores_only_a_valid_catalog() {
     assert!(screen(&supervisor, "").contains("Editor"));
     supervisor.press(Key::Enter, bad_catalog);
     assert!(!screen(&supervisor, "").contains("Editor"));
-    supervisor.press(Key::Char('r'), catalog);
+    // Enter tries again, and it starts nothing with the same press.
+    supervisor.press(Key::Enter, catalog);
     assert_eq!(current(&supervisor), "editor");
     assert!(supervisor.take_launch().is_none());
 }

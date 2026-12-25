@@ -6,7 +6,6 @@ import argparse
 import json
 import os
 from pathlib import Path
-import re
 import select
 import shutil
 import subprocess
@@ -136,21 +135,14 @@ def hardware_checks(proc, folder):
         keys(proc, key)
         if key == "d":
             screen(proc, folder, "watch", ["displays for 60 seconds"], 20)
-        screen(proc, folder, label, ["hardware report, page 1 of"], timeout)
-        text = (folder / f"{label}.txt").read_text().lower()
-        if "unreadable" in text:
+        screen(proc, folder, label, ["hardware report", "findings"], timeout)
+        if "unreadable" in (folder / f"{label}.txt").read_text().lower():
             raise RuntimeError("hardware report was unreadable")
-        # The session copy is reported after the last line of the summary. A
-        # first-page screenshot alone cannot show whether saving succeeded.
-        pages = re.search(r"page 1 of (\d+)", text)
-        for page in range(2, int(pages[1]) + 1):
-            keys(proc, "ret")
-            name = f"{label}-{page}"
-            screen(proc, folder, name, [f"page {page} of"], 15)
-            text = (folder / f"{name}.txt").read_text().lower()
-        if "session copy" not in text:
-            raise RuntimeError(f"missing evidence of a saved {label} report")
-        keys(proc, "q")
+        # The session copy is reported after the last line of the summary. The first page alone
+        # cannot show whether saving succeeded.
+        keys(proc, "end")
+        screen(proc, folder, label + "-end", ["session copy"], 15)
+        keys(proc, "esc")
         screen(proc, folder, label + "-closed", ["ready", "report closed"], 20)
 
 

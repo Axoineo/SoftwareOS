@@ -17,7 +17,7 @@ launch_interactive_shell() {
         [ -z "$reason" ] || echo "$reason"
         echo "No disk of this PC was changed. Try another USB port, or write the image to the"
         echo "stick again and compare its checksum."
-        echo "Press Enter to restart."
+        printf '\n\033[7m Enter \033[0m Restart\n'
         read -r _ || sleep 30
     } 0</dev/console 1>/dev/console 2>/dev/console
     reboot -f

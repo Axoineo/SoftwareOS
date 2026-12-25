@@ -46,18 +46,14 @@ class SelectorTests(unittest.TestCase):
     def test_hardware_checks_watch_displays_and_return_to_the_menu(self, keys, screen):
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp)
-            (folder / "hardware.txt").write_text("Hardware report, page 1 of 2")
-            (folder / "hardware-2.txt").write_text("Session copy")
-            (folder / "display.txt").write_text("Session copy\nHardware report, page 1 of 1")
+            for label in ("hardware", "display"):
+                (folder / f"{label}.txt").write_text("H01 hardware report: PASSED\nFindings: 0")
             selector.hardware_checks(None, folder)
             self.assertEqual([call.args[2] for call in screen.call_args_list],
-                             ["hardware", "hardware-2", "hardware-closed", "watch", "display",
-                              "display-closed"])
+                             ["hardware", "hardware-end", "hardware-closed", "watch", "display",
+                              "display-end", "display-closed"])
             self.assertEqual([call.args[1] for call in keys.call_args_list],
-                             ["h", "ret", "q", "d", "q"])
-            (folder / "hardware-2.txt").write_text("Could not save the temporary report.")
-            with self.assertRaisesRegex(RuntimeError, "missing evidence"):
-                selector.hardware_checks(None, folder)
+                             ["h", "end", "esc", "d", "end", "esc"])
             (folder / "hardware.txt").write_text("UNREADABLE")
             with self.assertRaisesRegex(RuntimeError, "unreadable"):
                 selector.hardware_checks(None, folder)

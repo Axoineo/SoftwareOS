@@ -11,11 +11,12 @@ use std::process::{Command, Stdio};
 const WIDTH: usize = 100;
 /// From this height on, a page has room for more space between its parts.
 const ROOMY: usize = 30;
-/// Between two keys at the bottom of a page
+/// Between two keys in a row
 const GAP: usize = 3;
 /// The only signs on a page that are not ASCII. The kernel's own console fonts have them.
 pub const ARROWS: &str = "\u{2191} \u{2193}";
 pub const UP: &str = "\u{2191}";
+pub const DOWN: &str = "\u{2193}";
 
 pub fn stty(args: &[&str]) -> io::Result<String> {
     let result = Command::new("/usr/bin/stty")
@@ -218,7 +219,6 @@ pub enum Style {
     Faint,
     Current,
     Key,
-    Next,
 }
 
 impl Style {
@@ -227,8 +227,6 @@ impl Style {
             Style::Plain => "",
             Style::Title => "\x1b[1;37;44m",
             Style::Faint => "\x1b[90m",
-            // Without a background, because that is the sign of the current entry.
-            Style::Next => "\x1b[1;37m",
             Style::Current | Style::Key => "\x1b[7m",
         }
     }
@@ -239,6 +237,26 @@ type Line = Vec<(Style, String)>;
 
 fn length(parts: &[(Style, String)]) -> usize {
     parts.iter().map(|(_, text)| text.chars().count()).sum()
+}
+
+/// A key and what it does. Both are fixed texts, because they are not cleaned.
+pub type Hint = (&'static str, &'static str);
+
+/// Some keys next to each other
+fn beside(hints: &[Hint]) -> Line {
+    let mut line = Line::new();
+    for (key, action) in hints {
+        if !line.is_empty() {
+            line.push(gap(GAP));
+        }
+        line.push((Style::Key, format!(" {key} ")));
+        line.push((Style::Plain, format!(" {action}")));
+    }
+    line
+}
+
+fn gap(width: usize) -> (Style, String) {
+    (Style::Plain, " ".repeat(width))
 }
 
 /// Lines from top to bottom, never wider than the text column.
@@ -287,26 +305,45 @@ impl Lines {
         self.line(Style::Plain, &line);
     }
 
-    /// In the middle a box that names the key for the next step, and below it the other keys
-    /// that work now, each before its action. They are fixed texts, because they are not cleaned.
-    pub fn keys(&mut self, keys: &[(&'static str, &'static str)], next: &str) {
-        let next = format!("[ {} ]", clean(next));
-        let left = self.width.saturating_sub(next.len()) / 2;
-        self.row(vec![(Style::Plain, " ".repeat(left)), (Style::Next, next)]);
-        if keys.is_empty() {
-            return;
-        }
+    /// The keys that work inside this page. They stand right above the last row.
+    pub fn keys(&mut self, hints: &[Hint]) {
+        self.hints(hints);
         self.space();
-        let mut row = Line::new();
-        for (key, action) in keys {
-            let item = [
-                (Style::Key, format!(" {key} ")),
-                (Style::Plain, format!(" {action}{:GAP$}", "")),
-            ];
-            if length(&row) + length(&item) > self.width + GAP {
-                self.row(std::mem::take(&mut row));
+    }
+
+    /// Keys in as many rows as they need
+    fn hints(&mut self, hints: &[Hint]) {
+        let mut first = 0;
+        for end in 1..=hints.len() {
+            if end == hints.len() || length(&beside(&hints[first..=end])) > self.width {
+                self.row(beside(&hints[first..end]));
+                first = end;
             }
-            row.extend(item);
+        }
+    }
+
+    /// The keys that lead away from this page. They are the last row of every screen, and each
+    /// has one place: Esc leaves on the left, Enter goes on in the middle, and the arrows turn
+    /// pages on the right.
+    pub fn steps(&mut self, leave: Option<Hint>, next: Option<Hint>, pages: &[Hint]) {
+        let parts = [leave.as_slice(), next.as_slice(), pages];
+        let [left, middle, right] = parts.map(beside);
+        let (center, edge) = (
+            self.width.saturating_sub(length(&middle)) / 2,
+            self.width.saturating_sub(length(&right)),
+        );
+        let mut row = Line::new();
+        for (start, part) in [(0, left), (center, middle), (edge, right)] {
+            if part.is_empty() {
+                continue;
+            }
+            let used = length(&row);
+            if used > 0 && used + GAP > start {
+                // Too narrow for three places, so no key loses its action.
+                return self.hints(&parts.concat());
+            }
+            row.push(gap(start - used));
+            row.extend(part);
         }
         self.row(row);
     }
@@ -498,24 +535,37 @@ mod tests {
     }
 
     #[test]
-    fn the_next_step_stands_in_the_middle_above_the_keys() {
-        let foot = |columns: usize, keys: &[(&'static str, &'static str)]| {
+    fn each_step_has_its_place_in_the_last_row() {
+        let foot = |columns: usize, next: Option<Hint>, pages: &[Hint]| {
             let mut page = Page::new((10, columns), "Test");
-            page.foot.keys(keys, "Press Tab to continue");
-            assert_eq!(page.styled(Style::Next), Some("[ Press Tab to continue ]"));
+            page.foot.steps(Some(("Esc", "Exit")), next, pages);
+            assert_eq!(page.styled(Style::Key), Some(" Esc"));
             page.plain().lines().skip(2).collect::<Vec<_>>().join("\n")
         };
-        let next = "[ Press Tab to continue ]";
-        let keys = [(ARROWS, "Move"), ("Enter", "Choose"), ("Esc", "Back")];
-        let row = "\u{2191} \u{2193} Move   Enter Choose   Esc Back";
-        assert_eq!(foot(80, &keys), format!("{:25}{next}\n\n{row}", ""));
-        // A narrow console needs more rows, and no key loses its action.
-        let (first, second) = row.split_at(row.find("   Esc").unwrap());
-        let narrow = format!("{:5}{next}\n\n{first}\n{}", "", second.trim());
-        assert_eq!(foot(40, &keys), narrow);
-        assert_eq!(foot(80, &[]), format!("{:25}{next}", ""));
-        // Only the current entry has a background, so nothing else looks selected.
-        assert_eq!(Style::Next.code(), "\x1b[1;37m");
+        let next = Some(("Enter", "Continue"));
+        let pages = [(UP, "Previous page"), (DOWN, "Next page")];
+        // The words are two columns further left than on the screen for each key before them,
+        // because a key has a space on both sides there.
+        let row = foot(104, next, &pages);
+        assert_eq!(row.find("Enter Continue"), Some(42 - 2));
+        assert!(row.starts_with("Esc Exit   "));
+        assert!(row.ends_with("   \u{2191} Previous page   \u{2193} Next page"));
+        // Without a step the others stay where they are.
+        assert_eq!(
+            foot(104, next, &[]),
+            row[..row.find("Continue").unwrap() + 8]
+        );
+        let paged = foot(80, None, &pages);
+        assert!(paged.starts_with("Esc Exit   ") && paged.ends_with(" Next page"));
+        assert_eq!(paged.lines().count(), 1);
+        // A narrow console needs more rows.
+        assert_eq!(
+            foot(44, next, &pages),
+            "Esc Exit   Enter Continue\n\u{2191} Previous page   \u{2193} Next page"
+        );
+        let mut page = Page::new((10, 80), "Test");
+        page.foot.steps(None, None, &[]);
+        assert_eq!(page.plain().trim_end().lines().count(), 1);
     }
 
     #[test]
@@ -527,8 +577,12 @@ mod tests {
             }
             page.body.line(Style::Current, "current");
             page.foot.text("kept at the bottom");
-            page.foot
-                .keys(&[(ARROWS, "Move"), ("Esc", "Back")], "Press Tab");
+            page.foot.keys(&[(ARROWS, "Move"), ("R", "Reload")]);
+            page.foot.steps(
+                Some(("Esc", "Back")),
+                Some(("Enter", "Continue")),
+                &[(UP, "Previous page"), (DOWN, "Next page")],
+            );
             assert_eq!(page.lines().len(), size.0);
             let mut lines = page.lines().into_iter().flatten();
             assert!(lines.all(|line| length(line) <= page.width()), "{size:?}");

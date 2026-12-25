@@ -58,7 +58,7 @@ CMDLINE = re.compile(rb"ro root=/dev/mapper/root roothash=([0-9a-f]{64}) [\x20-\
 VERITY = re.compile(rb"device-mapper: verity: [^\n]*metadata block (\d+) is corrupted")
 # What the screen must say. These words avoid the letters that Tesseract confuses in this font.
 NO_ACCOUNT = ("could not prepare the account", "set up on another", "press the")
-NO_HOME = ("failed to", "/home", "stopped because a", "press enter to restart")
+NO_HOME = ("failed to", "/home", "stopped because a", "lost on restart")
 NO_ROOT = ("panic", "verity")
 TWO_DISKS = ("could not prepare the account", "disk is connected", "remove it")
 PROJECT = "/live/recovery.project"
