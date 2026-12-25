@@ -46,9 +46,9 @@ class SelectorTests(unittest.TestCase):
     def test_hardware_checks_watch_displays_and_return_to_the_menu(self, keys, screen):
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp)
-            (folder / "hardware.txt").write_text("Hardware report. Enter for next page")
+            (folder / "hardware.txt").write_text("Hardware report, page 1 of 2")
             (folder / "hardware-2.txt").write_text("Session copy")
-            (folder / "display.txt").write_text("Hardware report. Session copy")
+            (folder / "display.txt").write_text("Session copy\nHardware report, page 1 of 1")
             selector.hardware_checks(None, folder)
             self.assertEqual([call.args[2] for call in screen.call_args_list],
                              ["hardware", "hardware-2", "hardware-closed", "watch", "display",
@@ -94,13 +94,13 @@ class SelectorTests(unittest.TestCase):
     def test_graphics_requires_a_window_then_a_usable_selector(self, _hello, _qmp, keys, screen):
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp)
-            (folder / "serial.log").write_bytes(b"SoftwareOS (x86_64, UEFI)")
+            (folder / "serial.log").write_bytes(selector.boot.LOADER)
             selector.exercise(None, folder, graphics=True)
             self.assertEqual([call.args[2] for call in screen.call_args_list[-3:]],
                              ["window", "restored", "keyboard"])
             self.assertIn("scope clean", screen.call_args_list[-2].args[3])
             self.assertEqual([call.args[1:] for call in keys.call_args_list[-2:]],
-                             [("g", "ret"), ("r", "ret")])
+                             [("g",), ("r",)])
 
     @patch("selector.select.select", return_value=([], [], []))
     def test_monitor_cannot_wait_forever_for_initial_response(self, _):

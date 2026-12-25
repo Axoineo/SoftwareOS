@@ -10,14 +10,11 @@ import apps
 
 
 def workflow(monitor, folder, _disk, timeout):
-    apps.start(monitor, folder, "galculator", "Galculator")
+    apps.start(monitor, folder, "Galculator")
     results = []
     for cycle in (1, 2):
         if cycle == 2:
-            number = apps.listed_number(folder, "ready", "Galculator")
-            apps.type_text(monitor, number + "\n")
-            apps.screen(monitor, folder, "reselected", ["selected galculator"], 20)
-            apps.press(monitor, "ret")
+            apps.select(monitor, folder, "Galculator", 20)
         apps.screen(monitor, folder, f"window-{cycle}", ["file", "edit", "view", "help"], timeout)
         apps.press(monitor, "esc")
         apps.type_text(monitor, "123")
@@ -36,7 +33,7 @@ def workflow(monitor, folder, _disk, timeout):
         results.append(579)
         apps.press(monitor, "alt", "f4")
         apps.screen(monitor, folder, f"closed-{cycle}", ["ready", "galculator closed"], 120)
-        apps.type_text(monitor, "r\n")
+        apps.press(monitor, "r")
         apps.screen(monitor, folder, f"reload-{cycle}", ["ready", "reload requested"], 20)
     return {"expression": "123 + 456", "results": results}
 

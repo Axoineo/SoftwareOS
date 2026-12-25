@@ -18,6 +18,13 @@ from resolve import LOCK, OUT, PROFILE, ROOT, digest, package_roots, resolve, ve
 from applications import selected
 
 HARDWARE_TOOLS = ("hardware.py", "hardware_console.py", "hardware_summary.py")
+THEME = "usr/share/plymouth/themes/softwareos"
+# The names that Plymouth's two-step module looks for. The second one takes the place of the
+# PC maker's logo when the firmware has none.
+THEME_LOGOS = {"watermark.png": "plymouth-full-256.png", "bgrt-fallback.png": "plymouth-S-128.png"}
+# Pictures of the package's spinner theme. The module does not load without the last three,
+# although nothing here asks for a password.
+THEME_CIRCLE = ("throbber-*.png", "bullet.png", "entry.png", "lock.png")
 
 
 def live_manifests():
@@ -50,33 +57,44 @@ MASKED_GENERATORS = (
 )
 
 
+def medium():
+    """The folder on the medium that holds the system."""
+    definition = (PROFILE / "profiledef.sh").read_text()
+    return re.search(r'^install_dir="([a-z0-9]{1,8})"$', definition, re.M)[1]
+
+
 def overlay(worker):
-    """Start from the locked Archiso profile, retaining upstream hooks and permissions."""
+    """Stage SoftwareOS's own profile. Nothing comes from the profiles that Archiso ships."""
     profile = worker / "profile"
-    shutil.copytree(worker / "usr/share/archiso/configs/baseline", profile, symlinks=True)
-    etc = profile / "airootfs/etc"
-    # The baseline enables networking, SSH with root passwords and guest agents. Drop its
-    # whole service policy so an Archiso update cannot add another one unnoticed.
-    shutil.rmtree(etc / "systemd")
-    shutil.rmtree(etc / "ssh")
-    shutil.copytree(PROFILE, profile, dirs_exist_ok=True, ignore=shutil.ignore_patterns("*.license"))
+    # systemd ignores a unit in a *.wants folder that is not a link.
+    shutil.copytree(PROFILE, profile, symlinks=True, ignore=shutil.ignore_patterns("*.license"))
     (profile / "packages.x86_64").write_text("\n".join(package_roots(PROFILE)) + "\n")
-    definition = profile / "profiledef.sh"
-    with definition.open("a") as stream:
-        stream.write('\niso_name="softwareos"\n')
-        stream.write('file_permissions["/usr/lib/softwareos/recovery"]="0:0:755"\n')
-        stream.write('file_permissions["/usr/lib/softwareos/drop-capabilities"]="0:0:755"\n')
-    for name in ("grub/grub.cfg", "grub/loopback.cfg", "syslinux/syslinux-linux.cfg"):
-        menu = profile / name
-        menu.write_text(menu.read_text().replace("Arch Linux (", "SoftwareOS ("))
-    # The baseline has an empty root password.
-    (etc / "shadow").write_text("root:!:::::::\n")
+    etc = profile / "airootfs/etc"
     for folder, names in (("system", MASKED_UNITS), ("system-generators", MASKED_GENERATORS)):
         (etc / "systemd" / folder).mkdir(exist_ok=True)
         for name in names:
             (etc / "systemd" / folder / name).symlink_to("/dev/null")
     (etc / "cloud").mkdir(exist_ok=True)
     (etc / "cloud/cloud-init.disabled").touch()
+    # The image already has the library cache and the log catalog. Without these two marks of
+    # systemd-update-done(8) every start builds both again, from the slow stick.
+    for folder in (etc, profile / "airootfs/var"):
+        folder.mkdir(exist_ok=True)
+        (folder / ".updated").touch()
+
+
+def start_picture(profile, package):
+    """Complete the start theme with SoftwareOS's logos and Plymouth's loading circle.
+
+    The image has no theme of the package, so the circle comes from the verified package itself.
+    """
+    theme = profile / "airootfs" / THEME
+    for name, source in THEME_LOGOS.items():
+        shutil.copyfile(ROOT / "assets/branding/boot" / source, theme / name)
+    spinner = "usr/share/plymouth/themes/spinner"
+    subprocess.run(["bsdtar", "--no-same-owner", "--no-same-permissions",
+                    f"--strip-components={len(Path(spinner).parts)}", "-xf", package, "-C", theme,
+                    *(f"{spinner}/{name}" for name in THEME_CIRCLE)], check=True)
 
 
 SESSION_PROGRAMS = ("softwareos-selector", "softwareos-graphics", "softwareos-session",
@@ -99,7 +117,6 @@ def install_session(profile, bindir):
         for name in SESSION_PROGRAMS:
             shutil.copyfile(bindir / name, root / "usr/bin" / name)
             stream.write(f'file_permissions["/usr/bin/{name}"]="0:0:755"\n')
-        stream.write('file_permissions["/etc/gshadow"]="0:0:400"\n')
     catalog = root / "usr/share/softwareos/catalog"
     catalog.mkdir(parents=True)
     for manifest in live_manifests():
@@ -131,12 +148,14 @@ def stage(worker, packages, bindir):
                 "--exclude=.INSTALL", "-xf", path, "-C", worker,
             ], check=True)
     overlay(worker)
+    plymouth, = (p["filename"] for p in packages if p["name"] == "plymouth")
+    start_picture(worker / "profile", repo / plymouth)
     install_session(worker / "profile", bindir)
     shutil.copyfile(ROOT / "build/worker.sh", worker / "build.sh")
 
 
 def inventory(iso, packages):
-    listing = subprocess.check_output(["bsdtar", "-xOf", iso, "arch/pkglist.x86_64.txt"])
+    listing = subprocess.check_output(["bsdtar", "-xOf", iso, f"{medium()}/pkglist.x86_64.txt"])
     expected = sorted(f"{p['name']} {p['version']}" for p in packages if p["live"])
     if not expected or sorted(listing.decode().splitlines()) != expected:
         raise ValueError(f"{iso.name} package inventory differs from the lock")

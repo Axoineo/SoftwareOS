@@ -48,9 +48,11 @@ fn bad_catalog() -> io::Result<Vec<Choice>> {
 }
 
 fn screen(supervisor: &Supervisor, notice: &str) -> String {
-    let mut out = Vec::new();
-    draw(&mut out, supervisor, notice, &Settings::default()).unwrap();
-    String::from_utf8(out).unwrap()
+    menu(supervisor, notice, &Settings::default(), (25, 80)).plain()
+}
+
+fn current(supervisor: &Supervisor) -> &str {
+    supervisor.current().unwrap().app.id
 }
 
 #[test]
@@ -69,6 +71,17 @@ fn a_notice_keeps_the_end_of_the_last_lines() {
 }
 
 #[test]
+fn a_long_notice_stays_readable_on_the_smallest_console() {
+    let notice = format!("Graphics failed - {} the cause", "x".repeat(240));
+    let text = screen(&Supervisor::new(catalog), &notice);
+    assert!(text.contains("the cause\n"));
+    assert_eq!(text.matches('x').count(), 240);
+    for label in ["Editor", "Viewer", "Ready", "R Reload"] {
+        assert!(text.contains(label), "{label}");
+    }
+}
+
+#[test]
 fn preferences_reorder_available_choices_without_changing_their_launch_state() {
     let mut items = catalog().unwrap();
     items.reverse();
@@ -80,28 +93,35 @@ fn preferences_reorder_available_choices_without_changing_their_launch_state() {
     settings.arrange(&mut items);
     assert_eq!(items[0].app.id, "editor");
     settings.pins.insert("absent".into());
-    settings.pins.insert("viewer".into());
+    settings.pins.insert("editor".into());
     settings.arrange(&mut items);
     assert_eq!(items.len(), 2);
-    assert_eq!(items[0].app.id, "viewer");
-    assert!(!items[0].missing.is_empty());
-    let supervisor = Supervisor::new(|| Ok(items));
-    let mut screen = Vec::new();
-    draw(&mut screen, &supervisor, "Storage full", &settings).unwrap();
-    let text = String::from_utf8(screen).unwrap();
+    let text = menu(
+        &Supervisor::new(|| Ok(items)),
+        "Storage full",
+        &settings,
+        (25, 80),
+    )
+    .plain();
     for term in [
         "Installed application selector",
         "Pinned",
-        "Order (name)",
+        "P Pin",
+        "O Order",
+        "sorted by name",
         "Storage full",
     ] {
-        assert!(text.contains(term));
+        assert!(text.contains(term), "{term}");
     }
-    assert!(
-        settings
-            .change("P", supervisor.state())
-            .unwrap()
-            .contains("Select")
+    settings.pins = ["viewer".into()].into();
+    let mut items = catalog().unwrap();
+    settings.arrange(&mut items);
+    assert_eq!(items[0].app.id, "viewer");
+    assert!(!items[0].missing.is_empty());
+    assert_eq!(
+        settings.change('p', None),
+        None,
+        "a broken catalog has no pin"
     );
 }
 
@@ -109,11 +129,11 @@ fn preferences_reorder_available_choices_without_changing_their_launch_state() {
 fn live_menu_does_not_expose_or_save_installed_preferences() {
     let mut settings = Settings::default();
     let supervisor = Supervisor::new(catalog);
-    for key in ["p", "O"] {
-        assert_eq!(settings.change(key, supervisor.state()), None);
+    for key in ['p', 'o'] {
+        assert_eq!(settings.change(key, supervisor.current()), None);
     }
     assert!(!settings.alphabetical);
-    assert!(!screen(&supervisor, "").contains("Pin or unpin"));
+    assert!(!screen(&supervisor, "").contains("P Pin"));
 }
 
 #[test]
@@ -126,54 +146,84 @@ fn single_alternative_application_can_be_selected_and_rechecked() {
         }])
     }
     let mut supervisor = Supervisor::new(alternative);
-    let menu = screen(&supervisor, "");
-    assert!(menu.contains("Player"));
-    assert!(!menu.contains("Editor") && !menu.contains("Viewer"));
-    supervisor.command("1", alternative);
-    assert!(screen(&supervisor, "").contains("Selected player"));
-    assert!(
-        supervisor
-            .command("", alternative)
-            .contains("Player unavailable")
-    );
+    let text = screen(&supervisor, "");
+    assert!(text.contains("> Player") && text.contains("Missing packages: player"));
+    assert!(!text.contains("Editor") && !text.contains("Viewer"));
+    let message = supervisor.press(Key::Enter, alternative);
+    assert!(message.contains("Player unavailable"));
+    assert!(supervisor.take_launch().is_none());
 }
 
 #[test]
 fn console_shows_versions_missing_dependencies_and_keys() {
-    let text = screen(&Supervisor::new(catalog), "");
+    let mut supervisor = Supervisor::new(catalog);
+    let text = screen(&supervisor, "");
     for label in [
+        "SoftwareOS",
+        "Live application selector",
         "Ready",
-        "Editor",
-        "4.5-1",
-        "Viewer",
-        "viewer-data",
-        "Number + Enter",
-        "C + Enter",
-        "R + Enter",
-        "G + Enter",
+        "> Editor",
+        "  4.5",
+        "  Viewer",
+        "Missing",
+        "Editor is ready to start.",
+        "[ Press Enter to start ]",
+        "R Reload",
+        "G Graphics check",
     ] {
         assert!(text.contains(label), "{label}");
+    }
+    assert!(!text.contains("4.5-1"));
+    supervisor.press(Key::Down, catalog);
+    let text = screen(&supervisor, "");
+    assert!(text.contains("> Viewer") && text.contains("[ Press Enter to check again ]"));
+    assert!(text.contains("Missing packages: viewer-ui, viewer-data"));
+}
+
+#[test]
+fn versions_appear_as_their_makers_wrote_them() {
+    for (stored, shown) in [
+        ("17:5.3.1-2", "5.3.1"),
+        ("5.0.0-1", "5.0.0"),
+        ("2026-12-01-1", "2026-12-01"),
+        ("1.2", "1.2"),
+        ("", ""),
+    ] {
+        assert_eq!(super::release(stored), shown);
     }
 }
 
 #[test]
 fn keyboard_selects_cancels_and_checks_availability() {
     let mut supervisor = Supervisor::new(catalog);
-    for cancel in ["C", "c", "\x1b"] {
-        supervisor.command("1", catalog);
-        assert!(screen(&supervisor, "").contains("Selected editor"));
-        assert!(supervisor.command(cancel, catalog).contains("cancelled"));
-        assert!(!screen(&supervisor, "").contains("Selected"));
-    }
-    supervisor.command("2", catalog);
-    assert!(
-        supervisor
-            .command("", catalog)
-            .contains("Viewer unavailable")
-    );
+    supervisor.press(Key::Down, catalog);
+    assert_eq!(current(&supervisor), "viewer");
+    assert!(supervisor.press(Key::Escape, catalog).contains("cancelled"));
+    assert_eq!(current(&supervisor), "editor");
     assert!(supervisor.take_launch().is_none());
-    supervisor.command("1", catalog);
-    assert_eq!(supervisor.command("", catalog), "Starting Editor");
+    // Moves stop at both ends of the list.
+    for (keys, id) in [
+        ([Key::Down, Key::Down, Key::Down], "viewer"),
+        ([Key::Up, Key::Up, Key::Up], "editor"),
+        ([Key::Home, Key::End, Key::PageDown], "viewer"),
+        ([Key::End, Key::PageUp, Key::Home], "editor"),
+        ([Key::Up, Key::Down, Key::Down], "viewer"),
+    ] {
+        for key in keys {
+            assert_eq!(
+                supervisor.press(key, bad_catalog),
+                "",
+                "a move loads nothing"
+            );
+        }
+        assert_eq!(current(&supervisor), id);
+    }
+    let message = supervisor.press(Key::Enter, catalog);
+    assert!(message.contains("Viewer unavailable"));
+    assert_eq!(current(&supervisor), "viewer");
+    assert!(supervisor.take_launch().is_none());
+    supervisor.press(Key::Up, catalog);
+    assert_eq!(supervisor.press(Key::Enter, catalog), "Starting Editor");
     assert_eq!(supervisor.take_launch().map(|app| app.id), Some("editor"));
     assert!(supervisor.take_launch().is_none(), "a launch is taken once");
 }
@@ -181,78 +231,79 @@ fn keyboard_selects_cancels_and_checks_availability() {
 #[test]
 fn only_a_confirmed_installed_entry_requests_a_launch() {
     let mut supervisor = Supervisor::new(catalog);
-    for input in ["1", "C", "r", "2", "", "sudo", ""] {
-        supervisor.command(input, catalog);
-        assert!(supervisor.take_launch().is_none(), "{input:?}");
+    let other = [
+        Key::Tab,
+        Key::Backspace,
+        Key::Left,
+        Key::Right,
+        Key::Unknown,
+    ];
+    for key in "12sudo;c ".chars().map(Key::Char).chain(other) {
+        let message = supervisor.press(key, bad_catalog);
+        assert_eq!(message, "Use the arrow keys, then press Enter", "{key:?}");
+        assert_eq!(current(&supervisor), "editor");
+        assert!(supervisor.take_launch().is_none(), "{key:?}");
     }
-    // A selection that disappears or loses its packages before Enter starts nothing.
-    supervisor.command("1", catalog);
-    supervisor.command("", || {
+    // An entry that loses its packages before Enter starts nothing.
+    supervisor.press(Key::Enter, || {
         let mut items = catalog()?;
         items[0].missing = vec!["editor"];
         Ok(items)
     });
     assert!(supervisor.take_launch().is_none());
-    supervisor.command("1", catalog);
-    supervisor.command("", bad_catalog);
+    supervisor.press(Key::Enter, bad_catalog);
     assert!(supervisor.take_launch().is_none());
     assert!(screen(&supervisor, "").contains("selection disabled"));
 }
 
 #[test]
-fn installed_entries_say_enter_starts_them() {
-    let mut supervisor = Supervisor::new(catalog);
-    supervisor.command("1", catalog);
-    let text = screen(&supervisor, "");
-    assert!(text.contains("Installed - Enter starts a session"));
-    assert!(text.contains("Selected editor   /   Enter to start"));
-}
-
-#[test]
 fn error_blocks_selection_and_retry_restores_only_a_valid_catalog() {
     let mut supervisor = Supervisor::new(bad_catalog);
-    assert!(screen(&supervisor, "").contains("selection disabled"));
-    supervisor.command("1", catalog);
-    supervisor.command("r", bad_catalog);
+    let text = screen(&supervisor, "");
+    assert!(text.contains("selection disabled") && text.contains("[ Press R to retry ]"));
+    for key in [Key::Enter, Key::Down, Key::Escape, Key::Char('g')] {
+        assert_eq!(supervisor.press(key, catalog), "Press R to retry");
+        assert!(supervisor.take_launch().is_none());
+    }
+    supervisor.press(Key::Char('r'), bad_catalog);
     assert!(!screen(&supervisor, "").contains("Editor"));
-    supervisor.command("R", catalog);
+    supervisor.press(Key::Char('R'), catalog);
     assert!(screen(&supervisor, "").contains("Editor"));
-    supervisor.command("1", catalog);
-    supervisor.command("", bad_catalog);
+    supervisor.press(Key::Enter, bad_catalog);
     assert!(!screen(&supervisor, "").contains("Editor"));
-    supervisor.command("r", catalog);
-    assert!(!screen(&supervisor, "").contains("Selected"));
+    supervisor.press(Key::Char('r'), catalog);
+    assert_eq!(current(&supervisor), "editor");
+    assert!(supervisor.take_launch().is_none());
 }
 
 #[test]
 fn confirm_rechecks_id_instead_of_reusing_position() {
-    let mut supervisor = Supervisor::new(catalog);
-    supervisor.command("1", catalog);
-    let message = supervisor.command("", || {
+    let shorter = || {
         let mut items = catalog()?;
         items.remove(0);
         Ok(items)
-    });
-    assert!(message.contains("no longer listed"));
-    assert!(!screen(&supervisor, "").contains("Selected"));
-}
-
-#[test]
-fn invalid_input_never_confirms_a_stale_selection() {
+    };
     let mut supervisor = Supervisor::new(catalog);
-    for input in ["0", "3", "-1", "sudo", "1;sh", "999999999999999999999999"] {
-        supervisor.command("1", catalog);
-        supervisor.command(input, catalog);
-        assert_eq!(supervisor.command("", catalog), "Select a number first");
-    }
+    let message = supervisor.press(Key::Enter, shorter);
+    assert!(message.contains("no longer listed"));
+    assert!(supervisor.take_launch().is_none());
+    // An application that moved in the list is still the one that starts.
+    let reversed = || catalog().map(|items| items.into_iter().rev().collect());
+    let mut supervisor = Supervisor::new(catalog);
+    supervisor.press(Key::Char('r'), reversed);
+    assert_eq!(current(&supervisor), "editor");
+    supervisor.press(Key::Enter, catalog);
+    assert_eq!(supervisor.take_launch().map(|app| app.id), Some("editor"));
 }
 
 #[test]
 fn empty_catalog_and_terminal_control_bytes_fail_safely() {
     let mut supervisor = Supervisor::new(|| Ok(vec![]));
     assert!(screen(&supervisor, "").contains("Catalog is empty"));
-    supervisor.command("r", || Err(io::Error::other("\x1b[31munsafe\r\n")));
-    let text = screen(&supervisor, "");
-    assert!(!text.contains("\x1b[31m"));
-    assert!(!text.contains('\r'));
+    supervisor.press(Key::Char('r'), || {
+        Err(io::Error::other("\x1b[31munsafe\r\n"))
+    });
+    let text = screen(&supervisor, "\x1b[2Jnotice");
+    assert!(text.contains("[31munsafe") && text.contains("[2Jnotice"));
+    assert!(!text.contains(['\x1b', '\r']));
 }

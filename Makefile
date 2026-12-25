@@ -12,10 +12,10 @@ unavailable := $(foreach pair,$(pending),$(firstword $(subst :, ,$(pair))))
 
 .PHONY: help setup prerequisites check check-plan format lint test build clean vm vm-selector vm-graphics vm-hardening vm-blender vm-wireshark smoke graphics-test resolve iso rebuild-check $(unavailable)
 .PHONY: bench fixtures fixtures-verify image vm-image installer-preview vm-installer progress
-.PHONY: login-image vm-state vm-recovery vm-performance vm-hardware hardware-iso
+.PHONY: login-image vm-state vm-recovery vm-performance vm-start vm-hardware vm-windows hardware-iso
 
 help:
-	@echo "Hardware: hardware-iso vm-hardware"
+	@echo "Hardware: hardware-iso vm-start vm-hardware vm-windows"
 	@echo "Installed VM: image vm-image installer-preview vm-installer login-image vm-state vm-recovery vm-performance"
 	@echo "Update README: progress"
 	@echo "Development: bench setup check check-plan format lint test build clean vm vm-selector vm-graphics vm-hardening vm-blender vm-wireshark smoke graphics-test resolve iso rebuild-check"
@@ -93,8 +93,14 @@ vm-wireshark:
 vm-graphics:
 	$(PYTHON) tests/vm/selector.py --graphics
 
+vm-start:
+	$(PYTHON) tests/vm/start.py $(CASES)
+
 vm-hardware:
 	$(PYTHON) tests/vm/selector.py --graphics --hardware
+
+vm-windows:
+	$(PYTHON) tests/vm/windows.py
 
 hardware-iso:
 	$(PYTHON) tests/fixtures/hardware_iso.py

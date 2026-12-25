@@ -282,6 +282,16 @@ class Complete(Evidence):
         report = self.collect(self.cycle(card / "card1-HDMI-A-1", [kernel_event(95)]))
         self.expect(report, "COMPLETE", "kernel-drm-errors")
 
+    def test_failed_services_must_match_their_findings(self):
+        report = self.complete()
+        report["system"]["failed_services"] = ["example.service"]
+        self.expect(report, "INCONSISTENT", "finding-disagrees")
+        self.expect(refresh(report), "COMPLETE")
+        report["system"]["failed_services"] = []
+        self.expect(report, "INCONSISTENT", "finding-disagrees")
+        report["system"]["failed_services"] = [7]
+        self.expect(report, "MALFORMED", "field-type")
+
     def test_firmware_failure_of_another_device_does_not_block(self):
         # A failure that names no device raises firmware-load-failed and blocks. A report may
         # instead attribute one to another PCI function, without a finding. The log line names

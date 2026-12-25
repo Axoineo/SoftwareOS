@@ -60,10 +60,10 @@ import sys
 def send(data):
     sys.stdout.buffer.write(data)
     sys.stdout.buffer.flush()
-send(b'SoftwareOS (x86_64, UEFI)')
+send({boot.MENUS["SoftwareOS"][0]!r})
 sys.stdin.buffer.read(1)
-send(b'linux /arch/boot/x86_64/vmlinuz-linux initramfs-linux.img')
-edit = {boot.EDIT[:-1] + options + boot.EDIT[-1:]!r}
+send({boot.MENUS["SoftwareOS"][1]!r})
+edit = {boot.edit("SoftwareOS", options)!r}
 assert sys.stdin.buffer.read(len(edit)) == edit
 send(b'Linux version 7\\n')
 {after.format(goal=goal)}

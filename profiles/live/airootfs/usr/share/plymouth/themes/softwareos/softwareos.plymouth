@@ -1,0 +1,33 @@
+# SPDX-FileCopyrightText: Copyright © 2026 Axoineo
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+# The PC maker's logo where the firmware shows it, the loading circle below it and the
+# SoftwareOS logo at the bottom. On a PC without a logo the emblem takes the maker's place.
+# The builder adds the pictures.
+[Plymouth Theme]
+Name=SoftwareOS
+Description=The PC maker's logo, a loading circle and the SoftwareOS logo
+ModuleName=two-step
+
+[two-step]
+ImageDir=/usr/share/plymouth/themes/softwareos
+Font=Adwaita Sans 12
+HorizontalAlignment=.5
+VerticalAlignment=.7
+WatermarkHorizontalAlignment=.5
+WatermarkVerticalAlignment=.96
+MessageBelowAnimation=true
+BackgroundStartColor=0x000000
+BackgroundEndColor=0x000000
+
+[boot-up]
+UseEndAnimation=false
+UseFirmwareBackground=true
+
+[shutdown]
+UseEndAnimation=false
+UseFirmwareBackground=true
+
+[reboot]
+UseEndAnimation=false
+UseFirmwareBackground=true

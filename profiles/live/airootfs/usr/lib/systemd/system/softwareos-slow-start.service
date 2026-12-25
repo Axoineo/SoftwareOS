@@ -1,0 +1,11 @@
+# SPDX-FileCopyrightText: Copyright © 2026 Axoineo
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+[Unit]
+Description=Say below the start picture that the start takes longer
+DefaultDependencies=no
+
+[Service]
+Type=oneshot
+# Fails without harm when the picture is already gone, which is the usual case.
+ExecStart=-/usr/bin/plymouth display-message --text="Still starting. Press Esc for details."

@@ -5,6 +5,8 @@
 # init sources every hook into its own shell. All boot failures and break= requests
 # call this function, which upstream defines as a passwordless root shell.
 launch_interactive_shell() {
+    # The start picture would cover the text. init ends it only before calls of its own.
+    plymouth --wait quit 2>/dev/null
     {
         echo
         echo "SoftwareOS could not start from this media."

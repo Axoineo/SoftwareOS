@@ -176,7 +176,7 @@ def exercise(monitor, folder, timeout, saved, stale=(), ready_timeout=360):
     press, screen, type_text = apps.press, apps.screen, apps.type_text
     name = Path(saved).name
     old = (*REJECT, *stale)
-    apps.select(monitor, folder, APP_ID, NAME, ready_timeout)
+    apps.select(monitor, folder, NAME, ready_timeout)
     # The start page. With no file capabilities, Wireshark reports that it cannot capture.
     screen(monitor, folder, "welcome", [*START, "permission to capture"], timeout)
 

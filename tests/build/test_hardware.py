@@ -416,6 +416,17 @@ class MissingDevices(Fixture):
         message = next(f["message"] for f in report["findings"] if f["code"] == "gpu-no-driver")
         self.assertIn("Candidate modules: amdgpu.", message)
 
+    def test_failed_services_are_named_without_failing_the_hardware(self):
+        self.machine.intel()
+        report = self.report(failed=["example.service", "srv-data.mount"])
+        found = [f for f in report["findings"] if f["code"] == "service-failed"]
+        self.assertEqual([f["subject"] for f in found], ["example.service", "srv-data.mount"])
+        self.assertEqual((report["status"], self.report(strict=True, failed=["a.service"])["status"]),
+                         ("passed", "failed"))
+        for failed, line in ((["a.service"], "Services: 1 failed"), ([], "Services: none failed"),
+                             (None, "Services: not read")):
+            self.assertIn(line, hardware.summary(self.report(failed=failed)))
+
     def test_missing_firmware_for_bound_native_driver(self):
         device = self.machine.pci("0000:03:00.0", 0x1002, 0x73FF, driver="amdgpu")
         card = self.machine.card(device, 1)
@@ -919,6 +930,26 @@ class ReadOnly(Fixture):
                 patch.object(hardware.subprocess, "run", side_effect=timeout):
             self.assertIsNone(hardware.declared_firmware("amdgpu", RELEASE))
 
+    def test_failed_services_come_from_one_read_only_query(self):
+        calls = []
+
+        def run(command, **options):
+            calls.append(command)
+            return subprocess.CompletedProcess(
+                command, 0, "example.service loaded failed failed Example\n"
+                "bad\x1b[2J.service loaded failed failed Hostile name\n" + "x.service\n" * 3
+                + "".join(f"n{i}.service loaded failed failed\n" for i in range(90)), "")
+
+        with patch.object(hardware.shutil, "which", side_effect=lambda name, path: f"/usr/bin/{name}"), \
+                patch.object(hardware.subprocess, "run", run):
+            found = hardware.failed_services()
+        self.assertEqual(calls, [["/usr/bin/systemctl", "list-units", "--failed", "--plain",
+                                  "--no-legend", "--no-pager"]])
+        self.assertEqual(found[:3], ["example.service", "bad\\x1b[2J.service", "x.service"])
+        self.assertEqual(len(found), hardware.MESSAGE_LIMIT)
+        with patch.object(hardware.shutil, "which", return_value=None):
+            self.assertIsNone(hardware.failed_services())
+
     def test_json_output_file_is_new_and_matches_stdout(self):
         self.machine.intel()
         target = self.root.parent / f"{self.root.name}-report.json"
@@ -957,6 +988,7 @@ class FixtureBoundary(Fixture):
                 (hardware, "renderer", {"status": "unavailable", "reason": "stubbed"}),
                 (hardware, "egl_devices", []),
                 (hardware, "declared_firmware", []),
+                (hardware, "failed_services", []),
                 (hardware.subprocess, "run", None),
                 (hardware.socket, "socket", None)):
             stack.enter_context(patch.object(target, name, entry(name, result)))

@@ -34,51 +34,54 @@ class KeyboardTests(unittest.TestCase):
 
 
 class SelectorTests(unittest.TestCase):
-    def test_menu_number_for_any_name(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            folder = Path(tmp)
-            (folder / "ready.txt").write_text("Ready\n> 1  Sample Editor 2.0\n  2  Other 1\n")
-            self.assertEqual(apps.listed_number(folder, "ready", "Sample Editor"), "1")
-            self.assertEqual(apps.listed_number(folder, "ready", "Other"), "2")
-            for name in ("Missing", "Sample"):
-                if name == "Sample":
-                    (folder / "ready.txt").write_text("1 Sample\n2 Sample\n")
-                with self.assertRaises(RuntimeError):
-                    apps.listed_number(folder, "ready", name)
+    def pressed(self, names, wanted):
+        """Drive a menu that shows these names and return the keys until it starts one."""
+        place, keys = 0, []
 
-    def test_start_selects_by_screen_number_and_confirms(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            folder = Path(tmp)
-            (folder / "ready.txt").write_text("Ready\n  3  Sample Editor\n")
-            with (patch.object(apps.selector, "response", return_value={"QMP": {}}),
-                  patch.object(apps.selector, "request"),
-                  patch.object(apps, "screen") as screen,
-                  patch.object(apps, "press") as press):
-                apps.start(None, folder, "sample-editor", "Sample Editor")
-            self.assertEqual([c.args[1:] for c in press.call_args_list],
-                             [("3",), ("ret",), ("ret",)])
-            self.assertIn("selected sample-editor", screen.call_args_list[1].args[3])
+        def press(_, key):
+            nonlocal place
+            keys.append(key)
+            place = {"home": 0, "down": min(place + 1, len(names) - 1)}.get(key, place)
+
+        def reading(args, **_):
+            return f"Ready live (UID 1000)\n{' '.join(names)}\n{names[place]} is ready to start."
+
+        with (tempfile.TemporaryDirectory() as tmp, patch.object(apps.selector, "request"),
+              patch.object(apps, "press", side_effect=press),
+              patch.object(apps.subprocess, "check_output", side_effect=reading),
+              patch.object(apps.time, "monotonic", side_effect=range(1000)),
+              patch.object(apps.time, "sleep")):
+            apps.select(None, Path(tmp), wanted)
+        return keys
+
+    def test_any_entry_is_highlighted_before_enter(self):
+        names = ["Sample", "Sample Editor", "Uireshark"]
+        self.assertEqual(self.pressed(names, "Sample Editor"), ["home", "down", "ret"])
+        self.assertEqual(self.pressed(names, "Wireshark"), ["home", "down", "down", "ret"])
+        self.assertEqual(self.pressed(["Player"], "Player"), ["home", "ret"])
+
+    def test_an_entry_that_is_never_highlighted_starts_nothing(self):
+        # The name is on the screen, but below the list the selector names another entry.
+        with self.assertRaisesRegex(RuntimeError, "never highlighted Editor"):
+            self.pressed(["Editor-like Viewer", "Editor Two"], "Editor")
 
     def test_reuse_connection_for_another_selection(self):
         with (patch.object(apps.selector, "response", return_value={"QMP": {}}) as greeting,
               patch.object(apps.selector, "request") as request,
-              patch.object(apps, "listed_number", side_effect=["1", "12"]),
-              patch.object(apps, "type_text") as keys,
               patch.object(apps, "screen") as screen,
-              patch.object(apps, "press")):
-            apps.handshake(None)
-            apps.select(None, Path("one"), "editor", "Editor")
-            apps.select(None, Path("two"), "viewer", "Viewer", ready_timeout=30)
+              patch.object(apps, "press") as press):
+            apps.start(None, Path("one"), "Editor")
+            apps.select(None, Path("two"), "Viewer", ready_timeout=30)
         greeting.assert_called_once()
         request.assert_called_once_with(None, "qmp_capabilities")
-        self.assertEqual([c.args[1] for c in keys.call_args_list], ["1\n", "12\n"])
+        self.assertEqual([c.args[1] for c in press.call_args_list], ["home", "ret"] * 2)
         self.assertEqual(screen.call_args_list[2].args[-1], 30)
-        self.assertIn("selected viewer", screen.call_args_list[3].args[3])
+        self.assertEqual(screen.call_args_list[3].args[3], ["Viewer is ready to start"])
 
     def test_start_rejects_a_wrong_greeting(self):
         with patch.object(apps.selector, "response", return_value={}):
             with self.assertRaisesRegex(RuntimeError, "QMP"):
-                apps.start(None, Path("."), "x", "X")
+                apps.start(None, Path("."), "X")
 
 
 class MonitorTests(unittest.TestCase):
@@ -136,7 +139,7 @@ class ScreenTests(unittest.TestCase):
                 look(["cancel"], reject=("save as",))
 
     def test_known_ocr_confusions_still_match(self):
-        self.check("2 Uireshark 5.0\nInstalled - Enter starts a session", ["wireshark", "enter starts"])
+        self.check("Uireshark 5.0\nUireshark is ready to start.", ["wireshark is ready"])
         self.check("Jireshark closed", ["wireshark closed"])
         self.assertEqual(apps.normalize("  Wide\n  WINDOW "), "uide uindou")
 
@@ -146,19 +149,6 @@ class ScreenTests(unittest.TestCase):
         for text in ("Not ready - selection disabled", "Sample session failed - x"):
             with self.assertRaisesRegex(RuntimeError, "see"):
                 self.check(f"Ready wireshark {text}", ["wireshark"])
-
-    def test_menu_number_survives_the_same_confusion(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            Path(tmp, "ready.txt").write_text("1 Blender\n2 Uireshark 5.0.0-1\n")
-            self.assertEqual(apps.listed_number(Path(tmp), "ready", "Wireshark"), "2")
-
-    def test_menu_number_may_be_read_twice_but_not_differently(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            Path(tmp, "ready.txt").write_text("1 Blender 5.3\n2 Wireshark\n\n1 Blender\n\n5.3\n")
-            self.assertEqual(apps.listed_number(Path(tmp), "ready", "Blender"), "1")
-            Path(tmp, "ready.txt").write_text("1 Blender 5.3\n\n7 Blender\n")
-            with self.assertRaisesRegex(RuntimeError, "one numbered"):
-                apps.listed_number(Path(tmp), "ready", "Blender")
 
 
 class DiskTests(unittest.TestCase):

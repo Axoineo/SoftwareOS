@@ -62,7 +62,7 @@ class Analysis:
     @staticmethod
     def revisit(monitor, folder, disk, timeout, first, number):
         name = wireshark.NAME
-        apps.select(monitor, folder, wireshark.APP_ID, name)
+        apps.select(monitor, folder, name)
         apps.screen(monitor, folder, "welcome", [*wireshark.START, "permission to capture"], timeout)
         apps.press(monitor, "ctrl", "o")
         wireshark.in_dialog(monitor, folder, "open-dialog", first["saved"])

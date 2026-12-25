@@ -175,7 +175,7 @@ class Synthetic(Reports):
         for expected in (
                 "Evidence: FIXTURE report from synthetic files, not from a machine",
                 "Machine: Example Vendor Example Desktop, BIOS 1.02",
-                "Kernel 7.3.8-arch1-1; UEFI 64-bit; no hypervisor detected",
+                "Kernel 7.3.8; UEFI 64-bit; no hypervisor detected",
                 "Findings: 0 unsupported, 0 problem, 1 missing-evidence, 0 note",
                 "  info missing-evidence kernel-log-unavailable kernel: Kernel log not read",
                 "PCI: 1 device, 1 display controller; DRM available",
@@ -231,7 +231,7 @@ class Synthetic(Reports):
         self.assertEqual(severities, ["error"] * 3 + ["warning"] * 2 + ["info"])
         for expected in ("error problem gpu-no-driver 0000:03:00.0: No kernel driver is bound",
                          "warning unsupported not-uefi", "warning unsupported virtual-machine",
-                         "Kernel 7.3.8-arch1-1; not booted through UEFI; virtual machine, so "
+                         "Kernel 7.3.8; not booted through UEFI; virtual machine, so "
                          "functional evidence only",
                          "driver none (none), KMS none, render none",
                          "DRM card0 without PCI parent on simple-framebuffer.0, driver "
@@ -327,6 +327,14 @@ class Synthetic(Reports):
                                           "error": "EGL_NOT_INITIALIZED"}]
         _, out = self.summarize(report)
         self.assertIn("renderer (none) EGL_NOT_INITIALIZED", out)
+
+    def test_failed_services_are_counted_and_named(self):
+        for failed, line in (([], "Services: none failed"), (None, "Services: not read"),
+                             (["example.service"], "Services: 1 failed")):
+            _, lines = summary.summarize(self.collect(failed=failed))
+            self.assertIn(line, lines)
+        self.assertIn("  warning problem service-failed example.service: This part of the system",
+                      "\n".join(lines))
 
     def test_edid_states_are_described(self):
         report = self.reference()

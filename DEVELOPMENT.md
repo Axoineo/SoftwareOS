@@ -50,7 +50,9 @@ Run `make setup` before the first build and after a lockfile change. It fetches 
 | `make login-image` | Build a private D03 disk with authenticated login from the audited ISO |
 | `make vm-state` | Check two independent installs, authenticated reboots and home storage recovery |
 | `make hardware-iso` | Build a private reference test image with verified read-only workflow inputs |
+| `make vm-start` | Show each way a start can look: the start picture, its messages, a slow start and every kind of failure. `CASES="normal slow"` runs some of them. |
 | `make vm-hardware` | Boot the live ISO on a simulated 16 GB USB stick, exercise graphics and check both reports through their final page |
+| `make vm-windows` | Close, maximize, move and resize the windows of every live application with a virtual mouse |
 | `make progress` | Refresh the README bar from the release dependencies |
 | `make clean` | Clear the local Cargo target directory, keeping image and evidence files under `out/` |
 
@@ -104,6 +106,25 @@ Use a disposable x86-64 Arch Linux worker with reviewed sources and a private ch
 
 The [build decision](docs/adr/0002.md) explains the trust boundary and what the comparison proves. These are internal development images. Complete [source and distribution review](docs/RELEASING.md) before sharing any image.
 
+**Profile.** [`profiles/live/`](profiles/live/) is a complete profile of our own for `mkarchiso`. Nothing comes from the profiles that Archiso ships, so an Archiso update cannot add a service, a menu entry or a name. [`profiledef.sh`](profiles/live/profiledef.sh) holds the names and formats of the medium, and the builder reads them from there. [`os-release`](profiles/live/airootfs/etc/os-release) is the system's only record of its name. [`pacman.conf`](profiles/live/pacman.conf) leaves out Arch's record and logos at install time. Pacman refuses a package whose files already exist, so our record lies in `/etc`, which programs read before `/usr/lib`. The [proposal](docs/proposals/first-run.md#name) lists every place with a name.
+
+**Start entries.** The [boot menu](profiles/live/grub/grub.cfg) has three and stays hidden. The first one starts by itself after three seconds, shows the [start picture](#start-picture) and errors, and runs from the medium. To open the menu, press Esc once a second until it shows, because nothing on the screen says when its three seconds begin. "SoftwareOS with messages" shows every message and no picture. Use it when a start hangs. "SoftwareOS in memory" copies the system first, so that the medium can be removed. It needs more memory than the size of the image. The medium starts on UEFI PCs only.
+
+`mkarchiso` writes a loader that reads this menu with GRUB's `configfile`. That clears the PC maker's logo from the screen, and a second Esc leaves the menu for GRUB's command line. The [worker](build/worker.sh) puts `source` in its place, in the unpacked copy of the tool only. The build stops if an Archiso update changes that line, and the inspection reads both loaders of the finished image.
+
+### Start picture
+
+Plymouth shows the PC maker's logo, a loading circle and the SoftwareOS logo until the selector takes over. SoftwareOS has one [theme](profiles/live/airootfs/usr/share/plymouth/themes/softwareos/softwareos.plymouth), its own [settings](profiles/live/airootfs/etc/plymouth/plymouthd.conf) and its own [start file hook](profiles/live/airootfs/etc/initcpio/install/plymouth). None of the package's themes is installed. The builder takes both logos from [`assets/branding/boot`](assets/branding/boot/) and the circle from the verified Plymouth package. The audit compares them in the system and in the start file.
+
+Esc switches between the picture and the messages. After a minute one line under the circle says so. The start file prints nothing, so an Esc in the first second or two stops the circle, and the messages follow when the system has some. Once the graphics driver has loaded, Plymouth writes each message twice, because it counts the firmware's screen and the driver's as two. The picture ends before every text that a person has to read. A [setting](profiles/live/airootfs/usr/lib/systemd/system/plymouth-quit.service.d/softwareos.conf) for Plymouth's last unit first tells systemd to stop its messages, so none of them flash up before the selector. `plymouth.enable=0 disablehooks=plymouth` on the kernel line starts without it, as the other two entries do. With a serial console on the kernel line Plymouth shows messages instead, so only `make vm-start` sees the picture. It opens no serial console and compares the screen itself. In the normal case nobody presses a key, and the firmware's logo has to stay on the screen until the picture.
+
+```sh
+# Licensed under GPL-3.0-or-later
+make vm-start ISO="$ISO" ISO_SHA256="$ISO_SHA256" ACCEL=kvm
+```
+
+Each case is a fresh guest, and a disposable overlay disk adds the service that fails, hangs or stops the kernel. The screens and `report.json` are in `out/start/run-*/`. A guest shows the logo of its own firmware in place of a PC maker's. Only a real PC can show how the picture survives the change from the firmware's screen to the graphics driver.
+
 ### Refresh the snapshot
 
 Choose a single archive day and independently check both database hashes. Update both dates and digests in `locks/snapshot.toml` together. Start with a fresh `out/b02/` in a new worker. Run `python3 build/resolve.py --update` to propose a replacement lock. Review additions, removals, provider choices, licenses, signatures and source availability. Repeat `make resolve`, `make check`, `make rebuild-check` and the VM test. Keep the previous revision and matching cache for rollback. Changing a live package root or builder tool also requires a reviewed lock refresh.
@@ -137,9 +158,16 @@ Follow the [locked build procedure](#b02-locked-live-image). For the U01 test, p
 make vm-selector ISO="$ISO" ISO_SHA256="$ISO_SHA256"
 ```
 
-The [runner](tests/vm/selector.py) opens the verified CD read-only in a fresh UEFI guest with no network, data disks or host shares. QEMU monitor commands use private process pipes. The runner selects the default GRUB entry and checks the VGA console after each keyboard action. See `out/u01/run-*/` for the report, boot menu log, screen captures and OCR text. Review screenshots when recognition fails. The serial test and keyboard test use different consoles.
+The [runner](tests/vm/selector.py) opens the verified CD read-only in a fresh UEFI guest with no network, data disks or host shares. QEMU monitor commands use private process pipes. The runner lets the default GRUB entry start by itself and checks the VGA console after each keyboard action. See `out/u01/run-*/` for the report, boot menu log, screen captures and OCR text. Review screenshots when recognition fails. The serial test and keyboard test use different consoles.
 
-For a manual test, use the same disposable media settings. At tty1 check the live identity, seat and application list. Type a number and Enter to select, C and Enter to cancel, or Enter again to recheck availability. R and Enter reload the catalog and clear the selection. A malformed catalog disables selection. The supervisor tests exercise failure, replacement and retry with in-memory fixtures. No host catalog changes are needed.
+For a manual test, use the same disposable media settings. At tty1 check the live identity, seat and application list. Move with the arrow keys and press Enter to recheck the highlighted application and start it. Esc cancels and returns to the first entry. R reloads the catalog and stays on the same application. Letters act at once, without Enter. A malformed catalog disables selection. The supervisor tests exercise failure, replacement and retry with in-memory fixtures. No host catalog changes are needed.
+
+The [software list](docs/proposals/first-run.md#software-list) of the planned first start uses the same text screen. No image contains it yet. Try it in any terminal with a list from a file. The [example](crates/selector/examples/software/main.rs) describes the format. It downloads and installs nothing.
+
+```sh
+# Licensed under GPL-3.0-or-later
+cargo run --locked --offline -p softwareos-selector --example software -- "$LIST"
+```
 
 ## G01 graphics lifecycle
 
@@ -159,7 +187,7 @@ To test the console transition, follow the U01 procedure with the new ISO and ru
 make vm-graphics ISO="$ISO" ISO_SHA256="$ISO_SHA256"
 ```
 
-The guest uses a standard QEMU VGA display. The runner presses G and Enter in the selector, looks for the first test window, checks the result on tty1 and reloads the catalog with R and Enter. Inspect `out/g01/run-*/` for screenshots, OCR text and the VM report. For manual testing in the same disposable guest, leave the window alone until the automated checks finish. The first window stays open for eight seconds. The probe cannot open arbitrary commands, Blender or Wireshark.
+The guest uses a standard QEMU VGA display. The runner presses G in the selector, looks for the first test window, checks the result on tty1 and reloads the catalog with R. Inspect `out/g01/run-*/` for screenshots, OCR text and the VM report. For manual testing in the same disposable guest, leave the window alone until the automated checks finish. The first window stays open for eight seconds. The probe cannot open arbitrary commands, Blender or Wireshark.
 
 ## Q02 live hardening
 
@@ -217,7 +245,9 @@ make vm-hardware ISO="$ISO" ISO_SHA256="$ISO_SHA256" ACCEL=kvm
 
 The runner verifies the copied payload before extending the file and attaches it read-only on an emulated USB controller. It accepts no destination argument. Under `out/h01/run-*/` retain the command, serial log, report and screen captures. The test exercises the catalog, the graphics lifecycle, opening both reports and returning to the menu. A VM without accelerated graphics can legitimately show failed hardware findings. Only a physical machine can qualify H01.
 
-On the live tty1 selector, type a letter and press Enter.
+Run `make vm-windows` with the same variables. It uses a virtual mouse to close, maximize, move and resize the windows of every application in the live profile.
+
+On the live tty1 selector, press a letter. It acts at once.
 
 | Key | Action |
 | --- | --- |
@@ -225,7 +255,7 @@ On the live tty1 selector, type a letter and press Enter.
 | D | Watch displays for 60 seconds. Disconnect and reconnect an external display once during that interval, allowing time for detection between changes. Wait for the report. |
 | G | Check the compositor and test window. Returning to the selector tests cleanup. This alone cannot verify GPU acceleration. |
 
-Use Enter for the next page and Q followed by Enter to leave the report early. The latest JSON for each action is private to the live account at `/run/user/1000/softwareos-hardware.json` and `/run/user/1000/softwareos-display.json`. These files disappear when the session runtime is removed. The console does not export files to another disk. Record the ISO digest and photograph the necessary pages before shutting down. Keep raw hardware evidence private.
+Use Enter for the next page and Esc to leave the report early. The latest JSON for each action is private to the live account at `/run/user/1000/softwareos-hardware.json` and `/run/user/1000/softwareos-display.json`. These files disappear when the session runtime is removed. The console does not export files to another disk. Record the ISO digest and photograph the necessary pages before shutting down. Keep raw hardware evidence private.
 
 Use the [physical checklist and result sheet](docs/hardware/qualification.md) to record hardware, monitor and application evidence. Confirm the active display and accelerated application renderer refer to the GPU under test. A spare GPU with a working render node does not establish that the display used it. If a connector cannot report a hotplug event, record that limitation and arrange a second test on a suitable port. Keep the ticket open while required evidence is missing.
 
@@ -272,7 +302,7 @@ make login-image ISO="$ISO" ISO_SHA256="$ISO_SHA256"
 make vm-state DISK="$DISK" DISK_SHA256="$DISK_SHA256" ACCEL=kvm
 ```
 
-The [login image](docs/adr/0010.md) replaces the automatic D01 storage check. Only use the new disk with `vm-state`. The runner performs two D02 installs. Each receives a separate firmware UUID and variable store. It enrolls a disposable password on tty1, tests a wrong password, signs in as `live`, toggles order with O, selects a number and pins that entry with P. Press Enter after each command. It powers off and signs in again with the same VM identity. A maintenance guest checks the saved preferences and a synthetic project, fills the guest home partition, remounts it read-only and verifies successful writes after recovery.
+The [login image](docs/adr/0010.md) replaces the automatic D01 storage check. Only use the new disk with `vm-state`. The runner performs two D02 installs. Each receives a separate firmware UUID and variable store. It enrolls a disposable password on tty1, tests a wrong password, signs in as `live`, toggles order with O and pins the highlighted entry with P. It powers off and signs in again with the same VM identity. A maintenance guest checks the saved preferences and a synthetic project, fills the guest home partition, remounts it read-only and verifies successful writes after recovery.
 
 Keep `out/d03/build-*/build.json`, `out/d03/run-*/report.json`, serial logs and screenshots private. The report requires two different identity digests. Inspect the failed phase if there is no report. Start each retry with fresh targets. Never use personal passwords, attach both clones to one normal boot or publish enrolled disks. The automated test passwords are discarded. For an interactive development VM, boot a fresh copy of the login image alone with a unique persistent firmware UUID, a private OVMF variable store, a VGA console and no network or host disks. Preserve that UUID to log in again.
 
