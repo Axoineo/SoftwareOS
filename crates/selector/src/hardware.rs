@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: Copyright © 2026 Axoineo
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-use super::terminal::{self, Key, Keys, Page, Style, UP};
+use super::terminal::{self, DOWN, Key, Keys, Page, Style, UP};
 use super::{in_scope, last_lines};
 use std::io::{self, BufRead, Write};
 use std::os::unix::process::ExitStatusExt;
@@ -69,36 +69,33 @@ fn display(
     if lines.len() > 145 || lines.iter().any(|line| line.len() > 76) {
         return Err(io::Error::other("Hardware report exceeds display limits"));
     }
-    let help = 6; // The number of the page, the next step and the keys, with a space above each
-    let height = Page::new(size, "").free().saturating_sub(help).max(1);
+    let foot = 2; // The keys with a space above them
+    let height = Page::new(size, "").free().saturating_sub(foot).max(1);
     let last = lines.len().div_ceil(height) - 1;
     let mut index = 0;
     loop {
-        let mut page = Page::new(size, "Hardware report");
+        let title = format!("Hardware report, page {} of {}", index + 1, last + 1);
+        let mut page = Page::new(size, &title);
         for line in lines.iter().skip(index * height).take(height) {
             page.body.line(Style::Plain, line);
         }
-        let number = format!("Hardware report, page {} of {}", index + 1, last + 1);
-        let mut keys_here = Vec::new();
+        // Only the pages that exist. A single page has neither key.
+        let mut pages = Vec::new();
         if index > 0 {
-            keys_here.push((UP, "Previous page"));
+            pages.push((UP, "Previous page"));
         }
-        let next = if index < last {
-            keys_here.push(("Esc", "Return"));
-            "Press Enter for next page"
-        } else {
-            "Press Enter to return"
-        };
+        if index < last {
+            pages.push((DOWN, "Next page"));
+        }
         page.foot.space();
-        page.foot.line(Style::Plain, &number);
-        page.foot.space();
-        page.foot.keys(&keys_here, next);
+        page.foot.steps(Some(("Esc", "Exit")), None, &pages);
         page.show(out)?;
         match keys.next()? {
-            Some(Key::Enter) if index == last => break,
-            Some(Key::Enter | Key::Down | Key::PageDown) => index = (index + 1).min(last),
+            Some(Key::Down | Key::PageDown) => index = (index + 1).min(last),
             Some(Key::Up | Key::PageUp) => index = index.saturating_sub(1),
-            None | Some(Key::Escape | Key::Char('q' | 'Q')) => break,
+            Some(Key::Home) => index = 0,
+            Some(Key::End) => index = last,
+            None | Some(Key::Escape) => break,
             Some(_) => {}
         }
     }
@@ -139,27 +136,30 @@ mod tests {
     #[test]
     fn report_is_paged_and_quit_does_not_feed_a_launch() {
         let small = (25, 80);
-        let report = "summary\n".repeat(20) + "last line\n";
-        let (shown, left) = pages(b"Q\n", &report, small);
-        assert_eq!(shown.len(), 1);
-        assert!(shown[0].contains("1 of 2") && shown[0].contains("[ Press Enter for next page ]"));
-        assert!(shown[0].contains("Return") && !shown[0].contains("Previous page"));
-        assert!(!shown[0].contains("last line"));
-        assert_eq!(left, Some(Key::Enter), "the menu decides about later keys");
-        let (shown, left) = pages(b"\n\n", &report, small);
-        assert!(shown[1].contains("2 of 2") && shown[1].contains("last line"));
-        assert!(
-            shown[1].contains("Previous page") && shown[1].contains("[ Press Enter to return ]")
-        );
-        assert_eq!((shown.len(), left), (2, None));
-        // Back, a key without a meaning, forward past the end and Esc.
-        let (shown, _) = pages(b"\x1b[B\x1b[A?\x1b[6~\x1b[6~\x1b", &report, small);
-        let numbers: Vec<_> = shown.iter().map(|page| page.contains("2 of 2")).collect();
-        assert_eq!(numbers, [false, true, false, false, true, true]);
+        let report = "summary\n".repeat(43) + "last line\n";
+        let (shown, left) = pages(b"\x1b", &report, small);
+        assert_eq!((shown.len(), left), (1, None));
+        assert!(shown[0].contains("page 1 of 3") && !shown[0].contains("last line"));
+        // Forward, back, keys without a meaning here, forward past the end, home and end.
+        let keys = b"\x1b[B\x1b[A?\n\x1b[6~\x1b[6~\x1b[6~\x1b[H\x1b[F";
+        let (shown, _) = pages(keys, &report, small);
+        let numbers = shown
+            .iter()
+            .map(|page| (1..=3).find(|n| page.contains(&format!("page {n} of 3"))));
+        let numbers: Vec<_> = numbers.flatten().collect();
+        assert_eq!(numbers, [1, 2, 1, 1, 1, 2, 3, 3, 1, 3]);
+        assert!(shown[6].contains("last line"));
+        // Each page names only the pages that it can turn to, and always the way out.
+        for (page, previous, next) in [(0, false, true), (1, true, true), (6, true, false)] {
+            assert_eq!(shown[page].contains("Previous page"), previous);
+            assert_eq!(shown[page].contains("Next page"), next);
+            assert!(shown[page].contains("Exit"));
+        }
         // A large console shows everything at once. The smallest still has a line per page.
-        let (shown, _) = pages(b"\n", &report, (67, 240));
+        let (shown, _) = pages(b"\x1b", &report, (67, 240));
         assert!(shown[0].contains("1 of 1") && shown[0].contains("last line"));
-        assert!(pages(b"q", &report, (3, 40)).0[0].contains("1 of 21"));
+        assert!(shown[0].contains("Exit") && !shown[0].contains("Next page"));
+        assert!(pages(b"\x1b", &report, (4, 40)).0[0].contains("1 of 44"));
     }
 
     #[test]

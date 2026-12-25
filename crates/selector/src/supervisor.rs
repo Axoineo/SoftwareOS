@@ -83,12 +83,13 @@ impl Supervisor {
 
     /// Act on a key and return the message for it, which is empty for a plain move.
     pub fn press(&mut self, key: Key, load: impl FnOnce() -> io::Result<Vec<Choice>>) -> String {
-        if matches!(key, Key::Char('r' | 'R')) {
+        let failed = matches!(self.0, State::Error(_));
+        if matches!(key, Key::Char('r' | 'R')) || failed && key == Key::Enter {
             self.reload(load);
             return "Reload requested".into();
         }
         let State::Ready { entries, current } = &mut self.0 else {
-            return "Press R to retry".into();
+            return "Press Enter to try again".into();
         };
         match key {
             Key::Up => *current = current.saturating_sub(1),

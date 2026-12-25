@@ -85,13 +85,13 @@ fn menu(supervisor: &Supervisor, notice: &str, settings: &Settings, size: (usize
     let mut page = Page::new(size, title);
     page.foot.space();
     page.foot.text(notice);
-    page.foot.space();
     let State::Ready { entries, current } = supervisor.state() else {
         if let State::Error(message) = supervisor.state() {
             page.body.text("Not ready - selection disabled");
             page.body.text(message);
         }
-        page.foot.keys(&[], "Press R to retry");
+        page.foot.space();
+        page.foot.steps(None, Some(("Enter", "Try again")), &[]);
         return page;
     };
     let mut status = String::from("Ready   live (UID 1000)   seat0   tty1");
@@ -109,15 +109,16 @@ fn menu(supervisor: &Supervisor, notice: &str, settings: &Settings, size: (usize
     if hardware::available() {
         keys.extend([("H", "Hardware report"), ("D", "Watch displays")]);
     }
+    page.foot.keys(&keys);
     let entry = &entries[*current];
     let (detail, next) = if entry.missing.is_empty() {
         let detail = format!("{} is ready to start.", entry.app.name);
-        (detail, "Press Enter to start")
+        (detail, "Start")
     } else {
         let detail = format!("Missing packages: {}", entry.missing.join(", "));
-        (detail, "Press Enter to check again")
+        (detail, "Check again")
     };
-    page.foot.keys(&keys, next);
+    page.foot.steps(None, Some(("Enter", next)), &[]);
 
     let name = page.width().saturating_sub(34);
     let columns = |marker: &str, title: &str, version: &str, state: &str| {

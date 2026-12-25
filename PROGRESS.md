@@ -770,3 +770,17 @@ The automated run did not pass. Tesseract read “Wireshark” as “Uireshark�
 **On the PC** — The image started on the HP ProDesk 600 G3 in a short [third run](docs/hardware/h01-2026-12-25.md#third-run-with-softwareoss-own-image), 23.0 s after Ventoy's menu and without any text before the start screen. Its hardware report passed.
 
 **Gaps** — The PC has not run the applications, the menu or safe graphics from this image. Its screen is black for 5.4 s before the start screen. Guests render in software. The loader for 32-bit firmware was built but not started. An installed disk still starts without a picture. Compiled-in version names stay, see the [ADR](docs/adr/0012.md#names-that-stay). See the [handoff](docs/handoffs/H01-own-image.md).
+
+## U01 · One rule for the keys · Opus
+
+**25 December 2026** on `live/keys` from `5dea4c2`. After the third run the maintainer found the bracketed box beside the other keys out of place and asked for one arrangement on every screen. No second person has reviewed this.
+
+- **Rule** — [ADR 0013](docs/adr/0013.md): in the last row Esc leaves on the left, Enter goes on in the middle, and the arrows turn pages on the right. The other keys stand right above. A key that does nothing right now is not shown.
+- **Start screen** — `Enter Start` in the look of the other keys. After an error Enter tries again.
+- **Hardware report** — The arrow keys turn the pages and Esc leaves. The number of the page is in the title.
+- **Software list** — The space bar chooses and Enter continues, with the highlighted application if none was chosen. It is still a trial without a source of software.
+- **Restart prompts** — The start file and the recovery program show their key in the same look.
+
+**Tests** — All parts of `make check` and the independent checks passed. An image built from this branch, `7a3c5805…`, passed every guest test: the start with its eight cases, the start screen's keys and the report, the window buttons, 20 switches between Blender and Wireshark, two installations, nine recovery cases and a start through Ventoy. In a guest with a small screen the first page of the report showed only "Next page" and the last one only "Previous page".
+
+**Gaps** — The software list is not in an image yet. The real PC is not needed for this change. See the [handoff](docs/handoffs/U01-keys.md).
