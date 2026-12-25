@@ -32,7 +32,7 @@ The screen follows the [Fedora example](https://discussion.fedoraproject.org/t/f
 - **Ready caches, built.** A live system forgets its last start, so systemd took every start for the first one after an update. It opened 886 library files to build a cache that the image already had, byte for byte the same. The image now marks this cache and the log catalog as current.
 - **Picture in place of the checks, built.** The first entry also has `quiet splash`. Errors still appear. The entry "SoftwareOS with messages" shows everything.
 - **PC maker's logo, built.** It comes from the PC's own firmware, through the ACPI table BGRT. SoftwareOS ships no logo of another company. The test PC has one from HP. A PC without one shows the SoftwareOS emblem in its place.
-- **Boot menu.** It waits 5 seconds in place of Archiso's 15 and still comes before the picture. Next, hide it, wait 3 seconds and open it with Esc.
+- **Boot menu, built.** It is hidden. The first entry starts after 3 seconds in place of Archiso's 15, and Esc opens the menu before that. The PC maker's logo stays on the screen from the firmware to the picture. If the kernel cannot be read, the loader says so and then shows the menu.
 - **Cost.** Plymouth is one package, a download of 1.1 MB, and the start file grows by 0.7 MB. The picture adds 0.06 seconds with a drive as slow as the USB stick. It ends before the first application starts.
 
 | What happens | What the screen shows |
@@ -151,7 +151,7 @@ Arch's name stays in package names, licenses, `ID_LIKE=arch`, which programs rea
 
 [ADR 0006](../adr/0006.md) keeps the network off and asks for a separate review before that changes. The proposal keeps its idea: nothing connects until a person asks for it, and nothing can connect to the PC.
 
-1. **Connect.** A cable needs no settings, and its parts are already in the image. Wi-Fi shows a list of names and asks for the password.
+1. **Connect.** A cable needs no settings, and its parts are already in the image. Wi-Fi shows a list of names, strongest first, and asks for the password of the chosen one. The screen then says that it connects, or why it could not: a wrong password, no answer from the router or no internet behind it. On the USB stick the password stays in memory and is gone after shutdown. An installed disk needs a place for it that only the system can read.
 2. **Choose.** One primary application is required. More are optional.
 3. **Check.** The total download and the space are shown before anything starts.
 4. **Download.** It can be stopped and continued.
@@ -195,7 +195,7 @@ Until then every new part has to pay for itself. Network, Flatpak and the start 
 
 | Order | Ticket | Result | Needs |
 | --- | --- | --- | --- |
-| 1 | New, B03 | Fast and quiet start. Built except for the hidden menu. The same image has the repaired window buttons, so one more run on the PC can also close H01. | The second run on the test PC |
+| 1 | New, B03 | Fast and quiet start, built. The same image has the repaired window buttons, so one more run on the PC can also close H01. | The second run on the test PC |
 | 2 | F01, moved forward | Measured decision on Flatpak | Flatpak, 36 MB. Both applications with their libraries, 1.4 GB. GIMP for the check of its rights, 0.5 GB. |
 | 3 | New, N01 | Network on request | H01's PC and its Wi-Fi stick |
 | 4 | New, C02 | A source for the software list, the first start and the ISO without applications | 2 and 3 |
