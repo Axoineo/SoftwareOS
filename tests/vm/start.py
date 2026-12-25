@@ -95,17 +95,32 @@ class Guest:
     def press(self, *names):
         apps.press(self.monitor, *names)
 
-    def serial(self, text, timeout):
+    def serial(self, text, timeout, *keys):
+        """Wait until the serial port says this. Press the keys again and again until then."""
         deadline = time.monotonic() + timeout
         while text not in (self.folder / "serial.log").read_bytes():
             if time.monotonic() >= deadline or self.proc.poll() is not None:
-                raise TimeoutError("the boot menu never appeared")
+                raise TimeoutError(f"the serial port never said {text.decode()}")
+            if keys:
+                self.press(*keys)
             time.sleep(0.1)
 
-    def start(self, options="", down=0):
-        """Start an entry of the boot menu as it is, or the first one with more kernel options."""
-        self.serial(MENU, self.timeout // 4)
+    def menu(self):
+        """Open the hidden menu as a person does, with Esc more than once. It must stay open."""
+        self.serial(MENU, 15, "esc")
+        for _ in range(2):
+            self.press("esc")
         time.sleep(boot.SCREEN_DELAY)
+        if b"grub>" in (self.folder / "serial.log").read_bytes():
+            raise RuntimeError("Esc leaves the boot menu for a command line")
+
+    def start(self, options="", down=0):
+        """Let the first entry start by itself, or pick another one or more kernel options."""
+        self.serial(boot.LOADER, self.timeout // 4)
+        self.begin = time.monotonic()
+        if not options and not down:
+            return
+        self.menu()
         for _ in range(down):
             self.press("down")
         if options:
@@ -180,7 +195,15 @@ def finish(guest):
 
 
 def normal(guest):
+    """Nobody presses a key. The PC maker's logo stays from the firmware to the picture."""
     guest.start()
+    deadline = time.monotonic() + guest.timeout
+    while (screen := guest.look())[0] != "picture":
+        if not any(screen[1]):
+            raise RuntimeError("the firmware's logo goes away before the picture")
+        if time.monotonic() >= deadline:
+            raise TimeoutError("no picture")
+        time.sleep(0.1)
     maker = guest.picture()
     if not any(maker) or BLUE in maker:
         raise RuntimeError("the firmware's logo is missing")

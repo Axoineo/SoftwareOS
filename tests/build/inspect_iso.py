@@ -18,6 +18,7 @@ import image
 from resolve import LOCK, PROFILE, ROOT
 
 BOOT_MENU = "boot/grub/grub.cfg"
+LOADERS = "EFI/BOOT/BOOTx64.EFI", "EFI/BOOT/BOOTIA32.EFI"
 
 
 def check_repository(folder, packages):
@@ -111,6 +112,14 @@ def main_archive(data):
     raise ValueError("unexpected initramfs layout")
 
 
+def check_loaders(iso):
+    """build/worker.sh explains why the loaders must not use configfile."""
+    for name in LOADERS:
+        loader = subprocess.check_output(["bsdtar", "-xOf", iso, name])
+        if f'\n    source "(${{ARCHISO_HINT}})/{BOOT_MENU}"\n'.encode() not in loader:
+            raise ValueError(f"{name} does not load the boot menu with source")
+
+
 def check_security(iso, filesystem, folder):
     fixtures = iso.parent / "fixtures.sha256"
     hardware = iso.name.startswith("softwareos-hardware-test-")
@@ -149,7 +158,8 @@ def inspect(folder):
         raise ValueError("saved inventory differs from ISO")
     check_repository(folder, packages)
     check_overlay(iso)
-    print(f"{iso.name} passed inventory, repository, live root and security checks")
+    check_loaders(iso)
+    print(f"{iso.name} passed inventory, repository, live root, loader and security checks")
 
 
 if __name__ == "__main__":

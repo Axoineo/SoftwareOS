@@ -80,22 +80,31 @@ class BaselineTests(unittest.TestCase):
         self.assertNotIn("-kernel", args)
 
     def test_success_and_failure_evidence(self):
-        media = self.root / "test.iso"
-        media.write_bytes(b"offline fixture")
+        media = {name: self.root / f"{name}.iso" for name in ("archlinux-test", "softwareos-test")}
+        for path in media.values():
+            path.write_bytes(b"offline fixture")
         rom, nvram = self.root / "code", self.root / "template"
         rom.write_bytes(bytes(3653632))
         nvram.write_bytes(bytes(540672))
-        args = Namespace(
-            iso=media, sha256=boot.digest(media), code=rom, vars=nvram, accel="tcg", timeout=3
-        )
+        checksum = boot.digest(media["softwareos-test"])
+
+        def run(name):
+            boot.run(Namespace(iso=media[name], sha256=checksum, code=rom, vars=nvram, accel="tcg",
+                               timeout=3))
+
         # Simulate the guest's side of the serial channel with ordinary pipes.
         guest = """
 import sys
 def send(data):
     sys.stdout.buffer.write(data)
     sys.stdout.buffer.flush()
+send(loader)
+key = sys.stdin.buffer.read(1) if hidden else b''
+assert key == (b'\\x1b' if hidden else b'')
 send(menu)
-assert sys.stdin.buffer.read(1) == b'e'
+while (key := sys.stdin.buffer.read(1)) == b'\\x1b' and hidden:
+    pass
+assert key == b'e'
 send(entry)
 assert sys.stdin.buffer.read(len(edit)) == edit
 send(b'Linux version 7.3.8\\n' + issue + b'\\r\\nhost login: ')
@@ -107,18 +116,20 @@ send(b'Linux version 7.3.8\\n' + issue + b'\\r\\nhost login: ')
             patch.object(boot, "KEY_DELAY", 0),
             patch.object(boot, "SCREEN_DELAY", 0),
         ):
-            for system, issue in (("Arch Linux", b"Arch Linux 7.3.8 (ttyS0)"),
-                                  ("SoftwareOS", b"SoftwareOS (ttyS0)")):
+            # Only the menu of SoftwareOS is hidden. Esc would leave the other one.
+            for name, system, issue in (("archlinux-test", "Arch Linux", b"Arch Linux 7.3.8 (ttyS0)"),
+                                        ("softwareos-test", "SoftwareOS", b"SoftwareOS (ttyS0)")):
                 menu, entry, _ = boot.MENUS[system]
                 command.return_value = [
                     sys.executable, "-c", f"menu, entry, issue = {menu!r}, {entry!r}, {issue!r}\n"
+                    f"loader, hidden = {boot.LOADER!r}, {system == 'SoftwareOS'}\n"
                     f"edit = {boot.edit(system)!r}\n" + guest
                 ]
-                boot.run(args)
+                run(name)
             command.return_value = [sys.executable, "-c", "print('Kernel panic')"]
             with self.assertRaises(RuntimeError):
-                boot.run(args)
-        reports = [json.loads(p.read_text()) for p in self.root.glob("out/b01/run-*/report.json")]
+                run("softwareos-test")
+        reports = [json.loads(p.read_text()) for p in self.root.glob("out/b0?/run-*/report.json")]
         self.assertCountEqual([r["status"] for r in reports], ["passed", "passed", "failed"])
         self.assertCountEqual([r.get("system") for r in reports], ["Arch Linux", "SoftwareOS", None])
         self.assertEqual(nvram.read_bytes(), bytes(540672))

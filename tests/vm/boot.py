@@ -107,6 +107,8 @@ MENUS = {
     "Arch Linux": (b"Arch Linux (x86_64, UEFI)", b"linux /arch/boot/x86_64/vmlinuz-linux", 3),
     "SoftwareOS": (b"SoftwareOS with messages", b"start quiet splash copytoram=n", 2),
 }
+# The firmware prints this when it starts the loader. SoftwareOS then shows no menu until Esc.
+LOADER = b"BdsDxe: starting"
 KEY_DELAY = 0.08
 SCREEN_DELAY = 0.5
 # The menus use the serial port, but the kernel does not without these options.
@@ -124,10 +126,11 @@ def edit(system, options=b""):
     return b"\x0e" * MENUS[system][2] + b"\x05" + CONSOLE + options + b"\x18"
 
 
-def observe(proc, log, timeout, options=b"", goal=None, fatal=FATAL, menu_timeout=None):
+def observe(proc, log, timeout, options=b"", goal=None, fatal=FATAL, menu_timeout=None, hidden=True):
     """Drive GRUB over COM1, keeping one deadline even if the guest goes silent.
 
-    Append kernel options for this boot and wait for goal instead of the serial login.
+    Append kernel options for this boot and wait for goal instead of the serial login. Open a
+    hidden menu with Esc. In the visible menu of stock Archiso that key would leave for a prompt.
     """
     started = time.monotonic()
     deadline = started + min(timeout, menu_timeout or timeout)
@@ -144,7 +147,7 @@ def observe(proc, log, timeout, options=b"", goal=None, fatal=FATAL, menu_timeou
                     proc.stdin.write(keys[:1])
                     proc.stdin.flush()
                     keys = keys[1:]
-                    next_key = time.monotonic() + KEY_DELAY
+                    next_key = time.monotonic() + (SCREEN_DELAY if stage == "UEFI menu" else KEY_DELAY)
                 if keys:
                     remaining = min(remaining, max(0, next_key - time.monotonic()))
             if not selector.select(remaining):
@@ -159,6 +162,9 @@ def observe(proc, log, timeout, options=b"", goal=None, fatal=FATAL, menu_timeou
             if stage == "UEFI menu":
                 system = next((name for name, menu in MENUS.items() if menu[0] in tail), None)
                 if not system:
+                    if hidden and not keys and LOADER in tail:
+                        # GRUB can miss the first key, so repeat it until the menu shows.
+                        keys, next_key = b"\x1b" * 60, time.monotonic() + SCREEN_DELAY
                     continue
                 stage, keys, tail = "GRUB editor", b"e", b""
                 deadline = started + timeout
@@ -184,7 +190,8 @@ def run(args):
     iso = Path(args.iso).resolve()
     checksum = verify_iso(iso, args.sha256)
     rom, template = firmware(args.code, args.vars)
-    root = Path("out/b02" if iso.name.startswith("softwareos-") else "out/b01").resolve()
+    ours = iso.name.startswith("softwareos-")
+    root = Path("out/b02" if ours else "out/b01").resolve()
     root.mkdir(parents=True, exist_ok=True)
     folder = Path(tempfile.mkdtemp(prefix="run-", dir=root))
     print(f"VM evidence: {folder}", flush=True)
@@ -204,7 +211,7 @@ def run(args):
         with (folder / "serial.log").open("wb", buffering=0) as log, (folder / "qemu.log").open("wb") as errors:
             with subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=errors) as proc:
                 try:
-                    report["system"] = observe(proc, log, args.timeout)
+                    report["system"] = observe(proc, log, args.timeout, hidden=ours)
                     report["grub_input_hex"] = (b"e" + edit(report["system"])).hex()
                     report["status"] = "passed"
                 finally:

@@ -9,6 +9,7 @@ import tempfile
 import unittest
 from unittest.mock import Mock, patch
 
+import boot
 import start
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -67,9 +68,12 @@ class StageTests(unittest.TestCase):
         guest = start.Guest.__new__(start.Guest)
         guest.folder, guest.timeout = Path(self.enterContext(tempfile.TemporaryDirectory())), 1
         guest.stages, guest.last, guest.begin = [], None, 0
-        guest.request, guest.keep, guest.text = Mock(), Mock(), Mock()
+        guest.request, guest.keep, guest.text, guest.press = Mock(), Mock(), Mock(), Mock()
+        guest.proc = Mock(**{"poll.return_value": None})
         (guest.folder / "screen.ppm").touch()
-        kinds = iter([(name, b"", b"") for name in screens.split()])
+        (guest.folder / "serial.log").write_bytes(boot.LOADER)
+        # A name with a star stands for a screen that shows the PC maker's logo.
+        kinds = iter([(name.strip("*"), WHITE if "*" in name else b"", b"") for name in screens.split()])
         self.enterContext(patch.object(start, "kind", lambda _: next(kinds)))
         self.enterContext(patch.object(start.time, "sleep"))
         return guest
@@ -84,6 +88,34 @@ class StageTests(unittest.TestCase):
         guest = self.guest("text text picture picture text text black black selector selector")
         with self.assertRaisesRegex(RuntimeError, "between the picture and the start screen"):
             start.finish(guest)
+
+
+    def test_the_makers_logo_must_stay_until_the_picture(self):
+        with patch.object(start.Guest, "picture", return_value=WHITE), patch.object(start, "finish"):
+            start.normal(self.guest("text* text* picture* picture*"))
+            with self.assertRaisesRegex(RuntimeError, "goes away before the picture"):
+                start.normal(self.guest("text* text* black black picture* picture*"))
+
+    def test_the_hidden_menu_opens_with_esc_and_stays_open(self):
+        for answer, error in ((start.MENU, None), (start.MENU + b" grub>", "for a command line")):
+            guest = self.guest("")
+            log = guest.folder / "serial.log"
+            # The first key is lost, the second one opens the menu.
+            guest.press.side_effect = lambda *_: guest.press.call_count == 2 and log.write_bytes(
+                boot.LOADER + answer)
+            with self.subTest(answer=answer):
+                if error:
+                    with self.assertRaisesRegex(RuntimeError, error):
+                        guest.start(down=1)
+                else:
+                    guest.start(down=1)
+                    self.assertEqual([call.args for call in guest.press.call_args_list],
+                                     [("esc",)] * 4 + [("down",), ("ret",)])
+
+    def test_the_first_entry_starts_without_a_key(self):
+        guest = self.guest("")
+        guest.start()
+        guest.press.assert_not_called()
 
 
 class CaseTests(unittest.TestCase):

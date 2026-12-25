@@ -108,7 +108,7 @@ class ClosureTests(unittest.TestCase):
 
     def test_first_start_entry_is_quiet_and_leaves_the_memory_free(self):
         menu = (resolve.PROFILE / "grub/grub.cfg").read_text()
-        self.assertIn("\nset default=0\n", menu)
+        self.assertIn("\nset default=0\nset timeout=3\nset timeout_style=hidden\n", menu)
         entries = re.findall(r'^menuentry "(.*?)" \{\n    (.*?)\n\}$', menu, re.M)
         without = "start plymouth.enable=0 disablehooks=plymouth"
         self.assertEqual(entries[:3], [("SoftwareOS", "start quiet splash copytoram=n"),

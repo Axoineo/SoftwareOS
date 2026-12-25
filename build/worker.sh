@@ -25,10 +25,14 @@ gpgv --keyring /work/out/repository.gpg softwareos.db.tar.gz.sig softwareos.db.t
 cp softwareos.db.tar.gz{,.sig} /work/out/
 unset GNUPGHOME
 
-# pacstrap normally picks devtmpfs for UID 0. Use its user-namespace mounts
-# here too. This edits only the unpacked builder, never the signed packages.
+# These two edits change only the unpacked builder, never the signed packages.
+# pacstrap normally picks devtmpfs for UID 0. Use its user-namespace mounts here too.
 grep -qx '  setup=chroot_setup' /usr/bin/pacstrap
 sed -i 's/^  setup=chroot_setup$/  setup=unshare_setup/' /usr/bin/pacstrap
+# GRUB's configfile clears the PC maker's logo, and a second Esc leaves its menu for a
+# command line. With source the logo stays until the start picture, and the menu open.
+grep -qFx '    configfile "(${ARCHISO_HINT})/boot/grub/grub.cfg"' /usr/bin/mkarchiso
+sed -i 's|^    configfile \("(${ARCHISO_HINT})/boot/grub/grub.cfg"\)$|    source \1|' /usr/bin/mkarchiso
 
 cd /work
 export SOURCE_DATE_EPOCH="$1"
