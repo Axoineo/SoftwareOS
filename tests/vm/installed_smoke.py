@@ -167,7 +167,7 @@ class Home:
 
 @contextmanager
 def redirected(home):
-    """Let the live suite's drivers use this home instead of the Archiso overlay disk."""
+    """Let the live suite's drivers use this home instead of the disk for changes."""
     live = apps.present, apps.read_back, wireshark.FIXTURE
     apps.present, apps.read_back = home.present, home.read_back
     wireshark.FIXTURE = ROOM + wireshark.FIXTURE

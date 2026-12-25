@@ -17,7 +17,7 @@ python3 -I -B tools/compare_inventory.py --lock ARTIFACTS/arch-x86_64.json \
     live=ARTIFACTS/pkglist.x86_64.txt installed=SAVED/installed.txt \
     --build out/d01/build-XXXX/build.json --sums ARTIFACTS/SHA256SUMS
 python3 -I -B tools/compare_inventory.py live=A/pkglist.x86_64.txt other=B/pkglist.x86_64.txt
-python3 -I -B tools/compare_inventory.py --json --lock locks/arch-x86_64.json db=COPY/usr/lib/sysimage/pacman
+python3 -I -B tools/compare_inventory.py --json --lock locks/arch-x86_64.json db=UNPACKED_DATABASE
 ```
 
 Each inventory is `LABEL=PATH`. A label is a letter followed by up to 31 letters, digits, `.`, `_` or `-`. `lock` is reserved.
@@ -105,7 +105,7 @@ These follow from the current code. Each is either excluded by design or would b
 | Lock build-only packages | Absent from every inventory | The 10 `live: false` packages on `62e2243` (`archiso`, `grub`, `erofs-utils` and others) build the image but are not installed in it. One that appears is reported as `build-only-package`. |
 | D01 installed database against the live list | Identical | `build/installed.py` extracts the verified live root and changes files only. It adds or removes no packages. |
 | Files changed by D01 | Not compared | D01 removes `selector.conf` and the archiso initramfs drop-in, empties `machine-id`, writes `fstab`, adds the storage check or the state scripts and, in login mode, replaces `/usr/bin/softwareos-selector` from `target/release`. None of these change a package name or version. File integrity needs a separate check, such as `pacman -Qkk` in a guest. |
-| Database location | Moved, same content | D01 moves `var/lib/pacman` to `usr/lib/sysimage/pacman`. `var/lib/pacman` becomes a symbolic link, or in login mode an empty folder with a read-only bind mount. Point the tool at a copy of `usr/lib/sysimage/pacman`, or save `pacman -Q` output. A copy that keeps the link at `var/lib/pacman` is refused as `not-regular-file`. |
+| Database location | Since 25 December only a package list, see [ADR 0012](../adr/0012.md). Before: moved, same content | D01 moved `var/lib/pacman` to `usr/lib/sysimage/pacman`. `var/lib/pacman` becomes a symbolic link, or in login mode an empty folder with a read-only bind mount. Point the tool at a copy of `usr/lib/sysimage/pacman`, or save `pacman -Q` output. A copy that keeps the link at `var/lib/pacman` is refused as `not-regular-file`. |
 | Order | Ignored | B02's `--compare` checks listings byte for byte, so two builds with the same packages in another order fail there. This tool notes `order-differs` and still compares the sets. |
 | Line endings | LF only | `build/image.py` uses `splitlines()`, which also accepts CR LF and other separators. This tool reports such lines as `malformed-entry`, because `pacman -Q` and mkarchiso never write them. |
 
@@ -135,7 +135,7 @@ These follow from the current code. Each is either excluded by design or would b
 Run this after D02, D03 and H01 pass, on the candidate that will be documented:
 
 1. Keep B02's `pkglist.x86_64.txt`, `arch-x86_64.json` and `SHA256SUMS` from the build that made the ISO.
-2. In a disposable guest booted from the installed disk, save `pacman -Q` output, or copy `usr/lib/sysimage/pacman` from the installed root without following links.
+2. In a disposable guest booted from the installed disk, copy `usr/share/softwareos/packages` from the installed root without following links.
 3. Run `tools/compare_inventory.py --lock ARTIFACTS/arch-x86_64.json live=ARTIFACTS/pkglist.x86_64.txt installed=SAVED --build BUILD/build.json --sums ARTIFACTS/SHA256SUMS`. Any result other than `MATCH` blocks qualification until explained.
 
 ## State and review

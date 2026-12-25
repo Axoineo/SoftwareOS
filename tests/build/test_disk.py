@@ -105,8 +105,7 @@ class DiskTests(unittest.TestCase):
             units = etc / "systemd/system"
             login = units / "getty@tty1.service.d/selector.conf"
             enabled = units / "getty.target.wants/getty@tty1.service"
-            live = etc / "mkinitcpio.conf.d/archiso.conf"
-            for path in (login, enabled, live):
+            for path in (login, enabled):
                 path.parent.mkdir(parents=True)
                 path.touch()
             (units / "multi-user.target.wants").mkdir()
@@ -115,7 +114,7 @@ class DiskTests(unittest.TestCase):
             (etc / "shadow").write_text("root:!:\nlive:!:\n")
             with patch.object(installed, "live_manifests", return_value=[]):
                 installed.configure(root, self.parts)
-            for path in (login, enabled, live):
+            for path in (login, enabled):
                 self.assertFalse(path.exists())
             for name in ("getty@", "serial-getty@", "console-getty"):
                 self.assertEqual((units / f"{name}.service").readlink(), Path("/dev/null"))

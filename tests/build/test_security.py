@@ -15,7 +15,9 @@ import audit_live
 import image
 import inspect_iso
 
-OVERLAY = image.PROFILE / "airootfs"
+SYSTEM = image.PROFILE / "system"
+START_HOOK = image.PROFILE / "start/hooks" / audit_live.START_HOOK
+DROP_PRIVILEGES = image.ROOT / "build/drop-privileges.sh"
 KEY = "-----BEGIN OPENSSH PRIVATE KEY-----\n" + "A" * 70 + "\n"
 
 
@@ -23,26 +25,14 @@ class LiveRootTests(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
-        # The checkout may be group-writable. Images get explicit modes from the builder.
-        self.addCleanup(os.umask, os.umask(0o022))
-        profile = Path(tmp.name)
-        self.root = profile / "airootfs"
-        shutil.copytree(OVERLAY, self.root, symlinks=True, copy_function=shutil.copyfile,
-                        ignore=shutil.ignore_patterns("*.license"))
-        for folder in [self.root, *(p for p in self.root.rglob("*") if p.is_dir())]:
-            folder.chmod(0o755)
-        for folder, names in (("system", image.MASKED_UNITS),
-                              ("system-generators", image.MASKED_GENERATORS)):
-            (self.root / "etc/systemd" / folder).mkdir(exist_ok=True)
-            for name in names:
-                (self.root / "etc/systemd" / folder / name).symlink_to("/dev/null")
-        (profile / "profiledef.sh").touch()
+        programs = Path(tmp.name)
+        self.root = programs / "system"
+        image.prepare(self.root)
         for name in image.SESSION_PROGRAMS:
-            (profile / name).write_bytes(b"program")
-        image.install_session(profile, profile)
+            (programs / name).write_bytes(b"program")
+        image.install_session(self.root, programs)
+        image.set_modes(self.root)
         self.write("etc/machine-id", "uninitialized\n")
-        for name in ("shadow", "gshadow"):
-            (self.root / "etc" / name).chmod(0o400)
 
     def write(self, name, text="", mode=0o644):
         path = self.root / name
@@ -73,8 +63,31 @@ class LiveRootTests(unittest.TestCase):
         problems = self.audit()
         self.assertTrue(any(expected in p for p in problems), f"{expected!r} not in {problems}")
 
-    def test_the_reviewed_overlay_passes(self):
+    def test_the_reviewed_files_pass(self):
         self.assertEqual(self.audit(), [])
+
+    def test_another_systems_name_fails_in_texts_and_file_names(self):
+        self.write("usr/share/licenses/tool/README", "Copyright Arch Linux developers\n")
+        self.write("usr/share/blender/9.9/scripts/modules/_bpy_internal/platform/freedesktop.py",
+                   "# https://wiki.archlinux.org/title/XDG_Base_Directory\n")
+        self.write("usr/lib/tool.so", "\0built on archlinux\0")
+        self.write("usr/share/tool/notes.txt", "arch=x86_64 for Linux, archive, searching\n")
+        self.assertEqual(self.audit(), [])
+        for name, text in (("etc/tool.conf", "# see bugs.archlinux.org\n"),
+                           ("usr/share/tool/entry.conf", "title Arch Linux\n"),
+                           ("usr/lib/tool/EXTERNALLY-MANAGED", "try 'pacman -S\n    tool'\n"),
+                           ("opt/tool/start", "mount /run/archiso/bootmnt\n")):
+            with self.subTest(name=name):
+                path = self.write(name, text)
+                self.rejects(f"another system's name in {name}")
+                path.unlink()
+        for name in ("usr/share/icons/archlinux-logo.png", "usr/lib/tmpfiles.d/arch.conf"):
+            self.write(name, "\0")
+            self.rejects(f"another system's name in the file name {name}")
+        name = "usr/lib/systemd/system/archlinux-keyring.timer"
+        self.write(name).unlink()
+        (self.root / name).symlink_to("/dev/null")
+        self.rejects(f"another system's name in the file name {name}")
 
     def test_caches_need_a_current_mark(self):
         marks = [self.write(f"{folder}/.updated") for folder in ("etc", "var")]
@@ -165,6 +178,8 @@ class LiveRootTests(unittest.TestCase):
         self.rejects("emergency mode does not use")
         shutil.rmtree(self.root / "etc/systemd/system/rescue.service.d")
         self.rejects("rescue mode does not use")
+        (self.root / "usr/lib/softwareos/recovery").chmod(0o644)
+        self.rejects("the restart prompt is not a program")
 
     def test_privileged_programs_and_writable_system_files_fail(self):
         for mode, expected in [(0o4755, "set-ID program"), (0o2755, "set-ID program"),
@@ -203,15 +218,13 @@ class LiveRootTests(unittest.TestCase):
         for name, text in [
             ("etc/ssh/ssh_host_ed25519_key", "x"), ("home/live/.ssh/authorized_keys", "x"),
             ("usr/share/notes.txt", KEY), ("etc/credstore/login.noauth", "yes"),
-            ("etc/pacman.d/gnupg/pubring.gpg", "x"), ("home/live/.bash_history", "x"),
+            ("home/live/.bash_history", "x"),
             ("etc/machine-id", "0123456789abcdef0123456789abcdef\n"),
         ]:
             with self.subTest(name=name):
                 path = self.write(name, text)
                 self.assertTrue(self.audit())
                 path.unlink()
-                if name.startswith("etc/pacman.d/gnupg"):
-                    path.parent.rmdir()
                 if name == "etc/machine-id":
                     self.write(name, "uninitialized\n")
                 self.assertEqual(self.audit(), [])
@@ -223,25 +236,31 @@ class RecoveryTests(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name)
 
-    def test_initramfs_needs_the_hook_before_all_others(self):
-        hook = self.root / "hooks/softwareos-recovery"
+    def problems(self):
+        return list(audit_live.start_file(self.root))
+
+    def test_start_file_needs_our_part_before_all_others(self):
+        hook = self.root / "hooks" / audit_live.START_HOOK
         hook.parent.mkdir()
         config = self.root / "config"
-        config.write_text('EARLYHOOKS="softwareos-recovery udev"\nHOOKS="udev archiso"\n')
-        self.assertTrue(list(audit_live.initramfs(self.root)))
-        shutil.copyfile(OVERLAY / "etc/initcpio/hooks/softwareos-recovery", hook)
-        self.assertTrue(list(audit_live.initramfs(self.root)))  # init skips non-executable hooks
+        config.write_text('EARLYHOOKS="softwareos-iso udev"\nHOOKS="udev plymouth"\n')
+        self.assertTrue(self.problems())
+        shutil.copyfile(START_HOOK, hook)
+        self.assertTrue(self.problems())  # init skips parts that are not executable
         hook.chmod(0o755)
-        self.assertEqual(list(audit_live.initramfs(self.root)), [])
-        config.write_text('EARLYHOOKS="udev softwareos-recovery"\n')
-        self.assertTrue(list(audit_live.initramfs(self.root)))
-        config.write_text('EARLYHOOKS="softwareos-recovery"\n')
+        self.assertEqual(self.problems(), [])
+        config.write_text('EARLYHOOKS="udev softwareos-iso"\n')
+        self.assertTrue(self.problems())
+        config.write_text('EARLYHOOKS="softwareos-iso"\n')
         (self.root / "secret.txt").write_text(KEY)
-        self.assertTrue(list(audit_live.initramfs(self.root)))
+        self.assertEqual(self.problems(), ["private key in secret.txt in the start file"])
+        (self.root / "secret.txt").write_text("archisobasedir=")
+        self.assertEqual(self.problems(),
+                         ["another system's name in secret.txt of the start file"])
 
     def test_boot_failure_input_is_never_executed(self):
         marker = self.root / "executed"
-        hook = (OVERLAY / "etc/initcpio/hooks/softwareos-recovery").read_text()
+        hook = START_HOOK.read_text()
         console = self.root / "console"
         console.write_text(f"touch {marker}\n$(touch {marker})\n")
         script = ("launch_interactive_shell() { sh -i; }\nplymouth() { echo picture $*; }\n"
@@ -257,7 +276,7 @@ class RecoveryTests(unittest.TestCase):
 
     def test_service_recovery_names_the_failure_and_only_restarts(self):
         marker = self.root / "executed"
-        text = (OVERLAY / "usr/lib/softwareos/recovery").read_text()
+        text = (SYSTEM / "usr/lib/softwareos/recovery").read_text()
         self.assertIn("exec /usr/bin/systemctl --force reboot", text)
         failed = f"example.service loaded failed failed $(touch {marker}) %s"
         script = f"units() {{ echo '{failed}'; }}\n" + text.replace(
@@ -268,32 +287,27 @@ class RecoveryTests(unittest.TestCase):
         self.assertTrue(result.stdout.endswith("systemctl --force reboot\n"), result)
         self.assertFalse(marker.exists())
 
-    def test_privilege_hook_removes_set_id_bits(self):
-        hook = (OVERLAY / "etc/pacman.d/hooks/90-softwareos-privileges.hook").read_text()
-        command = re.search(r"^Exec = (.*)$", hook, re.M)[1].split()
+    def test_set_id_bits_go_from_any_program(self):
+        if not all(shutil.which(tool) for tool in ("getcap", "setcap")):
+            self.skipTest("needs libcap tools")
         for name, mode in (("usr/a", 0o4755), ("usr/b", 0o2755), ("opt/c", 0o6711), ("usr/d", 0o755)):
             path = self.root / name
             path.parent.mkdir(exist_ok=True)
             path.touch()
             path.chmod(mode)
-        paths = {"/usr": str(self.root / "usr"), "/opt": str(self.root / "opt")}
-        subprocess.run([paths.get(word, word) for word in command], check=True)
+        subprocess.run([DROP_PRIVILEGES, self.root], check=True)
         self.assertEqual([(self.root / n).stat().st_mode & 0o7777
                           for n in ("usr/a", "usr/b", "opt/c", "usr/d")], [0o755, 0o755, 0o711, 0o755])
 
-    def test_capability_hook_covers_every_package(self):
-        hook = (OVERLAY / "etc/pacman.d/hooks/91-softwareos-capabilities.hook").read_text()
-        lines = [s.strip() for s in hook.splitlines() if s.strip() and not s.startswith("#")]
-        self.assertEqual(lines[:lines.index("[Action]")], [
-            "[Trigger]", "Operation = Install", "Operation = Upgrade",
-            "Type = Package", "Target = *"])
-        self.assertIn("When = PostTransaction", lines)
-        self.assertIn("Exec = /usr/lib/softwareos/drop-capabilities", lines)
+    def test_builder_drops_privileges_after_the_packages(self):
+        worker = (image.ROOT / "build/worker.sh").read_text()
+        self.assertLess(worker.index("pacman --sync"), worker.index('/drop-privileges.sh "$system"'))
+        self.assertLess(worker.index('/drop-privileges.sh "$system"'), worker.index("mkfs.erofs"))
 
-    def test_capability_script_removes_them_from_any_program(self):
+    def test_file_capabilities_go_from_any_program(self):
         if not all(shutil.which(tool) for tool in ("unshare", "getcap", "setcap")):
             self.skipTest("needs unshare and libcap tools")
-        # Some CI runners forbid unprivileged user namespaces. The hook test above still runs.
+        # Some CI runners forbid unprivileged user namespaces. The other tests still run.
         if subprocess.run(["unshare", "--map-root-user", "--", "true"],
                           capture_output=True, timeout=10).returncode:
             self.skipTest("this host does not allow unprivileged user namespaces")
@@ -301,13 +315,12 @@ class RecoveryTests(unittest.TestCase):
         for name in names:
             (self.root / name).parent.mkdir(parents=True, exist_ok=True)
             (self.root / name).touch(mode=0o755)
-        script = OVERLAY / "usr/lib/softwareos/drop-capabilities"
         # File capabilities need namespace root. The script removes them from every path.
         result = subprocess.run(
             ["unshare", "--map-root-user", "--", "sh", "-c",
              'for f in "$1/usr/bin/dumpcap" "$1/usr/lib/other app/helper" "$1/opt/vendor/tool"; do'
              ' setcap cap_net_raw,cap_dac_override+ep "$f" || exit 2; done;'
-             ' sh "$2" "$1" && getcap -r "$1"', "sh", str(self.root), str(script)],
+             ' sh "$2" "$1" && getcap -r "$1"', "sh", str(self.root), str(DROP_PRIVILEGES)],
             capture_output=True, text=True, timeout=30)
         if result.returncode == 2:
             self.skipTest("this host cannot set file capabilities in a user namespace")
@@ -317,8 +330,8 @@ class RecoveryTests(unittest.TestCase):
         self.assertNotIn("cap_", result.stdout.replace("removed file capabilities", ""))
 
     def test_boot_entries_cannot_request_a_shell(self):
-        ok = b"linux /sos/boot/x86_64/vmlinuz-linux archisobasedir=sos archisosearchuuid=2026\n"
-        self.assertEqual(list(audit_live.boot_menu(ok + b"initrd /initramfs-linux.img\n")), [])
+        ok = (image.PROFILE / "grub/grub.cfg").read_bytes()
+        self.assertEqual(list(audit_live.boot_menu(ok)), [])
         for option in (b"init=/bin/sh", b"break", b"break=premount", b"systemd.debug_shell",
                        b"systemd.unit=rescue.target", b"SYSTEMD_SULOGIN_FORCE=1", b"single"):
             for prefix in (b"linux /vmlinuz ", b"    start quiet "):
@@ -344,8 +357,8 @@ class StartPictureTests(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         base = Path(tmp.name)
-        shutil.copytree(OVERLAY, base / "airootfs", ignore=shutil.ignore_patterns("*.license"))
-        self.live, self.early = base / "airootfs", base / "early"
+        self.live, self.early = base / "system", base / "early"
+        image.prepare(self.live)
         package = base / "package"
         spinner = package / "usr/share/plymouth/themes/spinner"
         spinner.mkdir(parents=True)
@@ -353,11 +366,11 @@ class StartPictureTests(unittest.TestCase):
                      "entry.png", "lock.png", "watermark.png", "spinner.plymouth"):
             (spinner / name).write_text(f"package {name}")
         subprocess.run(["bsdtar", "-cf", base / "plymouth.tar", "-C", package, "usr"], check=True)
-        image.start_picture(base, base / "plymouth.tar")
+        image.start_picture(self.live, base / "plymouth.tar")
         self.theme = self.live / image.THEME
         for name in (image.THEME, "etc/plymouth"):
             shutil.copytree(self.live / name, self.early / name)
-        (self.early / "config").write_text('HOOKS="udev plymouth archiso"\n')
+        (self.early / "config").write_text('HOOKS="udev plymouth block"\n')
 
     def audit(self):
         return list(audit_live.start_picture(self.live, self.early))
@@ -374,7 +387,7 @@ class StartPictureTests(unittest.TestCase):
             (lambda: (self.theme / "watermark.png").write_text("x"), "is not SoftwareOS's logo"),
             (lambda: (self.theme / "lock.png").unlink(), "has no lock.png"),
             (lambda: (self.early / image.THEME / "entry.png").unlink(), "another start picture"),
-            (lambda: (self.early / "config").write_text('HOOKS="udev archiso"\n'), "does not show"),
+            (lambda: (self.early / "config").write_text('HOOKS="udev block"\n'), "does not show"),
             (lambda: (self.live / "etc/plymouth/plymouthd.conf").write_text(""),
              "plymouthd.conf in the system differs"),
             (lambda: (self.early / "usr/share/plymouth/themes/bgrt").mkdir(), "start theme bgrt"),
@@ -397,7 +410,7 @@ class CommandTests(unittest.TestCase):
             found[path.name] = re.findall(r"Command::new\(([^)]*)\)", source)
         commands = {argument for arguments in found.values() for argument in arguments}
         self.assertEqual(commands, {
-            "PACMAN", '"/usr/bin/kill"', '"/usr/bin/labwc"', '"/usr/bin/loginctl"',
+            '"/usr/bin/kill"', '"/usr/bin/labwc"', '"/usr/bin/loginctl"',
             '"/usr/bin/softwareos-window"', '"/usr/bin/stty"', '"/usr/bin/systemd-run"',
             '"/usr/bin/python3"', "app.executable"})
         # The installed selector can only use the isolated interpreter with the
@@ -408,13 +421,11 @@ class CommandTests(unittest.TestCase):
         self.assertIn('const STORE: &str = "/usr/lib/softwareos/state/preferences.py";', settings)
         self.assertIn('cmd.args(["-IB", STORE, "set"])', settings)
         self.assertIn('cmd.args(["--app", id, "pinned", value])', settings)
-        # Only the session program starts a registry entry, after the installed catalog,
-        # ownership and availability checks. The registry is compiled from reviewed source.
+        # Only the session program starts a registry entry, after the installed catalog and
+        # availability checks. The registry is compiled from reviewed source.
         self.assertEqual([name for name, args in found.items() if "app.executable" in args],
                          ["softwareos-session.rs"])
         session = (image.ROOT / "crates/selector/src/bin/softwareos-session.rs").read_text()
         self.assertIn("softwareos_catalog::load()?", session)
         self.assertIn("if !entry.is_available()", session)
         self.assertLess(session.index("is_available"), session.index("Command::new(app.executable)"))
-        catalog = (image.ROOT / "crates/catalog/src/lib.rs").read_text()
-        self.assertIn('const PACMAN: &str = "/usr/bin/pacman";', catalog)

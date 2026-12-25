@@ -12,9 +12,11 @@
   },
   "archive": "https://archive.archlinux.org/repos/2026/12/16",
   "roots": [
-    "base",
+    "bash",
+    "coreutils",
     "gtk3",
     "labwc",
+    "licenses",
     "linux",
     "linux-firmware-amdgpu",
     "linux-firmware-intel",
@@ -23,20 +25,28 @@
     "vulkan-intel",
     "vulkan-nouveau",
     "vulkan-radeon",
-    "mkinitcpio",
-    "mkinitcpio-archiso",
     "plymouth",
-    "pv",
     "python",
+    "shadow",
+    "systemd",
+    "systemd-sysvcompat",
     "ttf-dejavu",
+    "util-linux",
     "blender",
     "libdecor",
     "wireshark-cli",
     "wireshark-qt"
   ],
   "builder": [
-    "archiso",
-    "grub"
+    "archlinux-keyring",
+    "dosfstools",
+    "erofs-utils",
+    "grub",
+    "libisoburn",
+    "mkinitcpio",
+    "mtools",
+    "pacman",
+    "plymouth"
   ],
   "packages": [
     {
@@ -52,7 +62,8 @@
       "licenses": [
         "LGPL-2.1-or-later AND GPL-2.0-or-later"
       ],
-      "live": true
+      "live": true,
+      "tool": true
     },
     {
       "name": "adwaita-cursors",
@@ -67,7 +78,8 @@
       "licenses": [
         "CC-BY-SA-3.0 OR LGPL-3.0-only"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "adwaita-fonts",
@@ -82,7 +94,8 @@
       "licenses": [
         "OFL-1.1"
       ],
-      "live": true
+      "live": true,
+      "tool": true
     },
     {
       "name": "adwaita-icon-theme",
@@ -97,7 +110,8 @@
       "licenses": [
         "CC-BY-SA-3.0 OR LGPL-3.0-only"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "adwaita-icon-theme-legacy",
@@ -112,7 +126,8 @@
       "licenses": [
         "CC-BY-SA-3.0 OR LGPL-3.0-only"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "alembic",
@@ -127,7 +142,8 @@
       "licenses": [
         "BSD-3-Clause"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "alsa-lib",
@@ -142,7 +158,8 @@
       "licenses": [
         "LGPL-2.1-or-later"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "alsa-topology-conf",
@@ -157,7 +174,8 @@
       "licenses": [
         "BSD"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "alsa-ucm-conf",
@@ -172,7 +190,8 @@
       "licenses": [
         "BSD-3-Clause"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "aom",
@@ -187,37 +206,8 @@
       "licenses": [
         "BSD-3-Clause"
       ],
-      "live": true
-    },
-    {
-      "name": "arch-install-scripts",
-      "version": "32-1",
-      "base": "arch-install-scripts",
-      "arch": "any",
-      "repo": "extra",
-      "filename": "arch-install-scripts-32-1-any.pkg.tar.zst",
-      "sha256": "d745827520f46f558cf4767d746cbcddd258ffc6e6151a0a3bc56e21f78dd8dc",
-      "signer": "E499C79F53C96A54E572FEE1C06086337C50773E",
-      "signature_sha256": "919cbb07fa4accd4d9b2d9f59313afc84fd9d4410e95ea59b34f1dbcb1731e35",
-      "licenses": [
-        "GPL-2.0-only"
-      ],
-      "live": false
-    },
-    {
-      "name": "archiso",
-      "version": "92-1",
-      "base": "archiso",
-      "arch": "any",
-      "repo": "extra",
-      "filename": "archiso-92-1-any.pkg.tar.zst",
-      "sha256": "a79f7a3a3032295e9d041c759e47ee4324166aa4c1cf19a4c3e5550ade5312e2",
-      "signer": "62CC73F884E52957B2FDD8839B7A287D9A2EC608",
-      "signature_sha256": "eea96c020f0f29ae49b205e2808e5e89f9d7bfe4b36be534e8c98c443228f3ca",
-      "licenses": [
-        "GPL-3.0-or-later"
-      ],
-      "live": false
+      "live": true,
+      "tool": false
     },
     {
       "name": "archlinux-keyring",
@@ -232,7 +222,8 @@
       "licenses": [
         "GPL-3.0-or-later"
       ],
-      "live": true
+      "live": false,
+      "tool": true
     },
     {
       "name": "at-spi2-core",
@@ -247,7 +238,8 @@
       "licenses": [
         "LGPL-2.1-or-later"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "attr",
@@ -262,7 +254,8 @@
       "licenses": [
         "LGPL-2.1-or-later AND GPL-2.0-or-later"
       ],
-      "live": true
+      "live": true,
+      "tool": true
     },
     {
       "name": "audit",
@@ -278,7 +271,8 @@
         "GPL-2.0-or-later",
         "LGPL-2.0-or-later"
       ],
-      "live": true
+      "live": true,
+      "tool": true
     },
     {
       "name": "avahi",
@@ -293,22 +287,8 @@
       "licenses": [
         "LGPL-2.1-or-later"
       ],
-      "live": true
-    },
-    {
-      "name": "base",
-      "version": "3-3",
-      "base": "base",
-      "arch": "any",
-      "repo": "core",
-      "filename": "base-3-3-any.pkg.tar.zst",
-      "sha256": "e144d83f03b1a003d31bf9c83990bfe0a503bb7bd8721dee88d72c74606acd37",
-      "signer": "83BC8889351B5DEBBB68416EB8AC08600F108CDF",
-      "signature_sha256": "68e32a033376ad8a2331ba8eb48a96e4bd3c34ae9e8cfbd59b51b77d1c67882a",
-      "licenses": [
-        "GPL"
-      ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "bash",
@@ -323,7 +303,8 @@
       "licenses": [
         "GPL-3.0-or-later"
       ],
-      "live": true
+      "live": true,
+      "tool": true
     },
     {
       "name": "bcg729",
@@ -338,7 +319,8 @@
       "licenses": [
         "GPL-2.0-or-later"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "binutils",
@@ -358,7 +340,8 @@
         "GFDL-1.3",
         "FSFAP"
       ],
-      "live": true
+      "live": true,
+      "tool": true
     },
     {
       "name": "blas",
@@ -373,7 +356,8 @@
       "licenses": [
         "custom"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "blender",
@@ -396,7 +380,8 @@
         "MPL-2.0",
         "Zlib"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "blosc",
@@ -411,7 +396,8 @@
       "licenses": [
         "BSD-3-Clause"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "boost-libs",
@@ -426,7 +412,8 @@
       "licenses": [
         "BSL-1.0"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "brotli",
@@ -441,7 +428,8 @@
       "licenses": [
         "MIT"
       ],
-      "live": true
+      "live": true,
+      "tool": true
     },
     {
       "name": "bubblewrap",
@@ -456,7 +444,8 @@
       "licenses": [
         "LGPL-2.1-or-later"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "bzip2",
@@ -471,7 +460,8 @@
       "licenses": [
         "BSD"
       ],
-      "live": true
+      "live": true,
+      "tool": true
     },
     {
       "name": "c-ares",
@@ -486,7 +476,8 @@
       "licenses": [
         "MIT"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "ca-certificates",
@@ -501,7 +492,8 @@
       "licenses": [
         "GPL-2.0-or-later"
       ],
-      "live": true
+      "live": true,
+      "tool": true
     },
     {
       "name": "ca-certificates-mozilla",
@@ -516,7 +508,8 @@
       "licenses": [
         "MPL-2.0"
       ],
-      "live": true
+      "live": true,
+      "tool": true
     },
     {
       "name": "ca-certificates-utils",
@@ -531,7 +524,8 @@
       "licenses": [
         "GPL-2.0-or-later"
       ],
-      "live": true
+      "live": true,
+      "tool": true
     },
     {
       "name": "cairo",
@@ -546,7 +540,8 @@
       "licenses": [
         "LGPL-2.1-only OR MPL-1.1"
       ],
-      "live": true
+      "live": true,
+      "tool": true
     },
     {
       "name": "cblas",
@@ -561,7 +556,8 @@
       "licenses": [
         "custom"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "ceres-solver",
@@ -576,7 +572,8 @@
       "licenses": [
         "Apache-2.0"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "cjson",
@@ -591,7 +588,8 @@
       "licenses": [
         "MIT"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "clang",
@@ -606,7 +604,8 @@
       "licenses": [
         "Apache-2.0 WITH LLVM-exception"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "clang-libs",
@@ -621,7 +620,8 @@
       "licenses": [
         "Apache-2.0 WITH LLVM-exception"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "compiler-rt",
@@ -636,7 +636,8 @@
       "licenses": [
         "Apache-2.0 WITH LLVM-exception"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "coreutils",
@@ -652,7 +653,8 @@
         "GPL-3.0-or-later",
         "GFDL-1.3-or-later"
       ],
-      "live": true
+      "live": true,
+      "tool": true
     },
     {
       "name": "cryptsetup",
@@ -667,7 +669,8 @@
       "licenses": [
         "GPL-2.0-or-later"
       ],
-      "live": true
+      "live": true,
+      "tool": true
     },
     {
       "name": "curl",
@@ -682,7 +685,8 @@
       "licenses": [
         "curl"
       ],
-      "live": true
+      "live": true,
+      "tool": true
     },
     {
       "name": "dav1d",
@@ -697,7 +701,8 @@
       "licenses": [
         "BSD-2-Clause"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "db5.3",
@@ -712,7 +717,8 @@
       "licenses": [
         "Sleepycat"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "dbus",
@@ -727,7 +733,8 @@
       "licenses": [
         "AFL-2.1 OR GPL-2.0-or-later"
       ],
-      "live": true
+      "live": true,
+      "tool": true
     },
     {
       "name": "dbus-broker",
@@ -742,7 +749,8 @@
       "licenses": [
         "Apache-2.0"
       ],
-      "live": true
+      "live": true,
+      "tool": true
     },
     {
       "name": "dbus-broker-units",
@@ -757,7 +765,8 @@
       "licenses": [
         "Apache-2.0"
       ],
-      "live": true
+      "live": true,
+      "tool": true
     },
     {
       "name": "dbus-units",
@@ -772,7 +781,8 @@
       "licenses": [
         "CC0-1.0"
       ],
-      "live": true
+      "live": true,
+      "tool": true
     },
     {
       "name": "dconf",
@@ -787,7 +797,8 @@
       "licenses": [
         "LGPL-2.1-or-later"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "default-cursors",
@@ -802,7 +813,8 @@
       "licenses": [
         "CC0-1.0"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "desktop-file-utils",
@@ -817,7 +829,8 @@
       "licenses": [
         "GPL-2.0-or-later"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "device-mapper",
@@ -833,7 +846,8 @@
         "GPL-2.0-only",
         "LGPL-2.1-only"
       ],
-      "live": true
+      "live": true,
+      "tool": true
     },
     {
       "name": "diffutils",
@@ -848,7 +862,8 @@
       "licenses": [
         "GPL-3.0-or-later"
       ],
-      "live": true
+      "live": false,
+      "tool": true
     },
     {
       "name": "dos2unix",
@@ -863,7 +878,8 @@
       "licenses": [
         "BSD"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "dosfstools",
@@ -878,7 +894,8 @@
       "licenses": [
         "GPL-3.0-or-later"
       ],
-      "live": false
+      "live": false,
+      "tool": true
     },
     {
       "name": "double-conversion",
@@ -893,7 +910,8 @@
       "licenses": [
         "BSD-3-Clause"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "draco",
@@ -908,7 +926,8 @@
       "licenses": [
         "Apache-2.0"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "duktape",
@@ -923,7 +942,8 @@
       "licenses": [
         "MIT"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "e2fsprogs",
@@ -940,7 +960,8 @@
         "LGPL",
         "MIT"
       ],
-      "live": true
+      "live": true,
+      "tool": true
     },
     {
       "name": "embree",
@@ -955,7 +976,8 @@
       "licenses": [
         "Apache-2.0"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "erofs-utils",
@@ -971,7 +993,8 @@
         "Apache-2.0",
         "GPL-2.0-or-later"
       ],
-      "live": false
+      "live": false,
+      "tool": true
     },
     {
       "name": "expat",
@@ -986,7 +1009,8 @@
       "licenses": [
         "MIT"
       ],
-      "live": true
+      "live": true,
+      "tool": true
     },
     {
       "name": "ffmpeg",
@@ -1001,7 +1025,8 @@
       "licenses": [
         "GPL-3.0-only"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "fftw",
@@ -1016,7 +1041,8 @@
       "licenses": [
         "GPL-2.0-or-later"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "file",
@@ -1031,7 +1057,8 @@
       "licenses": [
         "BSD-2-Clause-Darwin"
       ],
-      "live": true
+      "live": true,
+      "tool": true
     },
     {
       "name": "filesystem",
@@ -1046,7 +1073,8 @@
       "licenses": [
         "0BSD"
       ],
-      "live": true
+      "live": true,
+      "tool": true
     },
     {
       "name": "findutils",
@@ -1061,7 +1089,8 @@
       "licenses": [
         "GPL-3.0-or-later"
       ],
-      "live": true
+      "live": true,
+      "tool": true
     },
     {
       "name": "flac",
@@ -1077,7 +1106,8 @@
         "BSD-3-Clause",
         "GPL-2.0-or-later"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "fmt",
@@ -1092,7 +1122,8 @@
       "licenses": [
         "MIT"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "fontconfig",
@@ -1107,7 +1138,8 @@
       "licenses": [
         "HPND AND Unicode-DFS-2016"
       ],
-      "live": true
+      "live": true,
+      "tool": true
     },
     {
       "name": "freeglut",
@@ -1122,7 +1154,8 @@
       "licenses": [
         "X11"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "freetype2",
@@ -1137,7 +1170,8 @@
       "licenses": [
         "FTL OR GPL-2.0-or-later"
       ],
-      "live": true
+      "live": true,
+      "tool": true
     },
     {
       "name": "fribidi",
@@ -1152,7 +1186,8 @@
       "licenses": [
         "LGPL-2.1-or-later"
       ],
-      "live": true
+      "live": true,
+      "tool": true
     },
     {
       "name": "fuse-common",
@@ -1167,7 +1202,8 @@
       "licenses": [
         "GPL-2.0-only"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "fuse3",
@@ -1183,7 +1219,8 @@
         "GPL-2.0-only",
         "LGPL-2.1-only"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "gawk",
@@ -1198,7 +1235,8 @@
       "licenses": [
         "GPL-3.0-or-later"
       ],
-      "live": true
+      "live": false,
+      "tool": true
     },
     {
       "name": "gcc",
@@ -1214,7 +1252,8 @@
         "GPL-3.0-or-later WITH GCC-exception-3.1",
         "GFDL-1.3-or-later"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "gcc-libs",
@@ -1230,7 +1269,8 @@
         "GPL-3.0-or-later WITH GCC-exception-3.1",
         "GFDL-1.3-or-later"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "gdbm",
@@ -1245,7 +1285,8 @@
       "licenses": [
         "GPL-3.0-or-later"
       ],
-      "live": true
+      "live": true,
+      "tool": true
     },
     {
       "name": "gdk-pixbuf2",
@@ -1260,7 +1301,8 @@
       "licenses": [
         "LGPL-2.0-or-later"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "gettext",
@@ -1278,7 +1320,8 @@
         "GPL-2.0-or-later",
         "LGPL-2.0-only"
       ],
-      "live": true
+      "live": false,
+      "tool": true
     },
     {
       "name": "gflags",
@@ -1293,7 +1336,8 @@
       "licenses": [
         "BSD-3-Clause"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "giflib",
@@ -1308,7 +1352,8 @@
       "licenses": [
         "MIT"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "glew",
@@ -1323,7 +1368,8 @@
       "licenses": [
         "LicenseRef-glew"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "glfw",
@@ -1338,7 +1384,8 @@
       "licenses": [
         "custom:ZLIB"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "glib-networking",
@@ -1353,7 +1400,8 @@
       "licenses": [
         "LGPL-2.1-or-later"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "glib2",
@@ -1368,7 +1416,8 @@
       "licenses": [
         "LGPL-2.1-or-later"
       ],
-      "live": true
+      "live": true,
+      "tool": true
     },
     {
       "name": "glibc",
@@ -1384,7 +1433,8 @@
         "GPL-2.0-or-later",
         "LGPL-2.1-or-later"
       ],
-      "live": true
+      "live": true,
+      "tool": true
     },
     {
       "name": "glslang",
@@ -1399,7 +1449,8 @@
       "licenses": [
         "BSD-3-Clause"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "glu",
@@ -1415,7 +1466,8 @@
         "SGI-B-2.0",
         "MIT"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "glycin",
@@ -1430,7 +1482,8 @@
       "licenses": [
         "MPL-2.0 OR LGPL-2.1-or-later"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "gmp",
@@ -1446,7 +1499,8 @@
         "GPL-2.0-or-later",
         "LGPL-3.0-or-later"
       ],
-      "live": true
+      "live": true,
+      "tool": true
     },
     {
       "name": "gnulib-l10n",
@@ -1461,7 +1515,8 @@
       "licenses": [
         "LGPL-2.0-or-later"
       ],
-      "live": true
+      "live": false,
+      "tool": true
     },
     {
       "name": "gnupg",
@@ -1485,7 +1540,8 @@
         "MIT",
         "Unicode-TOU"
       ],
-      "live": true
+      "live": false,
+      "tool": true
     },
     {
       "name": "gnutls",
@@ -1500,7 +1556,8 @@
       "licenses": [
         "GPL-3.0-or-later AND LGPL-2.1-or-later"
       ],
-      "live": true
+      "live": true,
+      "tool": true
     },
     {
       "name": "google-glog",
@@ -1515,7 +1572,8 @@
       "licenses": [
         "BSD-3-Clause"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "gperftools",
@@ -1530,7 +1588,8 @@
       "licenses": [
         "BSD-3-Clause"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "gpgme",
@@ -1548,7 +1607,8 @@
         "LGPL-2.1-or-later",
         "MIT"
       ],
-      "live": true
+      "live": false,
+      "tool": true
     },
     {
       "name": "graphene",
@@ -1563,7 +1623,8 @@
       "licenses": [
         "MIT"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "graphite",
@@ -1578,7 +1639,8 @@
       "licenses": [
         "LGPL-2.1-or-later OR MPL-2.0 OR GPL-2.0-or-later"
       ],
-      "live": true
+      "live": true,
+      "tool": true
     },
     {
       "name": "grep",
@@ -1593,7 +1655,8 @@
       "licenses": [
         "GPL3"
       ],
-      "live": true
+      "live": false,
+      "tool": true
     },
     {
       "name": "grub",
@@ -1608,7 +1671,8 @@
       "licenses": [
         "GPL-3.0-or-later"
       ],
-      "live": false
+      "live": false,
+      "tool": true
     },
     {
       "name": "gsettings-desktop-schemas",
@@ -1623,7 +1687,8 @@
       "licenses": [
         "LGPL-2.1-or-later"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "gsettings-system-schemas",
@@ -1638,7 +1703,8 @@
       "licenses": [
         "LGPL-2.1-or-later"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "gsm",
@@ -1653,7 +1719,8 @@
       "licenses": [
         "custom"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "gssdp",
@@ -1668,7 +1735,8 @@
       "licenses": [
         "LGPL-2.1-or-later"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "gst-plugins-bad-libs",
@@ -1683,7 +1751,8 @@
       "licenses": [
         "LGPL-2.1-or-later"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "gst-plugins-base-libs",
@@ -1698,7 +1767,8 @@
       "licenses": [
         "LGPL-2.1-or-later"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "gstreamer",
@@ -1713,7 +1783,8 @@
       "licenses": [
         "LGPL-2.1-or-later"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "gtest",
@@ -1728,7 +1799,8 @@
       "licenses": [
         "BSD-3-Clause"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "gtk-update-icon-cache",
@@ -1743,7 +1815,8 @@
       "licenses": [
         "LGPL-2.1-or-later"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "gtk3",
@@ -1758,7 +1831,8 @@
       "licenses": [
         "LGPL-2.1-or-later"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "gtk4",
@@ -1773,7 +1847,8 @@
       "licenses": [
         "LGPL-2.1-or-later"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "gupnp",
@@ -1788,7 +1863,8 @@
       "licenses": [
         "LGPL-2.1-or-later"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "gupnp-igd",
@@ -1803,7 +1879,8 @@
       "licenses": [
         "LGPL-2.1-or-later"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "gzip",
@@ -1818,7 +1895,8 @@
       "licenses": [
         "GPL-3.0-or-later"
       ],
-      "live": true
+      "live": true,
+      "tool": true
     },
     {
       "name": "harfbuzz",
@@ -1833,7 +1911,8 @@
       "licenses": [
         "MIT"
       ],
-      "live": true
+      "live": true,
+      "tool": true
     },
     {
       "name": "hdf5",
@@ -1848,7 +1927,8 @@
       "licenses": [
         "BSD-3-Clause"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "hicolor-icon-theme",
@@ -1863,7 +1943,8 @@
       "licenses": [
         "GPL-2.0-or-later"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "hidapi",
@@ -1880,7 +1961,8 @@
         "BSD",
         "custom"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "highway",
@@ -1895,7 +1977,8 @@
       "licenses": [
         "Apache-2.0 OR BSD-3-Clause"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "hiprt",
@@ -1910,7 +1993,8 @@
       "licenses": [
         "MIT"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "hwdata",
@@ -1925,7 +2009,8 @@
       "licenses": [
         "GPL-2.0-or-later"
       ],
-      "live": true
+      "live": true,
+      "tool": true
     },
     {
       "name": "hwloc",
@@ -1940,7 +2025,8 @@
       "licenses": [
         "BSD-3-Clause"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "iana-etc",
@@ -1955,7 +2041,8 @@
       "licenses": [
         "custom:none"
       ],
-      "live": true
+      "live": true,
+      "tool": true
     },
     {
       "name": "icu",
@@ -1973,7 +2060,8 @@
         "BSD-3-Clause",
         "NAIST-2003"
       ],
-      "live": true
+      "live": true,
+      "tool": true
     },
     {
       "name": "imath",
@@ -1988,7 +2076,8 @@
       "licenses": [
         "BSD-3-Clause"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "intel-oneapi-common",
@@ -2003,7 +2092,8 @@
       "licenses": [
         "LicenseRef-Intel-EULA-Developer-Tools AND LicenseRef-Intel-Simplified"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "intel-oneapi-compiler-dpcpp-cpp-runtime-libs",
@@ -2018,7 +2108,8 @@
       "licenses": [
         "LicenseRef-Intel-EULA-Developer-Tools"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "intel-oneapi-compiler-shared-runtime-libs",
@@ -2033,7 +2124,8 @@
       "licenses": [
         "LicenseRef-Intel-EULA-Developer-Tools"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "intel-oneapi-openmp",
@@ -2048,7 +2140,8 @@
       "licenses": [
         "LicenseRef-Intel-EULA-Developer-Tools"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "intel-oneapi-openmp-offload",
@@ -2063,7 +2156,8 @@
       "licenses": [
         "LicenseRef-Intel-EULA-Developer-Tools"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "intel-oneapi-tbb",
@@ -2078,7 +2172,8 @@
       "licenses": [
         "Apache-2.0 AND LicenseRef-Intel-EULA-Developer-Tools AND LicenseRef-Intel-Simplified"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "intel-oneapi-tcm",
@@ -2093,7 +2188,8 @@
       "licenses": [
         "LicenseRef-Intel-Simplified"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "intel-oneapi-umf",
@@ -2108,53 +2204,8 @@
       "licenses": [
         "LicenseRef-Intel-Simplified"
       ],
-      "live": true
-    },
-    {
-      "name": "iproute2",
-      "version": "7.3.0-1",
-      "base": "iproute2",
-      "arch": "x86_64",
-      "repo": "core",
-      "filename": "iproute2-7.3.0-1-x86_64.pkg.tar.zst",
-      "sha256": "e7afcf7bee5976e3c01053e46ebd396091a5341e5f267210eff251902aca65e9",
-      "signer": "0429897DE5F3BDAC537A30696D42BDD116E0068F",
-      "signature_sha256": "1699d4b856d4752eac56d2ecad160dbfcb12040f8fe7e9fe91a18674ece89f33",
-      "licenses": [
-        "GPL-2.0-or-later"
-      ],
-      "live": true
-    },
-    {
-      "name": "iptables",
-      "version": "1:1.8.13-1",
-      "base": "iptables",
-      "arch": "x86_64",
-      "repo": "core",
-      "filename": "iptables-1:1.8.13-1-x86_64.pkg.tar.zst",
-      "sha256": "c827ed573b29dd488317da6b61be22c5d12154378b6bceda35ced834e8bbbc94",
-      "signer": "B5971F2C5C10A9A08C60030F786C63F330D7CB92",
-      "signature_sha256": "7ed72ce25b9f17d784c8804c8ef427e99d98dd8d1419340b420068e6a37d6818",
-      "licenses": [
-        "GPL-2.0-only"
-      ],
-      "live": true
-    },
-    {
-      "name": "iputils",
-      "version": "20250605-1",
-      "base": "iputils",
-      "arch": "x86_64",
-      "repo": "core",
-      "filename": "iputils-20250605-1-x86_64.pkg.tar.zst",
-      "sha256": "7b7ef18785a9fb7767ecf793a9c87b474eec64440a55258f5c127861100d3933",
-      "signer": "5B7E3FB71B7F10329A1C03AB771DF6627EDF681F",
-      "signature_sha256": "85c8f049fa423c72a51b6dbf8700f674cfe4323ee0d9b3ae599dbe4aec2f43ec",
-      "licenses": [
-        "BSD-3-Clause",
-        "GPL-2.0-or-later"
-      ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "iso-codes",
@@ -2169,7 +2220,8 @@
       "licenses": [
         "LGPL-2.1-only"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "jack2",
@@ -2185,7 +2237,8 @@
         "GPL-2.0-or-later",
         "LGPL2.1"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "jansson",
@@ -2200,7 +2253,8 @@
       "licenses": [
         "MIT"
       ],
-      "live": true
+      "live": true,
+      "tool": true
     },
     {
       "name": "jbigkit",
@@ -2215,7 +2269,8 @@
       "licenses": [
         "GPL-2.0-or-later"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "jemalloc",
@@ -2230,7 +2285,8 @@
       "licenses": [
         "BSD-2-Clause"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "json-c",
@@ -2245,7 +2301,8 @@
       "licenses": [
         "MIT"
       ],
-      "live": true
+      "live": true,
+      "tool": true
     },
     {
       "name": "json-glib",
@@ -2260,7 +2317,8 @@
       "licenses": [
         "LGPL-2.1-or-later"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "jsoncpp",
@@ -2276,7 +2334,8 @@
         "MIT",
         "custom:Public_Domain"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "kbd",
@@ -2291,7 +2350,8 @@
       "licenses": [
         "GPL-2.0-or-later"
       ],
-      "live": true
+      "live": true,
+      "tool": true
     },
     {
       "name": "keyutils",
@@ -2307,7 +2367,8 @@
         "GPL-2.0-or-later",
         "LGPL-2.1-or-later"
       ],
-      "live": true
+      "live": true,
+      "tool": true
     },
     {
       "name": "kmod",
@@ -2323,7 +2384,8 @@
         "LGPL-2.1-or-later",
         "GPL-2.0-or-later"
       ],
-      "live": true
+      "live": true,
+      "tool": true
     },
     {
       "name": "krb5",
@@ -2338,7 +2400,8 @@
       "licenses": [
         "custom"
       ],
-      "live": true
+      "live": true,
+      "tool": true
     },
     {
       "name": "l-smash",
@@ -2353,7 +2416,8 @@
       "licenses": [
         "custom"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "labwc",
@@ -2368,7 +2432,8 @@
       "licenses": [
         "GPL-2.0-only"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "lame",
@@ -2383,7 +2448,8 @@
       "licenses": [
         "LGPL-2.0-only"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "lapack",
@@ -2398,7 +2464,8 @@
       "licenses": [
         "custom"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "lcms2",
@@ -2413,7 +2480,8 @@
       "licenses": [
         "MIT"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "leancrypto",
@@ -2430,7 +2498,8 @@
         "LicenseRef-BSDvariant",
         "LicenseRef-leancrypto"
       ],
-      "live": true
+      "live": true,
+      "tool": true
     },
     {
       "name": "level-zero-loader",
@@ -2445,7 +2514,8 @@
       "licenses": [
         "MIT"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "libadwaita",
@@ -2460,7 +2530,8 @@
       "licenses": [
         "LGPL-2.1-or-later"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "libaec",
@@ -2475,7 +2546,8 @@
       "licenses": [
         "BSD-2-Clause"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "libarchive",
@@ -2492,7 +2564,8 @@
         "BSD-4-Clause-UC",
         "Apache-2.0 OR CC0-1.0 OR OpenSSL"
       ],
-      "live": true
+      "live": false,
+      "tool": true
     },
     {
       "name": "libasan",
@@ -2508,7 +2581,8 @@
         "GPL-3.0-or-later WITH GCC-exception-3.1",
         "GFDL-1.3-or-later"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "libass",
@@ -2523,7 +2597,8 @@
       "licenses": [
         "BSD"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "libassuan",
@@ -2540,7 +2615,8 @@
         "GPL-2.0-or-later",
         "LGPL-2.1-or-later"
       ],
-      "live": true
+      "live": false,
+      "tool": true
     },
     {
       "name": "libasyncns",
@@ -2555,7 +2631,8 @@
       "licenses": [
         "LGPL"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "libatomic",
@@ -2571,7 +2648,8 @@
         "GPL-3.0-or-later WITH GCC-exception-3.1",
         "GFDL-1.3-or-later"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "libavc1394",
@@ -2586,7 +2664,8 @@
       "licenses": [
         "GPL-2.0-or-later AND LGPL-2.1-or-later"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "libb2",
@@ -2601,7 +2680,8 @@
       "licenses": [
         "CC0-1.0"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "libbluray",
@@ -2616,7 +2696,8 @@
       "licenses": [
         "LGPL-2.1-only"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "libbpf",
@@ -2631,7 +2712,8 @@
       "licenses": [
         "LGPL-2.1-only OR BSD-2-Clause"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "libbs2b",
@@ -2646,7 +2728,8 @@
       "licenses": [
         "MIT"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "libbsd",
@@ -2661,7 +2744,8 @@
       "licenses": [
         "custom"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "libburn",
@@ -2676,7 +2760,8 @@
       "licenses": [
         "GPL-2.0-or-later"
       ],
-      "live": false
+      "live": false,
+      "tool": true
     },
     {
       "name": "libcap",
@@ -2691,7 +2776,8 @@
       "licenses": [
         "BSD-3-Clause OR GPL-2.0-only"
       ],
-      "live": true
+      "live": true,
+      "tool": true
     },
     {
       "name": "libcap-ng",
@@ -2707,7 +2793,8 @@
         "GPL-2.0-or-later",
         "LGPL-2.1-or-later"
       ],
-      "live": true
+      "live": true,
+      "tool": true
     },
     {
       "name": "libcloudproviders",
@@ -2722,7 +2809,8 @@
       "licenses": [
         "LGPL-3.0-or-later"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "libcolord",
@@ -2737,7 +2825,8 @@
       "licenses": [
         "GPL-2.0-or-later"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "libcups",
@@ -2752,7 +2841,8 @@
       "licenses": [
         "Apache-2.0 WITH LLVM-exception AND BSD-3-Clause AND Zlib AND BSD-2-Clause"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "libdaemon",
@@ -2767,7 +2857,8 @@
       "licenses": [
         "LGPL"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "libdatrie",
@@ -2782,7 +2873,8 @@
       "licenses": [
         "LGPL-2.1-or-later"
       ],
-      "live": true
+      "live": true,
+      "tool": true
     },
     {
       "name": "libde265",
@@ -2797,7 +2889,8 @@
       "licenses": [
         "LGPL-3.0-or-later"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "libdecor",
@@ -2812,7 +2905,8 @@
       "licenses": [
         "MIT"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "libdeflate",
@@ -2827,7 +2921,8 @@
       "licenses": [
         "MIT"
       ],
-      "live": true
+      "live": true,
+      "tool": true
     },
     {
       "name": "libdisplay-info",
@@ -2842,7 +2937,8 @@
       "licenses": [
         "MIT"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "libdovi",
@@ -2857,7 +2953,8 @@
       "licenses": [
         "MIT"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "libdrm",
@@ -2872,7 +2969,8 @@
       "licenses": [
         "MIT"
       ],
-      "live": true
+      "live": true,
+      "tool": true
     },
     {
       "name": "libdvdnav",
@@ -2887,7 +2985,8 @@
       "licenses": [
         "GPL-2.0-or-later"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "libdvdread",
@@ -2902,7 +3001,8 @@
       "licenses": [
         "GPL-2.0-or-later"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "libedit",
@@ -2917,7 +3017,8 @@
       "licenses": [
         "BSD-3-Clause"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "libelf",
@@ -2932,7 +3033,8 @@
       "licenses": [
         "GPL-2.0-or-later OR LGPL-3.0-or-later"
       ],
-      "live": true
+      "live": true,
+      "tool": true
     },
     {
       "name": "libepoxy",
@@ -2947,7 +3049,8 @@
       "licenses": [
         "MIT"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "libevdev",
@@ -2962,7 +3065,8 @@
       "licenses": [
         "MIT"
       ],
-      "live": true
+      "live": true,
+      "tool": true
     },
     {
       "name": "libevent",
@@ -2977,7 +3081,8 @@
       "licenses": [
         "BSD-3-Clause-Modification"
       ],
-      "live": true
+      "live": true,
+      "tool": true
     },
     {
       "name": "libffi",
@@ -2992,7 +3097,8 @@
       "licenses": [
         "MIT"
       ],
-      "live": true
+      "live": true,
+      "tool": true
     },
     {
       "name": "libgcc",
@@ -3008,7 +3114,8 @@
         "GPL-3.0-or-later WITH GCC-exception-3.1",
         "GFDL-1.3-or-later"
       ],
-      "live": true
+      "live": true,
+      "tool": true
     },
     {
       "name": "libgcrypt",
@@ -3030,7 +3137,8 @@
         "LicenseRef-scancode-public-domain",
         "LicenseRef-OCB1"
       ],
-      "live": true
+      "live": true,
+      "tool": true
     },
     {
       "name": "libgfortran",
@@ -3046,7 +3154,8 @@
         "GPL-3.0-or-later WITH GCC-exception-3.1",
         "GFDL-1.3-or-later"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "libglvnd",
@@ -3061,7 +3170,8 @@
       "licenses": [
         "custom:BSD-like"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "libgomp",
@@ -3077,7 +3187,8 @@
         "GPL-3.0-or-later WITH GCC-exception-3.1",
         "GFDL-1.3-or-later"
       ],
-      "live": true
+      "live": true,
+      "tool": true
     },
     {
       "name": "libgpg-error",
@@ -3095,7 +3206,8 @@
         "FSFULLR",
         "GPL-2.0-or-later"
       ],
-      "live": true
+      "live": true,
+      "tool": true
     },
     {
       "name": "libgudev",
@@ -3110,7 +3222,8 @@
       "licenses": [
         "LGPL-2.1-or-later"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "libharu",
@@ -3125,7 +3238,8 @@
       "licenses": [
         "custom:ZLIB"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "libheif",
@@ -3140,7 +3254,8 @@
       "licenses": [
         "LGPL-3.0-or-later"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "libhwasan",
@@ -3156,7 +3271,8 @@
         "GPL-3.0-or-later WITH GCC-exception-3.1",
         "GFDL-1.3-or-later"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "libice",
@@ -3171,7 +3287,8 @@
       "licenses": [
         "MIT-open-group"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "libidn2",
@@ -3187,7 +3304,8 @@
         "GPL2",
         "LGPL3"
       ],
-      "live": true
+      "live": true,
+      "tool": true
     },
     {
       "name": "libiec61883",
@@ -3202,7 +3320,8 @@
       "licenses": [
         "LGPL"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "libinput",
@@ -3217,7 +3336,8 @@
       "licenses": [
         "MIT"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "libisl",
@@ -3232,7 +3352,8 @@
       "licenses": [
         "MIT"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "libisoburn",
@@ -3247,7 +3368,8 @@
       "licenses": [
         "GPL-2.0-or-later"
       ],
-      "live": false
+      "live": false,
+      "tool": true
     },
     {
       "name": "libisofs",
@@ -3262,7 +3384,8 @@
       "licenses": [
         "GPL-2.0-or-later"
       ],
-      "live": false
+      "live": false,
+      "tool": true
     },
     {
       "name": "libjpeg-turbo",
@@ -3278,7 +3401,8 @@
         "BSD-3-Clause",
         "IJG"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "libjxl",
@@ -3293,7 +3417,8 @@
       "licenses": [
         "BSD-3-Clause"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "libksba",
@@ -3310,7 +3435,8 @@
         "GPL-3.0-only",
         "LGPL-3.0-only"
       ],
-      "live": true
+      "live": false,
+      "tool": true
     },
     {
       "name": "libldap",
@@ -3325,7 +3451,8 @@
       "licenses": [
         "OLDAP-2.8"
       ],
-      "live": true
+      "live": true,
+      "tool": true
     },
     {
       "name": "libliftoff",
@@ -3340,7 +3467,8 @@
       "licenses": [
         "MIT"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "liblsan",
@@ -3356,7 +3484,8 @@
         "GPL-3.0-or-later WITH GCC-exception-3.1",
         "GFDL-1.3-or-later"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "libmakepkg-dropins",
@@ -3371,7 +3500,8 @@
       "licenses": [
         "GPL-2.0-or-later"
       ],
-      "live": true
+      "live": false,
+      "tool": true
     },
     {
       "name": "libmaxminddb",
@@ -3386,7 +3516,8 @@
       "licenses": [
         "Apache-2.0"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "libmd",
@@ -3401,7 +3532,8 @@
       "licenses": [
         "BSD-3-Clause AND BSD-2-Clause AND ISC AND Beerware AND CC-PDM-1.0"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "libmicrohttpd",
@@ -3416,22 +3548,8 @@
       "licenses": [
         "LGPL-2.1-or-later"
       ],
-      "live": true
-    },
-    {
-      "name": "libmnl",
-      "version": "1.0.5-2",
-      "base": "libmnl",
-      "arch": "x86_64",
-      "repo": "core",
-      "filename": "libmnl-1.0.5-2-x86_64.pkg.tar.zst",
-      "sha256": "1ee554fe2637bbee1da61f0bdbd3f9d1dd89ddbb9809cd5ef012540a748ff4a0",
-      "signer": "0429897DE5F3BDAC537A30696D42BDD116E0068F",
-      "signature_sha256": "785af185aeead92c65a29ba9e2facee7eb4c4f053000cc0d7334430bc5a29b23",
-      "licenses": [
-        "LGPL2.1"
-      ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "libmodplug",
@@ -3446,7 +3564,8 @@
       "licenses": [
         "LicenseRef-PublicDomain"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "libmpc",
@@ -3461,52 +3580,8 @@
       "licenses": [
         "LGPL-3.0-only"
       ],
-      "live": true
-    },
-    {
-      "name": "libnetfilter_conntrack",
-      "version": "1.1.1-1",
-      "base": "libnetfilter_conntrack",
-      "arch": "x86_64",
-      "repo": "core",
-      "filename": "libnetfilter_conntrack-1.1.1-1-x86_64.pkg.tar.zst",
-      "sha256": "9315ab4571be5d9764367f2e3d56004a127a7dfe6fbbfb1850c05efb674a8bdb",
-      "signer": "93B51A4A14798E4BA867D142E5BB298470AD4E41",
-      "signature_sha256": "fc74469dbae09fc183238f506dade92abac352b1394f9e6ca030c11f875944c3",
-      "licenses": [
-        "GPL-2.0-or-later"
-      ],
-      "live": true
-    },
-    {
-      "name": "libnfnetlink",
-      "version": "1.0.2-2",
-      "base": "libnfnetlink",
-      "arch": "x86_64",
-      "repo": "core",
-      "filename": "libnfnetlink-1.0.2-2-x86_64.pkg.tar.zst",
-      "sha256": "b06f0d8f2723ac33155bf4f584d88906c5be68d3c3c8b4f3f0694a5874672727",
-      "signer": "0429897DE5F3BDAC537A30696D42BDD116E0068F",
-      "signature_sha256": "2f241dbdbf3fcc09be3f6573e9d693da582fb3e9451ea1cebbcd5d7d044d214b",
-      "licenses": [
-        "GPL"
-      ],
-      "live": true
-    },
-    {
-      "name": "libnftnl",
-      "version": "1.3.2-1",
-      "base": "libnftnl",
-      "arch": "x86_64",
-      "repo": "core",
-      "filename": "libnftnl-1.3.2-1-x86_64.pkg.tar.zst",
-      "sha256": "99114ae2579be7e4cdd553209394572c75751e3af9a3581d742f59a558f08620",
-      "signer": "0429897DE5F3BDAC537A30696D42BDD116E0068F",
-      "signature_sha256": "5759c410faa529b962b4f8566288a721da2e92f27e10ab6e4a417547c7582658",
-      "licenses": [
-        "GPL-2.0-or-later"
-      ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "libnghttp2",
@@ -3521,7 +3596,8 @@
       "licenses": [
         "MIT"
       ],
-      "live": true
+      "live": true,
+      "tool": true
     },
     {
       "name": "libnghttp3",
@@ -3536,7 +3612,8 @@
       "licenses": [
         "MIT"
       ],
-      "live": true
+      "live": true,
+      "tool": true
     },
     {
       "name": "libngtcp2",
@@ -3551,7 +3628,8 @@
       "licenses": [
         "MIT"
       ],
-      "live": true
+      "live": true,
+      "tool": true
     },
     {
       "name": "libnice",
@@ -3566,7 +3644,8 @@
       "licenses": [
         "MPL-1.1 OR LGPL-2.1-only"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "libnl",
@@ -3581,7 +3660,8 @@
       "licenses": [
         "LGPL-2.1-only"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "libnsl",
@@ -3596,7 +3676,8 @@
       "licenses": [
         "LGPL-2.1-only"
       ],
-      "live": true
+      "live": true,
+      "tool": true
     },
     {
       "name": "libobjc",
@@ -3612,7 +3693,8 @@
         "GPL-3.0-or-later WITH GCC-exception-3.1",
         "GFDL-1.3-or-later"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "libogg",
@@ -3627,7 +3709,8 @@
       "licenses": [
         "BSD"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "libopenmpt",
@@ -3642,7 +3725,8 @@
       "licenses": [
         "BSD-3-Clause"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "libp11-kit",
@@ -3657,7 +3741,8 @@
       "licenses": [
         "BSD-3-Clause"
       ],
-      "live": true
+      "live": true,
+      "tool": true
     },
     {
       "name": "libpcap",
@@ -3672,7 +3757,8 @@
       "licenses": [
         "BSD-3-Clause"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "libpciaccess",
@@ -3687,7 +3773,8 @@
       "licenses": [
         "LicenseRef-libpciaccess"
       ],
-      "live": true
+      "live": true,
+      "tool": true
     },
     {
       "name": "libpgm",
@@ -3702,7 +3789,8 @@
       "licenses": [
         "LGPL-2.1-or-later"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "libpipewire",
@@ -3717,7 +3805,8 @@
       "licenses": [
         "MIT"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "libplacebo",
@@ -3732,7 +3821,8 @@
       "licenses": [
         "LGPL-2.1-or-later"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "libpng",
@@ -3747,7 +3837,8 @@
       "licenses": [
         "libpng-2.0"
       ],
-      "live": true
+      "live": true,
+      "tool": true
     },
     {
       "name": "libproxy",
@@ -3762,7 +3853,8 @@
       "licenses": [
         "LGPL-2.1-or-later"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "libpsl",
@@ -3777,7 +3869,8 @@
       "licenses": [
         "MIT"
       ],
-      "live": true
+      "live": true,
+      "tool": true
     },
     {
       "name": "libpulse",
@@ -3792,7 +3885,8 @@
       "licenses": [
         "LGPL-2.1-or-later"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "libquadmath",
@@ -3808,7 +3902,8 @@
         "GPL-3.0-or-later WITH GCC-exception-3.1",
         "GFDL-1.3-or-later"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "libraw",
@@ -3824,7 +3919,8 @@
         "CDDL-1.0",
         "LGPL-2.1-only"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "libraw1394",
@@ -3839,7 +3935,8 @@
       "licenses": [
         "LGPL-2.1-only"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "librist",
@@ -3854,7 +3951,8 @@
       "licenses": [
         "BSD-2-Clause"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "librsvg",
@@ -3869,7 +3967,8 @@
       "licenses": [
         "LGPL-2.1-or-later"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "libsamplerate",
@@ -3884,7 +3983,8 @@
       "licenses": [
         "BSD"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "libsasl",
@@ -3899,7 +3999,8 @@
       "licenses": [
         "BSD-3-Clause-Attribution"
       ],
-      "live": true
+      "live": true,
+      "tool": true
     },
     {
       "name": "libseccomp",
@@ -3914,7 +4015,8 @@
       "licenses": [
         "LGPL-2.1-only"
       ],
-      "live": true
+      "live": true,
+      "tool": true
     },
     {
       "name": "libsecret",
@@ -3929,7 +4031,8 @@
       "licenses": [
         "LGPL-2.1-or-later"
       ],
-      "live": true
+      "live": false,
+      "tool": true
     },
     {
       "name": "libsfdo",
@@ -3944,7 +4047,8 @@
       "licenses": [
         "BSD-2-Clause"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "libsm",
@@ -3960,7 +4064,8 @@
         "MIT",
         "MIT-open-group"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "libsndfile",
@@ -3975,7 +4080,8 @@
       "licenses": [
         "LGPL-2.1-or-later"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "libsodium",
@@ -3990,7 +4096,8 @@
       "licenses": [
         "custom:ISC"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "libsoup3",
@@ -4005,7 +4112,8 @@
       "licenses": [
         "LGPL-2.0-or-later"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "libsoxr",
@@ -4021,7 +4129,8 @@
         "LGPL-2.1-only",
         "LicenseRef-soxr"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "libspnav",
@@ -4036,7 +4145,8 @@
       "licenses": [
         "BSD-3-Clause"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "libssh",
@@ -4051,7 +4161,8 @@
       "licenses": [
         "LGPL-2.1-or-later"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "libssh2",
@@ -4066,7 +4177,8 @@
       "licenses": [
         "BSD-3-Clause"
       ],
-      "live": true
+      "live": true,
+      "tool": true
     },
     {
       "name": "libstdc++",
@@ -4082,7 +4194,8 @@
         "GPL-3.0-or-later WITH GCC-exception-3.1",
         "GFDL-1.3-or-later"
       ],
-      "live": true
+      "live": true,
+      "tool": true
     },
     {
       "name": "libstemmer",
@@ -4097,7 +4210,8 @@
       "licenses": [
         "BSD-3-Clause"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "libsysprof-capture",
@@ -4112,7 +4226,8 @@
       "licenses": [
         "BSD-2-Clause-Patent"
       ],
-      "live": true
+      "live": true,
+      "tool": true
     },
     {
       "name": "libtasn1",
@@ -4129,7 +4244,8 @@
         "LGPL-2.1-or-later",
         "GFDL-1.3-or-later"
       ],
-      "live": true
+      "live": true,
+      "tool": true
     },
     {
       "name": "libthai",
@@ -4144,7 +4260,8 @@
       "licenses": [
         "LGPL-2.1-or-later"
       ],
-      "live": true
+      "live": true,
+      "tool": true
     },
     {
       "name": "libtheora",
@@ -4159,7 +4276,8 @@
       "licenses": [
         "BSD-3-Clause"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "libtiff",
@@ -4174,7 +4292,8 @@
       "licenses": [
         "libtiff"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "libtirpc",
@@ -4190,7 +4309,8 @@
         "SISSL",
         "BSD-3-Clause"
       ],
-      "live": true
+      "live": true,
+      "tool": true
     },
     {
       "name": "libtsan",
@@ -4206,7 +4326,8 @@
         "GPL-3.0-or-later WITH GCC-exception-3.1",
         "GFDL-1.3-or-later"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "libubsan",
@@ -4222,7 +4343,8 @@
         "GPL-3.0-or-later WITH GCC-exception-3.1",
         "GFDL-1.3-or-later"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "libunibreak",
@@ -4237,7 +4359,8 @@
       "licenses": [
         "custom:zlib/libpng"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "libunistring",
@@ -4253,7 +4376,8 @@
         "GPL-2.0-or-later",
         "LGPL-3.0-or-later"
       ],
-      "live": true
+      "live": true,
+      "tool": true
     },
     {
       "name": "libunwind",
@@ -4268,7 +4392,8 @@
       "licenses": [
         "MIT"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "liburing",
@@ -4285,7 +4410,8 @@
         "LGPL-2.0-or-later",
         "MIT"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "libusb",
@@ -4300,7 +4426,8 @@
       "licenses": [
         "LGPL-2.1-or-later"
       ],
-      "live": true
+      "live": true,
+      "tool": true
     },
     {
       "name": "libva",
@@ -4315,7 +4442,8 @@
       "licenses": [
         "MIT"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "libvdpau",
@@ -4330,7 +4458,8 @@
       "licenses": [
         "MIT"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "libverto",
@@ -4345,7 +4474,8 @@
       "licenses": [
         "MIT"
       ],
-      "live": true
+      "live": true,
+      "tool": true
     },
     {
       "name": "libvorbis",
@@ -4360,7 +4490,8 @@
       "licenses": [
         "BSD-3-Clause"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "libvpl",
@@ -4375,7 +4506,8 @@
       "licenses": [
         "MIT"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "libvpx",
@@ -4390,7 +4522,8 @@
       "licenses": [
         "custom:BSD"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "libwacom",
@@ -4405,7 +4538,8 @@
       "licenses": [
         "MIT"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "libwebp",
@@ -4420,7 +4554,8 @@
       "licenses": [
         "BSD-3-Clause"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "libx11",
@@ -4435,7 +4570,8 @@
       "licenses": [
         "MIT AND X11"
       ],
-      "live": true
+      "live": true,
+      "tool": true
     },
     {
       "name": "libxau",
@@ -4450,7 +4586,8 @@
       "licenses": [
         "MIT-open-group"
       ],
-      "live": true
+      "live": true,
+      "tool": true
     },
     {
       "name": "libxcb",
@@ -4465,7 +4602,8 @@
       "licenses": [
         "X11"
       ],
-      "live": true
+      "live": true,
+      "tool": true
     },
     {
       "name": "libxcomposite",
@@ -4481,7 +4619,8 @@
         "MIT",
         "HPND-sell-variant"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "libxcrypt",
@@ -4496,7 +4635,8 @@
       "licenses": [
         "LGPL"
       ],
-      "live": true
+      "live": true,
+      "tool": true
     },
     {
       "name": "libxcursor",
@@ -4511,7 +4651,8 @@
       "licenses": [
         "HPND-sell-variant"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "libxdamage",
@@ -4526,7 +4667,8 @@
       "licenses": [
         "HPND-sell-variant"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "libxdmcp",
@@ -4541,7 +4683,8 @@
       "licenses": [
         "MIT-open-group"
       ],
-      "live": true
+      "live": true,
+      "tool": true
     },
     {
       "name": "libxext",
@@ -4556,7 +4699,8 @@
       "licenses": [
         "LicenseRef-libxext"
       ],
-      "live": true
+      "live": true,
+      "tool": true
     },
     {
       "name": "libxfixes",
@@ -4572,7 +4716,8 @@
         "MIT",
         "HPND-sell-variant"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "libxft",
@@ -4587,7 +4732,8 @@
       "licenses": [
         "HPND-sell-variant"
       ],
-      "live": true
+      "live": true,
+      "tool": true
     },
     {
       "name": "libxi",
@@ -4604,7 +4750,8 @@
         "SMLNJ",
         "MIT"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "libxinerama",
@@ -4621,7 +4768,8 @@
         "MIT-open-group",
         "X11"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "libxkbcommon",
@@ -4636,7 +4784,8 @@
       "licenses": [
         "MIT"
       ],
-      "live": true
+      "live": true,
+      "tool": true
     },
     {
       "name": "libxkbcommon-x11",
@@ -4651,7 +4800,8 @@
       "licenses": [
         "MIT"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "libxml2",
@@ -4666,7 +4816,8 @@
       "licenses": [
         "MIT"
       ],
-      "live": true
+      "live": true,
+      "tool": true
     },
     {
       "name": "libxrandr",
@@ -4681,7 +4832,8 @@
       "licenses": [
         "HPND-sell-variant"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "libxrender",
@@ -4696,7 +4848,8 @@
       "licenses": [
         "HPND-sell-variant"
       ],
-      "live": true
+      "live": true,
+      "tool": true
     },
     {
       "name": "libxshmfence",
@@ -4711,7 +4864,8 @@
       "licenses": [
         "HPND-sell-variant"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "libxt",
@@ -4730,7 +4884,8 @@
         "MIT-open-group",
         "X11"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "libxtst",
@@ -4749,7 +4904,8 @@
         "HPND-doc",
         "HPND-doc-sell"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "libxv",
@@ -4765,7 +4921,8 @@
         "SMLNJ",
         "HPND-sell-variant"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "libxxf86vm",
@@ -4780,7 +4937,8 @@
       "licenses": [
         "X11-distribute-modifications-variant"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "licenses",
@@ -4795,7 +4953,8 @@
       "licenses": [
         "LicenseRef-None"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "linux",
@@ -4810,7 +4969,8 @@
       "licenses": [
         "GPL-2.0-only"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "linux-api-headers",
@@ -4825,7 +4985,8 @@
       "licenses": [
         "GPL-2.0-only"
       ],
-      "live": true
+      "live": true,
+      "tool": true
     },
     {
       "name": "linux-firmware-amdgpu",
@@ -4842,7 +5003,8 @@
         "LicenseRef-amdgpu",
         "MIT"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "linux-firmware-intel",
@@ -4860,7 +5022,8 @@
         "GPL-2.0-only",
         "LicenseRef-intel"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "linux-firmware-nvidia",
@@ -4876,7 +5039,8 @@
         "LicenseRef-WHENCE",
         "LicenseRef-nvidia"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "linux-firmware-radeon",
@@ -4892,7 +5056,8 @@
         "LicenseRef-WHENCE",
         "LicenseRef-radeon"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "linux-firmware-whence",
@@ -4907,7 +5072,8 @@
       "licenses": [
         "LicenseRef-WHENCE"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "llvm",
@@ -4922,7 +5088,8 @@
       "licenses": [
         "Apache-2.0 WITH LLVM-exception"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "llvm-libs",
@@ -4937,7 +5104,8 @@
       "licenses": [
         "Apache-2.0 WITH LLVM-exception"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "llvm-lit",
@@ -4952,7 +5120,8 @@
       "licenses": [
         "Apache-2.0 WITH LLVM-exception"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "lm_sensors",
@@ -4967,7 +5136,8 @@
       "licenses": [
         "GPL-2.0-only OR LGPL-2.1-only"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "lmdb",
@@ -4982,7 +5152,8 @@
       "licenses": [
         "custom:OpenLDAP"
       ],
-      "live": true
+      "live": true,
+      "tool": true
     },
     {
       "name": "log4cplus",
@@ -4997,7 +5168,8 @@
       "licenses": [
         "BSD-2-Clause"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "lua",
@@ -5012,7 +5184,8 @@
       "licenses": [
         "MIT"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "lua54",
@@ -5027,7 +5200,8 @@
       "licenses": [
         "MIT"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "lz4",
@@ -5042,7 +5216,8 @@
       "licenses": [
         "GPL-2.0-or-later"
       ],
-      "live": true
+      "live": true,
+      "tool": true
     },
     {
       "name": "lzo",
@@ -5057,7 +5232,8 @@
       "licenses": [
         "GPL"
       ],
-      "live": true
+      "live": true,
+      "tool": true
     },
     {
       "name": "manifold",
@@ -5072,7 +5248,8 @@
       "licenses": [
         "Apache-2.0"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "materialx",
@@ -5087,7 +5264,8 @@
       "licenses": [
         "Apache-2.0"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "mbedtls3",
@@ -5102,7 +5280,8 @@
       "licenses": [
         "Apache-2.0"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "md4c",
@@ -5117,7 +5296,8 @@
       "licenses": [
         "MIT"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "mesa",
@@ -5132,7 +5312,8 @@
       "licenses": [
         "MIT AND BSD-3-Clause AND SGI-B-2.0"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "ministream",
@@ -5147,7 +5328,8 @@
       "licenses": [
         "LGPL-2.1-only"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "minizip",
@@ -5162,7 +5344,8 @@
       "licenses": [
         "Zlib"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "minizip-ng",
@@ -5177,7 +5360,8 @@
       "licenses": [
         "Zlib"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "mkinitcpio",
@@ -5192,22 +5376,8 @@
       "licenses": [
         "GPL-2.0-only"
       ],
-      "live": true
-    },
-    {
-      "name": "mkinitcpio-archiso",
-      "version": "73-1",
-      "base": "mkinitcpio-archiso",
-      "arch": "any",
-      "repo": "extra",
-      "filename": "mkinitcpio-archiso-73-1-any.pkg.tar.zst",
-      "sha256": "e52560154f9c5580492ec1f5072851bb25530c134c11cf47cf4fc800566da520",
-      "signer": "0429897DE5F3BDAC537A30696D42BDD116E0068F",
-      "signature_sha256": "e0f58a77e693cd6cf8efb352d14a0e5834e95ff47dd6da221200167dd344c595",
-      "licenses": [
-        "GPL-3.0-or-later"
-      ],
-      "live": true
+      "live": false,
+      "tool": true
     },
     {
       "name": "mkinitcpio-busybox",
@@ -5222,7 +5392,8 @@
       "licenses": [
         "GPL"
       ],
-      "live": true
+      "live": false,
+      "tool": true
     },
     {
       "name": "mpdecimal",
@@ -5237,7 +5408,8 @@
       "licenses": [
         "BSD-2-Clause"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "mpfr",
@@ -5253,7 +5425,8 @@
         "GPL-3.0-or-later",
         "LGPL-3.0-or-later"
       ],
-      "live": true
+      "live": true,
+      "tool": true
     },
     {
       "name": "mpg123",
@@ -5268,7 +5441,8 @@
       "licenses": [
         "LGPL-2.1-only"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "mtdev",
@@ -5283,7 +5457,8 @@
       "licenses": [
         "MIT"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "mtools",
@@ -5298,7 +5473,8 @@
       "licenses": [
         "GPL-3.0-or-later"
       ],
-      "live": false
+      "live": false,
+      "tool": true
     },
     {
       "name": "nanobind",
@@ -5313,7 +5489,8 @@
       "licenses": [
         "BSD-3-Clause"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "ncurses",
@@ -5328,7 +5505,8 @@
       "licenses": [
         "MIT-open-group"
       ],
-      "live": true
+      "live": true,
+      "tool": true
     },
     {
       "name": "nettle",
@@ -5343,22 +5521,8 @@
       "licenses": [
         "LGPL-3.0-or-later OR GPL-2.0-or-later"
       ],
-      "live": true
-    },
-    {
-      "name": "nftables",
-      "version": "1:1.1.7-3",
-      "base": "nftables",
-      "arch": "x86_64",
-      "repo": "extra",
-      "filename": "nftables-1:1.1.7-3-x86_64.pkg.tar.zst",
-      "sha256": "5a25cfdb19c370d01cfe81ce8c1e2e1fa9a2e05d51d1417578e8c425893a5b29",
-      "signer": "0429897DE5F3BDAC537A30696D42BDD116E0068F",
-      "signature_sha256": "ba212826dd4228d60b23e0d7817b0f244f988bbdaad4e1d37ea09dbbe5716795",
-      "licenses": [
-        "GPL-2.0-only"
-      ],
-      "live": true
+      "live": true,
+      "tool": true
     },
     {
       "name": "ninja",
@@ -5373,7 +5537,8 @@
       "licenses": [
         "Apache-2.0"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "npth",
@@ -5388,7 +5553,8 @@
       "licenses": [
         "LGPL-2.1-or-later"
       ],
-      "live": true
+      "live": false,
+      "tool": true
     },
     {
       "name": "numactl",
@@ -5404,7 +5570,8 @@
         "GPL-2.0-only",
         "LGPL-2.1-only"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "ocl-icd",
@@ -5419,7 +5586,8 @@
       "licenses": [
         "BSD-2-Clause"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "onetbb",
@@ -5434,7 +5602,8 @@
       "licenses": [
         "Apache-2.0"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "openal",
@@ -5449,7 +5618,8 @@
       "licenses": [
         "LGPL-2.0-or-later"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "opencolorio",
@@ -5464,7 +5634,8 @@
       "licenses": [
         "BSD-3-Clause"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "opencore-amr",
@@ -5479,7 +5650,8 @@
       "licenses": [
         "Apache"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "openexr",
@@ -5494,7 +5666,8 @@
       "licenses": [
         "BSD-3-Clause"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "openh264",
@@ -5509,7 +5682,8 @@
       "licenses": [
         "BSD-2-Clause"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "openimagedenoise",
@@ -5524,7 +5698,8 @@
       "licenses": [
         "Apache-2.0"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "openimageio",
@@ -5539,7 +5714,8 @@
       "licenses": [
         "Apache-2.0"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "openjpeg2",
@@ -5555,7 +5731,8 @@
         "BSD-2-Clause",
         "MIT"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "openjph",
@@ -5570,7 +5747,8 @@
       "licenses": [
         "BSD-2-Clause"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "openpgl",
@@ -5585,7 +5763,8 @@
       "licenses": [
         "Apache-2.0"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "openshadinglanguage",
@@ -5600,7 +5779,8 @@
       "licenses": [
         "BSD-3-Clause"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "openssl",
@@ -5615,7 +5795,8 @@
       "licenses": [
         "Apache-2.0"
       ],
-      "live": true
+      "live": true,
+      "tool": true
     },
     {
       "name": "openssl-3",
@@ -5630,7 +5811,8 @@
       "licenses": [
         "Apache-2.0"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "opensubdiv",
@@ -5645,7 +5827,8 @@
       "licenses": [
         "Apache-2.0"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "openvdb",
@@ -5660,7 +5843,8 @@
       "licenses": [
         "MPL-2.0"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "openxr",
@@ -5675,7 +5859,8 @@
       "licenses": [
         "Apache-2.0"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "opus",
@@ -5690,7 +5875,8 @@
       "licenses": [
         "BSD-3-Clause"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "orc",
@@ -5705,7 +5891,8 @@
       "licenses": [
         "BSD-3-Clause"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "p11-kit",
@@ -5720,7 +5907,8 @@
       "licenses": [
         "BSD-3-Clause"
       ],
-      "live": true
+      "live": true,
+      "tool": true
     },
     {
       "name": "pacman",
@@ -5735,7 +5923,8 @@
       "licenses": [
         "GPL-2.0-or-later"
       ],
-      "live": true
+      "live": false,
+      "tool": true
     },
     {
       "name": "pacman-mirrorlist",
@@ -5750,7 +5939,8 @@
       "licenses": [
         "GPL-2.0-or-later"
       ],
-      "live": true
+      "live": false,
+      "tool": true
     },
     {
       "name": "pam",
@@ -5765,7 +5955,8 @@
       "licenses": [
         "GPL-2.0-only"
       ],
-      "live": true
+      "live": true,
+      "tool": true
     },
     {
       "name": "pambase",
@@ -5780,7 +5971,8 @@
       "licenses": [
         "GPL-3.0-or-later"
       ],
-      "live": true
+      "live": true,
+      "tool": true
     },
     {
       "name": "pango",
@@ -5795,22 +5987,8 @@
       "licenses": [
         "LGPL-2.0-or-later"
       ],
-      "live": true
-    },
-    {
-      "name": "pciutils",
-      "version": "3.15.0-1",
-      "base": "pciutils",
-      "arch": "x86_64",
-      "repo": "core",
-      "filename": "pciutils-3.15.0-1-x86_64.pkg.tar.zst",
-      "sha256": "994429cef5db515b020bc5125faab04a441677837ebc16f03da53aecca213915",
-      "signer": "5B7E3FB71B7F10329A1C03AB771DF6627EDF681F",
-      "signature_sha256": "fbc66e09f83e2003c1de8573b63d78736cfe15e6eb336647826b0c8734f41f72",
-      "licenses": [
-        "GPL-2.0-only"
-      ],
-      "live": true
+      "live": true,
+      "tool": true
     },
     {
       "name": "pcre2",
@@ -5826,7 +6004,8 @@
         "BSD-2-Clause",
         "BSD-3-Clause WITH PCRE2-exception"
       ],
-      "live": true
+      "live": true,
+      "tool": true
     },
     {
       "name": "perl",
@@ -5842,7 +6021,8 @@
         "Artistic-1.0-Perl",
         "GPL-1.0-or-later"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "pinentry",
@@ -5857,7 +6037,8 @@
       "licenses": [
         "GPL"
       ],
-      "live": true
+      "live": false,
+      "tool": true
     },
     {
       "name": "pipewire",
@@ -5873,7 +6054,8 @@
         "MIT",
         "LGPL-2.1-or-later"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "pixman",
@@ -5888,7 +6070,8 @@
       "licenses": [
         "MIT"
       ],
-      "live": true
+      "live": true,
+      "tool": true
     },
     {
       "name": "plymouth",
@@ -5903,7 +6086,8 @@
       "licenses": [
         "GPL-2.0-or-later"
       ],
-      "live": true
+      "live": true,
+      "tool": true
     },
     {
       "name": "popt",
@@ -5918,7 +6102,8 @@
       "licenses": [
         "custom"
       ],
-      "live": true
+      "live": true,
+      "tool": true
     },
     {
       "name": "portaudio",
@@ -5933,7 +6118,8 @@
       "licenses": [
         "MIT"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "potrace",
@@ -5948,38 +6134,8 @@
       "licenses": [
         "GPL-2.0-or-later"
       ],
-      "live": true
-    },
-    {
-      "name": "procps-ng",
-      "version": "4.0.8-1",
-      "base": "procps-ng",
-      "arch": "x86_64",
-      "repo": "core",
-      "filename": "procps-ng-4.0.8-1-x86_64.pkg.tar.zst",
-      "sha256": "390b3f2a820e47f666a423aaf09ca5253d6b1ed07f99cd9f25231393f4443678",
-      "signer": "0429897DE5F3BDAC537A30696D42BDD116E0068F",
-      "signature_sha256": "5eca0e6d3686fe9242436ac644d68e1f184c67c18527b5a447032713b496e2af",
-      "licenses": [
-        "GPL",
-        "LGPL"
-      ],
-      "live": true
-    },
-    {
-      "name": "psmisc",
-      "version": "23.7-2",
-      "base": "psmisc",
-      "arch": "x86_64",
-      "repo": "core",
-      "filename": "psmisc-23.7-2-x86_64.pkg.tar.zst",
-      "sha256": "b6722605ae0f2912d7498e87839c702275bfd9280b076e92e80474a847561bd4",
-      "signer": "0429897DE5F3BDAC537A30696D42BDD116E0068F",
-      "signature_sha256": "c1cd5090c51f9d3fe480b108fdb14c24d9c66caa40ad25ba53ddd335cac51563",
-      "licenses": [
-        "GPL"
-      ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "ptex",
@@ -5994,7 +6150,8 @@
       "licenses": [
         "BSD-3-Clause"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "pugixml",
@@ -6009,22 +6166,8 @@
       "licenses": [
         "MIT"
       ],
-      "live": true
-    },
-    {
-      "name": "pv",
-      "version": "1.12.7-1",
-      "base": "pv",
-      "arch": "x86_64",
-      "repo": "extra",
-      "filename": "pv-1.12.7-1-x86_64.pkg.tar.zst",
-      "sha256": "89ca8540a98f34ba6387eb22f3773771a98aac97eff413786eb93c4812f76bad",
-      "signer": "2E36D8620221482FC45CB7F2A91764759326B440",
-      "signature_sha256": "811f6b6ff3d130e3e0c7803032fa8b343a2d754c24bc901e77ceb57d477c7dda",
-      "licenses": [
-        "GPL-3.0-or-later"
-      ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "pybind11",
@@ -6039,7 +6182,8 @@
       "licenses": [
         "BSD-3-Clause"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "pyside6",
@@ -6057,7 +6201,8 @@
         "LicenseRef-Qt-Commercial",
         "Qt-GPL-exception-1.0"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "pystring",
@@ -6072,7 +6217,8 @@
       "licenses": [
         "BSD-3-Clause"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "python",
@@ -6087,7 +6233,8 @@
       "licenses": [
         "PSF-2.0"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "python-attrs",
@@ -6102,7 +6249,8 @@
       "licenses": [
         "MIT"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "python-autocommand",
@@ -6117,7 +6265,8 @@
       "licenses": [
         "LGPL"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "python-cattrs",
@@ -6132,7 +6281,8 @@
       "licenses": [
         "MIT"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "python-certifi",
@@ -6147,7 +6297,8 @@
       "licenses": [
         "MPL-2.0"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "python-charset-normalizer",
@@ -6162,7 +6313,8 @@
       "licenses": [
         "MIT"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "python-idna",
@@ -6177,7 +6329,8 @@
       "licenses": [
         "BSD-3-Clause"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "python-jaraco.collections",
@@ -6192,7 +6345,8 @@
       "licenses": [
         "MIT"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "python-jaraco.context",
@@ -6207,7 +6361,8 @@
       "licenses": [
         "MIT"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "python-jaraco.functools",
@@ -6222,7 +6377,8 @@
       "licenses": [
         "MIT"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "python-jaraco.text",
@@ -6237,7 +6393,8 @@
       "licenses": [
         "MIT"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "python-jinja",
@@ -6252,7 +6409,8 @@
       "licenses": [
         "BSD-3-Clause"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "python-markupsafe",
@@ -6267,7 +6425,8 @@
       "licenses": [
         "BSD-3-Clause"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "python-more-itertools",
@@ -6282,7 +6441,8 @@
       "licenses": [
         "MIT"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "python-numpy",
@@ -6297,7 +6457,8 @@
       "licenses": [
         "custom"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "python-opengl",
@@ -6312,7 +6473,8 @@
       "licenses": [
         "BSD-3-Clause"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "python-packaging",
@@ -6327,7 +6489,8 @@
       "licenses": [
         "Apache-2.0 OR BSD-2-Clause"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "python-platformdirs",
@@ -6342,7 +6505,8 @@
       "licenses": [
         "MIT"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "python-requests",
@@ -6357,7 +6521,8 @@
       "licenses": [
         "Apache-2.0"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "python-setuptools",
@@ -6372,7 +6537,8 @@
       "licenses": [
         "MIT"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "python-typing_extensions",
@@ -6387,7 +6553,8 @@
       "licenses": [
         "Python-2.0.1"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "python-urllib3",
@@ -6402,7 +6569,8 @@
       "licenses": [
         "MIT"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "python-wheel",
@@ -6417,7 +6585,8 @@
       "licenses": [
         "MIT"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "qt6-5compat",
@@ -6435,7 +6604,8 @@
         "LicenseRef-Qt-Commercial",
         "Qt-GPL-exception-1.0"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "qt6-base",
@@ -6453,7 +6623,8 @@
         "LicenseRef-Qt-Commercial",
         "Qt-GPL-exception-1.0"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "qt6-declarative",
@@ -6471,7 +6642,8 @@
         "LicenseRef-Qt-Commercial",
         "Qt-GPL-exception-1.0"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "qt6-multimedia",
@@ -6489,7 +6661,8 @@
         "LicenseRef-Qt-Commercial",
         "Qt-GPL-exception-1.0"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "qt6-multimedia-ffmpeg",
@@ -6507,7 +6680,8 @@
         "LicenseRef-Qt-Commercial",
         "Qt-GPL-exception-1.0"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "qt6-shadertools",
@@ -6525,7 +6699,8 @@
         "LicenseRef-Qt-Commercial",
         "Qt-GPL-exception-1.0"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "qt6-svg",
@@ -6543,7 +6718,8 @@
         "LicenseRef-Qt-Commercial",
         "Qt-GPL-exception-1.0"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "qt6-translations",
@@ -6561,7 +6737,8 @@
         "LicenseRef-Qt-Commercial",
         "Qt-GPL-exception-1.0"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "rav1e",
@@ -6576,7 +6753,8 @@
       "licenses": [
         "BSD-2-Clause"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "readline",
@@ -6591,7 +6769,8 @@
       "licenses": [
         "GPL-3.0-or-later"
       ],
-      "live": true
+      "live": true,
+      "tool": true
     },
     {
       "name": "robin-map",
@@ -6606,7 +6785,8 @@
       "licenses": [
         "MIT"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "rocm-core",
@@ -6621,7 +6801,8 @@
       "licenses": [
         "MIT"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "rubberband",
@@ -6636,7 +6817,8 @@
       "licenses": [
         "GPL-2.0-or-later"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "sbc",
@@ -6652,7 +6834,8 @@
         "GPL-2.0-or-later",
         "LGPL-2.1-or-later"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "sdl2-compat",
@@ -6667,7 +6850,8 @@
       "licenses": [
         "Zlib"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "sdl3",
@@ -6682,7 +6866,8 @@
       "licenses": [
         "Zlib"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "seatd",
@@ -6697,7 +6882,8 @@
       "licenses": [
         "MIT"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "sed",
@@ -6712,7 +6898,8 @@
       "licenses": [
         "GPL-3.0-or-later"
       ],
-      "live": true
+      "live": true,
+      "tool": true
     },
     {
       "name": "shaderc",
@@ -6727,7 +6914,8 @@
       "licenses": [
         "Apache-2.0"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "shadow",
@@ -6743,7 +6931,8 @@
         "0BSD",
         "BSD-3-Clause"
       ],
-      "live": true
+      "live": true,
+      "tool": true
     },
     {
       "name": "shared-mime-info",
@@ -6758,7 +6947,8 @@
       "licenses": [
         "GPL-2.0-or-later"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "shiboken6",
@@ -6776,7 +6966,8 @@
         "LicenseRef-Qt-Commercial",
         "Qt-GPL-exception-1.0"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "snappy",
@@ -6791,7 +6982,8 @@
       "licenses": [
         "BSD-3-Clause"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "sndio",
@@ -6806,7 +6998,8 @@
       "licenses": [
         "ISC"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "spandsp",
@@ -6821,7 +7014,8 @@
       "licenses": [
         "LGPL-2.1-only"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "speex",
@@ -6836,7 +7030,8 @@
       "licenses": [
         "BSD-3-Clause"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "speexdsp",
@@ -6851,7 +7046,8 @@
       "licenses": [
         "BSD-3-Clause"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "spirv-tools",
@@ -6866,7 +7062,8 @@
       "licenses": [
         "Apache-2.0"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "sqlite",
@@ -6881,22 +7078,8 @@
       "licenses": [
         "LicenseRef-Sqlite"
       ],
-      "live": true
-    },
-    {
-      "name": "squashfs-tools",
-      "version": "4.7.5-1",
-      "base": "squashfs-tools",
-      "arch": "x86_64",
-      "repo": "extra",
-      "filename": "squashfs-tools-4.7.5-1-x86_64.pkg.tar.zst",
-      "sha256": "ebb145471e5a1c47b5bc49bbc21f83c6ab6ee61940ab5aeb5fea51d936407c9b",
-      "signer": "0429897DE5F3BDAC537A30696D42BDD116E0068F",
-      "signature_sha256": "949c2ba81c8f76c9c98be1ff097aac6ed2a61813160846d6b96eb512018159c4",
-      "licenses": [
-        "GPL-2.0-or-later"
-      ],
-      "live": false
+      "live": true,
+      "tool": true
     },
     {
       "name": "srt",
@@ -6911,7 +7094,8 @@
       "licenses": [
         "MPL-2.0"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "suitesparse",
@@ -6926,7 +7110,8 @@
       "licenses": [
         "GPL"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "svt-av1",
@@ -6942,7 +7127,8 @@
         "BSD-3-Clause",
         "LicenseRef-AOMPL-1.0"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "systemd",
@@ -6960,7 +7146,8 @@
         "GPL-2.0-or-later",
         "MIT-0"
       ],
-      "live": true
+      "live": true,
+      "tool": true
     },
     {
       "name": "systemd-libs",
@@ -6977,7 +7164,8 @@
         "CC0-1.0",
         "GPL-2.0-or-later WITH Linux-syscall-note"
       ],
-      "live": true
+      "live": true,
+      "tool": true
     },
     {
       "name": "systemd-sysvcompat",
@@ -6992,22 +7180,8 @@
       "licenses": [
         "LGPL-2.1-or-later"
       ],
-      "live": true
-    },
-    {
-      "name": "tar",
-      "version": "1.35-5",
-      "base": "tar",
-      "arch": "x86_64",
-      "repo": "core",
-      "filename": "tar-1.35-5-x86_64.pkg.tar.zst",
-      "sha256": "e8a3baa1b4bd754442f92c1c25794b9225700f931e1d2c175bb2e7d9a28725e7",
-      "signer": "2E36D8620221482FC45CB7F2A91764759326B440",
-      "signature_sha256": "997037089e82093ebea1cd02748fc5cfaa6ec0bd217d9931db679d0faac072b3",
-      "licenses": [
-        "GPL-3.0-or-later"
-      ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "tinysparql",
@@ -7022,7 +7196,8 @@
       "licenses": [
         "GPL-2.0-or-later"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "tpm2-tss",
@@ -7037,7 +7212,8 @@
       "licenses": [
         "BSD-2-Clause"
       ],
-      "live": true
+      "live": false,
+      "tool": true
     },
     {
       "name": "tslib",
@@ -7052,7 +7228,8 @@
       "licenses": [
         "LGPL-2.1-only"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "ttf-dejavu",
@@ -7067,7 +7244,8 @@
       "licenses": [
         "custom"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "tzdata",
@@ -7082,7 +7260,8 @@
       "licenses": [
         "LicenseRef-tz"
       ],
-      "live": true
+      "live": true,
+      "tool": true
     },
     {
       "name": "usd",
@@ -7097,7 +7276,8 @@
       "licenses": [
         "Apache-2.0"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "util-linux",
@@ -7120,7 +7300,8 @@
         "LGPL-2.1-or-later",
         "LicenseRef-PublicDomain"
       ],
-      "live": true
+      "live": true,
+      "tool": true
     },
     {
       "name": "util-linux-libs",
@@ -7143,7 +7324,8 @@
         "LGPL-2.1-or-later",
         "LicenseRef-PublicDomain"
       ],
-      "live": true
+      "live": true,
+      "tool": true
     },
     {
       "name": "v4l-utils",
@@ -7158,7 +7340,8 @@
       "licenses": [
         "LGPL"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "vapoursynth",
@@ -7174,7 +7357,8 @@
         "LGPL-2.1-or-later",
         "OFL-1.1"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "vid.stab",
@@ -7189,7 +7373,8 @@
       "licenses": [
         "GPL-2.0-or-later"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "vmaf",
@@ -7204,7 +7389,8 @@
       "licenses": [
         "BSD-2-Clause-Patent"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "vulkan-icd-loader",
@@ -7219,7 +7405,8 @@
       "licenses": [
         "Apache-2.0"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "vulkan-intel",
@@ -7234,7 +7421,8 @@
       "licenses": [
         "MIT AND BSD-3-Clause AND SGI-B-2.0"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "vulkan-mesa-implicit-layers",
@@ -7249,7 +7437,8 @@
       "licenses": [
         "MIT AND BSD-3-Clause AND SGI-B-2.0"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "vulkan-nouveau",
@@ -7264,7 +7453,8 @@
       "licenses": [
         "MIT AND BSD-3-Clause AND SGI-B-2.0"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "vulkan-radeon",
@@ -7279,7 +7469,8 @@
       "licenses": [
         "MIT AND BSD-3-Clause AND SGI-B-2.0"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "wayland",
@@ -7294,7 +7485,8 @@
       "licenses": [
         "MIT"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "wayland-protocols",
@@ -7309,7 +7501,8 @@
       "licenses": [
         "MIT"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "wireshark-cli",
@@ -7324,7 +7517,8 @@
       "licenses": [
         "GPL-2.0-only"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "wireshark-qt",
@@ -7339,7 +7533,8 @@
       "licenses": [
         "GPL-2.0-only"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "wlroots0.20",
@@ -7354,7 +7549,8 @@
       "licenses": [
         "MIT"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "x264",
@@ -7369,7 +7565,8 @@
       "licenses": [
         "GPL-2.0-only"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "x265",
@@ -7384,7 +7581,8 @@
       "licenses": [
         "GPL-2.0-or-later"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "xcb-proto",
@@ -7399,7 +7597,8 @@
       "licenses": [
         "X11-distribute-modifications-variant"
       ],
-      "live": true
+      "live": true,
+      "tool": true
     },
     {
       "name": "xcb-util",
@@ -7414,7 +7613,8 @@
       "licenses": [
         "X11-distribute-modifications-variant"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "xcb-util-cursor",
@@ -7429,7 +7629,8 @@
       "licenses": [
         "MIT"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "xcb-util-errors",
@@ -7444,7 +7645,8 @@
       "licenses": [
         "MIT"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "xcb-util-image",
@@ -7459,7 +7661,8 @@
       "licenses": [
         "X11-distribute-modifications-variant"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "xcb-util-keysyms",
@@ -7474,7 +7677,8 @@
       "licenses": [
         "X11-distribute-modifications-variant"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "xcb-util-renderutil",
@@ -7490,7 +7694,8 @@
         "X11-distribute-modifications-variant",
         "HPND-sell-variant"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "xcb-util-wm",
@@ -7505,7 +7710,8 @@
       "licenses": [
         "X11-distribute-modifications-variant"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "xdg-desktop-portal",
@@ -7520,7 +7726,8 @@
       "licenses": [
         "LGPL-2.1-or-later"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "xdg-desktop-portal-gtk",
@@ -7535,7 +7742,8 @@
       "licenses": [
         "LGPL-2.0-or-later"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "xdg-utils",
@@ -7550,7 +7758,8 @@
       "licenses": [
         "MIT"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "xkeyboard-config",
@@ -7565,7 +7774,8 @@
       "licenses": [
         "LicenseRef-xkeyboard-config"
       ],
-      "live": true
+      "live": true,
+      "tool": true
     },
     {
       "name": "xorg-xprop",
@@ -7580,7 +7790,8 @@
       "licenses": [
         "MIT-open-group"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "xorg-xrandr",
@@ -7595,7 +7806,8 @@
       "licenses": [
         "HPND-sell-variant"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "xorgproto",
@@ -7619,7 +7831,8 @@
         "X11",
         "X11-distribute-modifications-variant"
       ],
-      "live": true
+      "live": true,
+      "tool": true
     },
     {
       "name": "xvidcore",
@@ -7634,7 +7847,8 @@
       "licenses": [
         "GPL-2.0-only"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "xxhash",
@@ -7650,7 +7864,8 @@
         "GPL2",
         "BSD"
       ],
-      "live": true
+      "live": true,
+      "tool": true
     },
     {
       "name": "xz",
@@ -7665,7 +7880,8 @@
       "licenses": [
         "GPL-2.0-or-later AND 0BSD AND LicenseRef-Public-Domain AND LGPL-2.1-or-later"
       ],
-      "live": true
+      "live": true,
+      "tool": true
     },
     {
       "name": "yaml-cpp",
@@ -7680,7 +7896,8 @@
       "licenses": [
         "MIT"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "zenity",
@@ -7695,7 +7912,8 @@
       "licenses": [
         "LGPL-2.1-or-later"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "zeromq",
@@ -7710,7 +7928,8 @@
       "licenses": [
         "MPL-2.0"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "zimg",
@@ -7725,7 +7944,8 @@
       "licenses": [
         "WTFPL"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "zlib",
@@ -7740,7 +7960,8 @@
       "licenses": [
         "Zlib"
       ],
-      "live": true
+      "live": true,
+      "tool": true
     },
     {
       "name": "zlib-ng",
@@ -7755,7 +7976,8 @@
       "licenses": [
         "Zlib"
       ],
-      "live": true
+      "live": true,
+      "tool": false
     },
     {
       "name": "zstd",
@@ -7771,7 +7993,8 @@
         "BSD-3-Clause",
         "GPL-2.0-only"
       ],
-      "live": true
+      "live": true,
+      "tool": true
     }
   ]
 }

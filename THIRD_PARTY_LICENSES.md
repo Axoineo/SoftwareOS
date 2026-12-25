@@ -11,7 +11,7 @@ At the initial audit (Git revision 4547b3b plus the local planning kit), no vend
 
 The [B02 lock](locks/arch-x86_64.json) records each package's base, version, architecture, reported licenses, signing fingerprint and hashes. Combine the top-level archive URL, repository name, `os/x86_64/` and filename to retrieve a binary. The `live` flag records installed package membership. Builder tools can also contribute files to the medium, including GRUB boot code. Inspect the complete ISO before distribution.
 
-The [worker](build/worker.sh) selects an existing mount routine in its temporary copy of Arch's GPL-2.0-only `pacstrap` from `arch-install-scripts`. The original package remains intact in the cache. The [live profile](profiles/live/) is SoftwareOS's own. It copies nothing from the examples that Archiso ships. In its temporary copy of Archiso's GPL-3.0-or-later program `mkarchiso` the worker changes one command, with which the boot loader reads the menu. Retain the upstream licenses and source, local modifications, build scripts, corresponding sources and any required notices for distributed components. Reported package metadata is only the starting point for that review.
+The [worker](build/worker.sh) and the [live profile](profiles/live/) are SoftwareOS's own. They edit no program and copy nothing from Archiso or its examples. Three parts of the medium come from packages that the running system does not have. The loaders are GRUB, GPL-3.0-or-later. The start file contains mkinitcpio's first program, GPL-2.0-only, and its BusyBox. License notices that a package keeps among its documentation stay in the image, although the rest of the documentation is left out. Retain the upstream licenses and source, local modifications, build scripts, corresponding sources and any required notices for distributed components. Reported package metadata is only the starting point for that review.
 
 ## H01 graphics firmware
 
@@ -45,7 +45,7 @@ The [package lock](locks/arch-x86_64.json) contains the complete graphics packag
 | --- | --- | --- |
 | plymouth | Picture while the system starts and stops | GPL-2.0-or-later |
 
-The [builder](build/image.py) copies the loading circle and three small pictures from the package's `spinner` theme into [SoftwareOS's own theme](profiles/live/airootfs/usr/share/plymouth/themes/softwareos/softwareos.plymouth). They keep Plymouth's terms. Both logos in the theme are [SoftwareOS artwork](assets/branding/README.md). The PC maker's logo comes from the PC's firmware at every start and is not part of the image.
+The [builder](build/image.py) copies the loading circle and three small pictures from the package's `spinner` theme into [SoftwareOS's own theme](profiles/live/system/usr/share/plymouth/themes/softwareos/softwareos.plymouth). They keep Plymouth's terms. Both logos in the theme are [SoftwareOS artwork](assets/branding/README.md). The PC maker's logo comes from the PC's firmware at every start and is not part of the image.
 
 ## Application packages
 
@@ -75,14 +75,15 @@ No crate source is vendored. Before shipping a linked runtime, collect the selec
 | [Rust](https://github.com/rust-lang/rust/tree/1.93.0) and [Cargo](https://github.com/rust-lang/cargo) | Workspace toolchain, rustfmt and Clippy | MIT OR Apache-2.0, individual component notices apply |
 | [CPython](https://docs.python.org/3/license.html) | Planning checks, tests and D02 installer guest | PSF-2.0 with additional notices for included components |
 | GNU cpio and GNU binutils | D02 worker archive construction and section extraction | Arch declares GPL-3.0-or-later for cpio. Binutils includes GPL-2.0-or-later, GPL-3.0-or-later, LGPL-2.0-or-later, LGPL-3.0-or-later, GFDL-1.3 and FSFAP components. |
-| mkinitcpio-busybox | Temporary D02 guest initramfs | The [Arch lock](locks/arch-x86_64.json) declares GPL without a version. Review the exact BusyBox source, configuration and notices before distributing any copy. |
+| mkinitcpio-busybox | Start file of the live image and temporary D02 guest initramfs | The [Arch lock](locks/arch-x86_64.json) declares GPL without a version. Review the exact BusyBox source, configuration and notices before distributing any copy. |
 | [REUSE CLI](https://github.com/fsfe/reuse-tool) | CI and local checks | GPL-3.0-or-later for the CLI. The 6.3.0 package also declares Apache-2.0, CC0-1.0 and CC-BY-SA-4.0 |
 | [actions/checkout](https://github.com/actions/checkout/blob/main/LICENSE) | CI checkout | MIT |
 | [Blender](https://www.blender.org/about/license/) | A01 live workflow and optional P01 background render | GPL-3.0-or-later for Blender as a whole, component terms vary |
 | [Wireshark](https://www.wireshark.org/docs/wsug_html_chunked/ChIntroLicense.html) | A02 offline analysis | GPL-2.0-or-later, review bundled libraries separately |
 | TShark from Arch wireshark-cli | Optional offline P01 verification | TShark 5.0.0 reports GPL-2.0-or-later. The Arch 5.0.0-1 package declares GPL-2.0-only. Reconcile the package and component notices before redistribution. |
-| [Archiso](https://gitlab.archlinux.org/archlinux/archiso) | Stock baseline builder and profile | GPL-3.0-or-later |
-| Bubblewrap, erofs-utils and mkinitcpio | D01 isolated initramfs and root extraction | LGPL-2.1-or-later for Bubblewrap, Apache-2.0 and GPL-2.0-or-later for erofs-utils, GPL-2.0-only for mkinitcpio |
+| [GRUB](https://www.gnu.org/software/grub/) | Loaders of the live image | GPL-3.0-or-later |
+| [libisoburn](https://www.libburnia-project.org/) with xorriso, dosfstools | File systems of the live medium | GPL-2.0-or-later for libisoburn, GPL-3.0-or-later for dosfstools |
+| Bubblewrap, erofs-utils and mkinitcpio | Live start file and system image, D01 isolated initramfs and root extraction | LGPL-2.1-or-later for Bubblewrap, Apache-2.0 and GPL-2.0-or-later for erofs-utils, GPL-2.0-only for mkinitcpio |
 | util-linux, e2fsprogs, cryptsetup and mtools | GPT, ext4, dm-verity and EFI filesystem tools | util-linux carries component-specific GPL, LGPL, BSD, ISC and public domain terms. e2fsprogs carries GPL, LGPL and MIT terms. Arch declares GPL-2.0-or-later for cryptsetup and GPL-3.0-or-later for mtools. |
 | systemd-ukify, OpenSSL and sbsigntools | Worker-only UKI assembly and disposable test signatures | LGPL-2.1-or-later, Apache-2.0 and GPL-3.0-or-later respectively |
 | systemd-boot, EFI stub and systemd initramfs components | D01 development disk | From the [locked systemd package](locks/arch-x86_64.json). It declares LGPL-2.1-or-later, CC0-1.0, GPL-2.0-or-later and MIT-0. Retain component-specific notices and account for all copies on the EFI partition and in the initramfs. |
@@ -90,7 +91,7 @@ No crate source is vendored. Before shipping a linked runtime, collect the selec
 | [Tesseract](https://github.com/tesseract-ocr/tesseract) and [English model](https://github.com/tesseract-ocr/tessdata) | Host-only recognition of VM screenshots | Arch packages report Apache. Preserve model and tool notices if redistributed. |
 | [QEMU](https://www.qemu.org/) | Disposable VM tests | GPL-2.0-only and component-specific licenses, including GPL-2.0-or-later, LGPL, BSD and MIT |
 | [EDK II OVMF](https://github.com/tianocore/edk2) | UEFI firmware and variable template | Arch package lists BSD-2-Clause-Patent, Apache-2.0 and MIT |
-| [Linux kernel](https://docs.kernel.org/process/license-rules.html) | Archiso baseline | GPL-2.0-only with file-specific terms and syscall exception where indicated |
+| [Linux kernel](https://docs.kernel.org/process/license-rules.html) | Live and installed images | GPL-2.0-only with file-specific terms and syscall exception where indicated |
 
 Arch Linux packages have individual terms. See [Arch policies](https://terms.archlinux.org/). Remote badges and links in the README are external references. Review any assets before caching or bundling them.
 

@@ -1,10 +1,14 @@
 # SPDX-FileCopyrightText: Copyright © 2026 Axoineo
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-# Base system only. The application profile supplies application packages.
-base
+# The system itself, without a package manager and without tools that only build an image.
+# applications.toml adds the packages of the applications.
+bash
+coreutils
 gtk3
 labwc
+# The full texts of the licenses that many packages refer to
+licenses
 linux
 # Native graphics firmware for the physical test profile. WHENCE follows as a dependency.
 linux-firmware-amdgpu
@@ -16,10 +20,12 @@ linux-firmware-radeon
 vulkan-intel
 vulkan-nouveau
 vulkan-radeon
-mkinitcpio
-mkinitcpio-archiso
 # The picture while the system starts
 plymouth
-pv
 python
+shadow
+systemd
+# The names under which the kernel and other programs start and stop the system
+systemd-sysvcompat
 ttf-dejavu
+util-linux

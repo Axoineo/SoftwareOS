@@ -19,7 +19,7 @@ SPDX-License-Identifier: CC-BY-4.0
 | `home` | the rest | `/home`, `nosuid,nodev` | `~/.config/softwareos` preferences and projects | The session account |
 | tmpfs | 256 | `/tmp` | Ephemeral files | Applications |
 
-The minimum disk is 18178 MiB ([`build/disk.py`](../../build/disk.py)). `/var` and `/home` are found by partition UUID. D02 copies the whole image, so every installation from one image has the same partition UUIDs. The kernel command line sets `panic-on-corruption` and `panic=15`. It masks emergency and rescue mode only until the switch to the installed root. After that both show the same [restart prompt](../../profiles/live/airootfs/usr/lib/softwareos/recovery) as the live system and no shell. The command line names no console, so the prompt, failed services and a kernel panic appear on the screen. Login starts only after the identity service succeeds.
+The minimum disk is 18178 MiB ([`build/disk.py`](../../build/disk.py)). `/var` and `/home` are found by partition UUID. D02 copies the whole image, so every installation from one image has the same partition UUIDs. The kernel command line sets `panic-on-corruption` and `panic=15`. It masks emergency and rescue mode only until the switch to the installed root. After that both show the same [restart prompt](../../profiles/live/system/usr/lib/softwareos/recovery) as the live system and no shell. The command line names no console, so the prompt, failed services and a kernel panic appear on the screen. Login starts only after the identity service succeeds.
 
 ## Reading the matrix
 
@@ -124,6 +124,6 @@ In order of risk to user data:
 6. **No rollback slot.** Slot B is empty until an update design is accepted.
 7. **Partial header installs.** The runner discards them, but a disk with only the backup header is complete apart from the primary header.
 8. **Leftovers.** Damaged preference copies and build folders accumulate.
-9. **No log after a restart.** Errors now appear on the screen, but nothing keeps them. The installed root has the live system's [`Storage=volatile`](../../profiles/live/airootfs/etc/systemd/journald.conf.d/softwareos.conf). Whether an installed system keeps a small journal is a privacy decision for the maintainer.
+9. **No log after a restart.** Errors now appear on the screen, but nothing keeps them. The installed root has the live system's [`Storage=volatile`](../../profiles/live/system/etc/systemd/journald.conf.d/softwareos.conf). Whether an installed system keeps a small journal is a privacy decision for the maintainer.
 
 Each gap is for Codex or the maintainer to accept, fix or schedule. This document changes no product file.

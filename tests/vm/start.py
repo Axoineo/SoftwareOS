@@ -5,8 +5,8 @@
 
 docs/proposals/first-run.md lists what the screen has to show. Each case here boots the ISO once
 and checks one line of that table. The kernel gets no serial console, unlike in the other tests,
-because Plymouth shows no picture beside one. Archiso's overlay disk adds the services that fail
-or take long. The ISO stays read-only.
+because Plymouth shows no picture beside one. A disk for changes adds the services that fail or
+take long. The ISO stays read-only.
 """
 import argparse
 import json
@@ -20,10 +20,11 @@ import time
 
 import apps
 import boot
+import wireshark
 
 LABEL = "SOSSTART"
+CHANGES = f" {apps.CHANGES}={LABEL}"
 READY = ["ready", "uid 1000"]
-MENU, ENTRY, LINE = boot.MENUS["SoftwareOS"]
 # Where the theme in profiles/live puts each picture: its size and its place from 0 to 1. Plymouth
 # places the logo inside the free space, and the circle by its center.
 LOGO, CIRCLE = ((256, 56), (0.5, 0.96)), ((32, 32), (0.5, 0.7))
@@ -32,7 +33,7 @@ BLUE, BAR = bytes.fromhex("8094ff"), bytes.fromhex("0808ff")
 
 
 def service(target, need, purpose, command, options="DefaultDependencies=no"):
-    """An overlay with one service that a target of the start wants or requires.
+    """The files of one service that a target of the start wants or requires.
 
     More settings can follow the command, each on a line of its own.
     """
@@ -108,7 +109,7 @@ class Guest:
 
     def menu(self):
         """Open the hidden menu as a person does, with Esc more than once. It must stay open."""
-        self.serial(MENU, 15, "esc")
+        self.serial(boot.MENU, 15, "esc")
         for _ in range(2):
             self.press("esc")
         time.sleep(boot.SCREEN_DELAY)
@@ -126,9 +127,9 @@ class Guest:
             self.press("down")
         if options:
             self.press("e")
-            self.serial(ENTRY, 15)
+            self.serial(boot.ENTRY, 15)
             time.sleep(boot.SCREEN_DELAY)
-            for _ in range(LINE):
+            for _ in range(boot.ENTRY_LINE):
                 self.press("ctrl", "n")
             self.press("ctrl", "e")
             apps.type_text(self.monitor, options)
@@ -211,19 +212,16 @@ def normal(guest):
     finish(guest)
 
 
-def messages(guest):
+def safe(guest):
+    """Without a graphics driver the picture, the start screen and applications still work."""
     guest.start(down=1)
-    deadline, looks = time.monotonic() + guest.timeout, 0
-    while (found := guest.look()[0]) != "selector":
-        if found == "picture" or time.monotonic() >= deadline:
-            raise RuntimeError(f"the entry with messages stopped at a screen with {found}")
-        guest.keep(f"messages-{looks:02}")  # OCR is too slow for a screen that moves on.
-        looks += 1
-        time.sleep(0.2)  # Screenshots without a pause slow the guest down threefold.
-    full = max(guest.folder.glob("messages-*.png"), key=lambda path: path.stat().st_size)
-    if "reached target" not in apps.normalize(apps.read_text(full, "6")):
-        raise RuntimeError(f"the entry with messages shows none, see {full}")
-    guest.text("ready", *READY)
+    guest.picture()
+    finish(guest)
+    guest.press("g")
+    guest.text("graphics", "graphics passed")
+    guest.press("down")
+    guest.press("ret")
+    guest.text("application", *wireshark.START)
 
 
 def no_maker(guest):
@@ -234,7 +232,7 @@ def no_maker(guest):
 
 
 def slow(guest):
-    guest.start(f" cow_label={LABEL}")
+    guest.start(CHANGES)
     guest.picture()
     guest.press("esc")  # The start file prints nothing, so messages follow with those of the system.
     guest.text("messages", "example that is slow", timeout=30)
@@ -250,15 +248,15 @@ def slow(guest):
 
 
 def missing(guest):
-    guest.start(" archisosearchuuid=1999-01-01 archisosearchfilename=/absent")
+    guest.start(" softwareos.medium=1999-01-01-00-00-00-00")
     guest.picture()
-    guest.text("no medium", "could not start from this media", "press enter to restart")
+    guest.text("no medium", "could not start", "cannot find the usb stick", "press enter to restart")
     guest.press("ret")
     guest.ends("restart")
 
 
 def required(guest):
-    guest.start(f" cow_label={LABEL}")
+    guest.start(CHANGES)
     guest.picture()
     guest.text("failure", "a system service failed", "example-required", "press enter to restart")
     guest.press("ret")
@@ -266,7 +264,7 @@ def required(guest):
 
 
 def optional(guest):
-    guest.start(f" cow_label={LABEL}")
+    guest.start(CHANGES)
     guest.picture()
     finish(guest)
     guest.press("h")
@@ -274,15 +272,15 @@ def optional(guest):
 
 
 def panic(guest):
-    guest.start(f" cow_label={LABEL}")
+    guest.start(CHANGES)
     guest.picture()
     guest.text("panic", "kernel panic", "reboot your computer")
 
 
-# Each case with what the overlay disk adds to the system
+# Each case with what the disk for changes adds to the system
 CASES = {
     "normal": (normal, None),
-    "messages": (messages, None),
+    "safe-graphics": (safe, None),
     "no-maker-logo": (no_maker, None),
     "slow": (slow, {
         **service("sysinit.target", "Wants", "slow", "/usr/bin/sleep 80"),

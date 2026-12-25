@@ -46,9 +46,9 @@ These commands only read saved files. They need no guest, device or privilege. `
 for BUILD in "$LOGIN" "$STORAGE"; do
   SAVED="$NEW/$(basename "$BUILD")"
   mkdir -p "$SAVED"
-  debugfs -R "rdump /usr/lib/sysimage/pacman $SAVED" "$BUILD/installed.raw?offset=537919488"
+  debugfs -R "dump /usr/share/softwareos/packages $SAVED/packages" "$BUILD/installed.raw?offset=537919488"
   python3 -I -B tools/compare_inventory.py --lock "$ARTIFACTS/arch-x86_64.json" \
-    live="$ARTIFACTS/pkglist.x86_64.txt" installed="$SAVED/pacman" \
+    live="$ARTIFACTS/pkglist.x86_64.txt" installed="$SAVED/packages" \
     --build "$BUILD/build.json" --sums "$ARTIFACTS/SHA256SUMS"
   python3 -I -B tools/installed_size.py "$BUILD/installed.raw"
 done

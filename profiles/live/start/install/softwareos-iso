@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# SPDX-FileCopyrightText: Copyright © 2026 Axoineo
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+build() {
+    # The ISO itself, the system file in it and the changes on top. A stick can also carry the
+    # copied files on one of its own file systems. ext4 is for a disk with changes.
+    map add_module isofs loop erofs overlay vfat exfat ntfs ext4
+    # Ventoy shows an ISO file on its stick as a device of the device mapper.
+    add_module dm_mod
+    map add_udev_rule 60-cdrom_id.rules 10-dm.rules 95-dm-notify.rules
+    add_runscript
+}
+
+help() {
+    echo "Start SoftwareOS from its medium, with a restart prompt in place of a root shell."
+}

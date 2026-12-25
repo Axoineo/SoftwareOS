@@ -583,7 +583,7 @@ class ContractTests(unittest.TestCase):
 
     def test_messages(self):
         account = (ROOT / "profiles/installed/state/identity.py").read_text()
-        prompt = (ROOT / "profiles/live/airootfs/usr/lib/softwareos/recovery").read_text()
+        prompt = (ROOT / "profiles/live/system/usr/lib/softwareos/recovery").read_text()
         # systemd itself names the partition that could not be mounted.
         for source, words in ((account, recovery.NO_ACCOUNT + recovery.TWO_DISKS),
                               (prompt, recovery.NO_HOME[2:])):

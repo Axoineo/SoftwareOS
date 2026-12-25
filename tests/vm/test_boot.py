@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: Copyright © 2026 Axoineo
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-"""Unprivileged B01 checks. No real firmware, downloads or VMs required."""
+"""Check the boot helper without real firmware, downloads or guests."""
 from argparse import Namespace
 from contextlib import chdir, redirect_stdout
 import io
@@ -15,34 +15,12 @@ from unittest.mock import patch
 
 import boot
 
-BOOTSTRAP = Path(__file__).resolve().parents[2] / "build/bootstrap"
 
-
-class BaselineTests(unittest.TestCase):
+class BootTests(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name)
-
-    def test_profile_checks_do_not_execute_shell(self):
-        (self.root / "grub").mkdir()
-        (self.root / "grub/grub.cfg").write_text(
-            "if serial --unit=0; then\n"
-            "linux /arch/boot/x86_64/vmlinuz-linux archisobasedir=arch\n"
-            "initrd /arch/boot/x86_64/initramfs-linux.img\n"
-        )
-        (self.root / "packages.x86_64").write_text("linux\nmkinitcpio-archiso\n")
-        for modes, ok in [("'bios.syslinux'\n 'uefi.grub'", True),
-                          ("'bios.syslinux'", False), ("'uefi-ia32.grub.eltorito'", False),
-                          ("'uefi.systemd-boot'", False)]:
-            with self.subTest(modes=modes):
-                (self.root / "profiledef.sh").write_text(f"touch unexpected\nbootmodes=({modes})\n")
-                result = subprocess.run(
-                    [sys.executable, BOOTSTRAP, "--check", self.root],
-                    cwd=self.root, capture_output=True,
-                )
-                self.assertEqual(result.returncode == 0, ok, result.stderr)
-                self.assertFalse((self.root / "unexpected").exists())
 
     def test_firmware_requires_a_pair_of_compatible_sizes(self):
         rom, nvram = self.root / "code", self.root / "vars"
@@ -80,34 +58,28 @@ class BaselineTests(unittest.TestCase):
         self.assertNotIn("-kernel", args)
 
     def test_success_and_failure_evidence(self):
-        media = {name: self.root / f"{name}.iso" for name in ("archlinux-test", "softwareos-test")}
-        for path in media.values():
-            path.write_bytes(b"offline fixture")
+        media = self.root / "test.iso"
+        media.write_bytes(b"offline fixture")
         rom, nvram = self.root / "code", self.root / "template"
         rom.write_bytes(bytes(3653632))
         nvram.write_bytes(bytes(540672))
-        checksum = boot.digest(media["softwareos-test"])
-
-        def run(name):
-            boot.run(Namespace(iso=media[name], sha256=checksum, code=rom, vars=nvram, accel="tcg",
-                               timeout=3))
-
+        args = Namespace(iso=media, sha256=boot.digest(media), code=rom, vars=nvram, accel="tcg",
+                         timeout=3)
         # Simulate the guest's side of the serial channel with ordinary pipes.
-        guest = """
+        guest = f"""
 import sys
 def send(data):
     sys.stdout.buffer.write(data)
     sys.stdout.buffer.flush()
-send(loader)
-key = sys.stdin.buffer.read(1) if hidden else b''
-assert key == (b'\\x1b' if hidden else b'')
-send(menu)
-while (key := sys.stdin.buffer.read(1)) == b'\\x1b' and hidden:
+send({boot.LOADER!r})
+assert sys.stdin.buffer.read(1) == b'\\x1b'
+send({boot.MENU!r})
+while (key := sys.stdin.buffer.read(1)) == b'\\x1b':
     pass
 assert key == b'e'
-send(entry)
-assert sys.stdin.buffer.read(len(edit)) == edit
-send(b'Linux version 7.3.8\\n' + issue + b'\\r\\nhost login: ')
+send({boot.ENTRY!r})
+assert sys.stdin.buffer.read({len(boot.edit())}) == {boot.edit()!r}
+send(b'Linux version 7.3.8\\nSoftwareOS (ttyS0)\\r\\nhost login: ')
 """
         with (
             chdir(self.root),
@@ -116,22 +88,13 @@ send(b'Linux version 7.3.8\\n' + issue + b'\\r\\nhost login: ')
             patch.object(boot, "KEY_DELAY", 0),
             patch.object(boot, "SCREEN_DELAY", 0),
         ):
-            # Only the menu of SoftwareOS is hidden. Esc would leave the other one.
-            for name, system, issue in (("archlinux-test", "Arch Linux", b"Arch Linux 7.3.8 (ttyS0)"),
-                                        ("softwareos-test", "SoftwareOS", b"SoftwareOS (ttyS0)")):
-                menu, entry, _ = boot.MENUS[system]
-                command.return_value = [
-                    sys.executable, "-c", f"menu, entry, issue = {menu!r}, {entry!r}, {issue!r}\n"
-                    f"loader, hidden = {boot.LOADER!r}, {system == 'SoftwareOS'}\n"
-                    f"edit = {boot.edit(system)!r}\n" + guest
-                ]
-                run(name)
+            command.return_value = [sys.executable, "-c", guest]
+            boot.run(args)
             command.return_value = [sys.executable, "-c", "print('Kernel panic')"]
             with self.assertRaises(RuntimeError):
-                run("softwareos-test")
-        reports = [json.loads(p.read_text()) for p in self.root.glob("out/b0?/run-*/report.json")]
-        self.assertCountEqual([r["status"] for r in reports], ["passed", "passed", "failed"])
-        self.assertCountEqual([r.get("system") for r in reports], ["Arch Linux", "SoftwareOS", None])
+                boot.run(args)
+        reports = [json.loads(p.read_text()) for p in self.root.glob("out/b02/run-*/report.json")]
+        self.assertCountEqual([r["status"] for r in reports], ["passed", "failed"])
         self.assertEqual(nvram.read_bytes(), bytes(540672))
 
     def test_silent_or_early_exit_is_not_success(self):

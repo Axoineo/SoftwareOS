@@ -1,0 +1,64 @@
+#!/usr/bin/ash
+# SPDX-FileCopyrightText: Copyright © 2026 Axoineo
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+# Starts SoftwareOS from its medium, a stick or a disc. The PC reads the system from there as long
+# as it runs. All changes stay in memory. Ventoy finds its place in the start by the end of this
+# file's name.
+
+# init sources every hook into its own shell. All boot failures and break= requests call this
+# function, which upstream defines as a root shell without a password.
+launch_interactive_shell() {
+    # The start picture would cover the text. init ends it only before calls of its own.
+    plymouth --wait quit 2>/dev/null
+    {
+        echo
+        echo "SoftwareOS could not start."
+        [ -z "$reason" ] || echo "$reason"
+        echo "No disk of this PC was changed. Try another USB port, or write the image to the"
+        echo "stick again and compare its checksum."
+        echo "Press Enter to restart."
+        read -r _ || sleep 30
+    } 0</dev/console 1>/dev/console 2>/dev/console
+    reboot -f
+    # PID 1 must never return to the failed boot or exit into a panic.
+    while :; do sleep 60; done
+}
+
+# As an early hook this file is there before anything can fail.
+run_earlyhook() {
+    mount_handler=mount_system
+}
+
+stop() {
+    reason="$1"
+    launch_interactive_shell
+}
+
+# Mounts the system on the folder that init then starts. The three folders below it stay behind in
+# the start file, so the running system shows one file system and no technical ones.
+mount_system() {
+    local device changes
+
+    # A slow stick can take a while. Each try waits ten seconds.
+    for _ in 1 2 3; do
+        device="$(resolve_device "UUID=$(getarg softwareos.medium)")" && break
+    done
+    [ -b "$device" ] || stop "The PC cannot find the USB stick or disc with SoftwareOS."
+
+    mkdir /medium /system /changes
+    mount -r "$device" /medium || stop "The PC cannot read the USB stick or disc."
+    mount -r -t erofs -o loop /medium/softwareos/system.erofs /system ||
+        stop "The system on the USB stick or disc is missing or damaged."
+
+    # A file system with this label keeps the changes. The tests in virtual PCs use one.
+    changes="$(getarg softwareos.changes)"
+    if [ -n "$changes" ]; then
+        mount "$(resolve_device "LABEL=$changes")" /changes || stop "The disk for changes is missing."
+    else
+        mount -t tmpfs -o mode=0755 softwareos /changes
+    fi
+    mkdir -p /changes/upper /changes/work
+    mount -t overlay -o lowerdir=/system,upperdir=/changes/upper,workdir=/changes/work \
+        softwareos "$1" || stop "The PC cannot use the system on the USB stick or disc."
+}

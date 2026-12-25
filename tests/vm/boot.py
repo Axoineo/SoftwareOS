@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: Copyright © 2026 Axoineo
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-"""Boot Archiso or SoftwareOS through OVMF, with only disposable state."""
+"""Boot the live image through OVMF, with only disposable state."""
 import argparse
 import hashlib
 import json
@@ -101,36 +101,35 @@ def qemu_command(media, rom, variables, accel, *, installed=False, persistent=Fa
           "usb-storage,drive=stick,bus=xhci.0,removable=on"] if usb else [])
 
 
-# Each system's boot menu on the serial port: a text that shows it is ready, the line of the first
-# entry that takes kernel options, and how far down it stands. Stock Archiso is the control of B01.
-MENUS = {
-    "Arch Linux": (b"Arch Linux (x86_64, UEFI)", b"linux /arch/boot/x86_64/vmlinuz-linux", 3),
-    "SoftwareOS": (b"SoftwareOS with messages", b"start quiet splash copytoram=n", 2),
-}
-# The firmware prints this when it starts the loader. SoftwareOS then shows no menu until Esc.
+# The firmware prints this when it starts the loader, which then shows no menu until Esc.
 LOADER = b"BdsDxe: starting"
+# The boot menu on the serial port: a text that shows it is ready, the line of the first entry that
+# takes kernel options, and how far down it stands.
+MENU = b"SoftwareOS (safe graphics)"
+ENTRY, ENTRY_LINE = b"start quiet splash", 2
 KEY_DELAY = 0.08
 SCREEN_DELAY = 0.5
-# The menus use the serial port, but the kernel does not without these options.
+# The menu uses the serial port, but the kernel does not without these options.
 CONSOLE = b" console=tty0 console=ttyS0,115200n8 loglevel=7"
+LOGIN = re.compile(rb"SoftwareOS [^\r\n]*ttyS0[^\r\n]*[\r\n]+.*?login:", re.S)
 
 
 FATAL = (b"Kernel panic", b"emergency shell", b"Press any key to continue")
 
 
-def edit(system, options=b""):
+def edit(options=b""):
     """Keys that add options to the first entry for this boot only. The ISO stays read-only.
 
     Ctrl-N goes down a line, Ctrl-E to its end and Ctrl-X boots.
     """
-    return b"\x0e" * MENUS[system][2] + b"\x05" + CONSOLE + options + b"\x18"
+    return b"\x0e" * ENTRY_LINE + b"\x05" + CONSOLE + options + b"\x18"
 
 
-def observe(proc, log, timeout, options=b"", goal=None, fatal=FATAL, menu_timeout=None, hidden=True):
+def observe(proc, log, timeout, options=b"", goal=None, fatal=FATAL, menu_timeout=None):
     """Drive GRUB over COM1, keeping one deadline even if the guest goes silent.
 
-    Append kernel options for this boot and wait for goal instead of the serial login. Open a
-    hidden menu with Esc. In the visible menu of stock Archiso that key would leave for a prompt.
+    Open the hidden menu with Esc. Append kernel options for this boot and wait for goal instead of
+    the serial login.
     """
     started = time.monotonic()
     deadline = started + min(timeout, menu_timeout or timeout)
@@ -160,27 +159,21 @@ def observe(proc, log, timeout, options=b"", goal=None, fatal=FATAL, menu_timeou
             if any(text in tail for text in fatal):
                 raise RuntimeError(f"guest failed while waiting for {stage}")
             if stage == "UEFI menu":
-                system = next((name for name, menu in MENUS.items() if menu[0] in tail), None)
-                if not system:
-                    if hidden and not keys and LOADER in tail:
+                if MENU not in tail:
+                    if not keys and LOADER in tail:
                         # GRUB can miss the first key, so repeat it until the menu shows.
                         keys, next_key = b"\x1b" * 60, time.monotonic() + SCREEN_DELAY
                     continue
                 stage, keys, tail = "GRUB editor", b"e", b""
                 deadline = started + timeout
                 next_key = time.monotonic() + SCREEN_DELAY
-            elif stage == "GRUB editor" and MENUS[system][1] in tail:
-                stage, keys, tail = "Linux kernel", edit(system, options), b""
+            elif stage == "GRUB editor" and ENTRY in tail:
+                stage, keys, tail = "Linux kernel", edit(options), b""
                 next_key = time.monotonic() + SCREEN_DELAY
             elif stage == "Linux kernel" and not keys and b"Linux version " in tail:
                 stage, tail = "serial login", tail.split(b"Linux version ", 1)[1]
-            if stage == "serial login" and goal:
-                if goal in tail:
-                    return system
-            elif stage == "serial login" and re.search(
-                system.encode() + rb" [^\r\n]*ttyS0[^\r\n]*[\r\n]+.*?login:", tail, re.S
-            ):
-                return system
+            if stage == "serial login" and (goal in tail if goal else LOGIN.search(tail)):
+                return
     raise TimeoutError(f"no {stage} within {timeout}s")
 
 
@@ -190,8 +183,7 @@ def run(args):
     iso = Path(args.iso).resolve()
     checksum = verify_iso(iso, args.sha256)
     rom, template = firmware(args.code, args.vars)
-    ours = iso.name.startswith("softwareos-")
-    root = Path("out/b02" if ours else "out/b01").resolve()
+    root = Path("out/b02").resolve()
     root.mkdir(parents=True, exist_ok=True)
     folder = Path(tempfile.mkdtemp(prefix="run-", dir=root))
     print(f"VM evidence: {folder}", flush=True)
@@ -211,8 +203,8 @@ def run(args):
         with (folder / "serial.log").open("wb", buffering=0) as log, (folder / "qemu.log").open("wb") as errors:
             with subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=errors) as proc:
                 try:
-                    report["system"] = observe(proc, log, args.timeout, hidden=ours)
-                    report["grub_input_hex"] = (b"e" + edit(report["system"])).hex()
+                    report["grub_input_hex"] = (b"e" + edit()).hex()
+                    observe(proc, log, args.timeout)
                     report["status"] = "passed"
                 finally:
                     proc.terminate()
@@ -226,7 +218,7 @@ def run(args):
     finally:
         report["elapsed_seconds"] = round(time.monotonic() - started, 2)
         (folder / "report.json").write_text(json.dumps(report, indent=2) + "\n")
-    print(f"VM passed: {report['system']} serial login reached")
+    print("VM passed: serial login reached")
 
 
 def main():

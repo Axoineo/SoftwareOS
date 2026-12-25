@@ -33,8 +33,12 @@ class ClosureTests(unittest.TestCase):
         packages = lock["packages"]
         names = [p["name"] for p in packages]
         self.assertEqual(names, sorted(set(names)))
-        self.assertTrue(set(roots) <= {p["name"] for p in packages if p["live"]})
-        self.assertTrue(set(lock["builder"]) <= set(names))
+        live, tools = ({p["name"] for p in packages if p[flag]} for flag in ("live", "tool"))
+        self.assertLessEqual(set(roots), live)
+        self.assertLessEqual(set(lock["builder"]), tools)
+        self.assertEqual(live | tools, set(names))
+        # The image has neither a package manager nor a tool that makes start files.
+        self.assertFalse({"base", "pacman", "mkinitcpio", "archlinux-keyring"} & live)
         for package in packages:
             self.assertIn(package["repo"], self.pins)
             self.assertIn(package["arch"], ("any", "x86_64"))
@@ -59,35 +63,33 @@ class ClosureTests(unittest.TestCase):
         self.assertNotIn("Include", config["options"])
         self.assertEqual(dict(config["softwareos"]), {"server": "file:///packages"})
 
-    def test_profile_is_our_own_and_the_checkout_stays_untouched(self):
+    def test_system_has_our_files_masks_and_fixed_modes(self):
         with tempfile.TemporaryDirectory() as tmp:
-            worker = Path(tmp)
-            stock = worker / "usr/share/archiso/configs/baseline/airootfs/etc/motd"
-            stock.parent.mkdir(parents=True)
-            stock.write_text("Arch Linux")
-            image.overlay(worker)
-            live = worker / "profile"
-            etc = live / "airootfs/etc"
-            staged = (live / "packages.x86_64").read_text().splitlines()
-            self.assertEqual(staged, resolve.package_roots())
-            self.assertFalse((etc / "motd").exists())
-            for name in ("profiledef.sh", "pacman.conf", "grub/grub.cfg", "airootfs/etc/os-release"):
-                self.assertEqual((live / name).read_bytes(), (resolve.PROFILE / name).read_bytes())
+            programs = Path(tmp)
+            for name in image.SESSION_PROGRAMS:
+                (programs / name).write_bytes(name.encode())
+                (programs / name).chmod(0o775)
+            root = programs / "system"
+            image.prepare(root)
+            image.install_session(root, programs)
+            # The checkout may be group-writable or hold a script without the right to run it.
+            (root / "etc/issue").chmod(0o664)
+            image.set_modes(root)
+            etc = root / "etc"
+            for name in ("etc/os-release", "etc/issue", "usr/lib/softwareos/recovery"):
+                self.assertEqual((root / name).read_bytes(),
+                                 (resolve.PROFILE / "system" / name).read_bytes())
             self.assertEqual((etc / "hostname").read_text().strip(), "softwareos")
-            for mark in ("etc/cloud/cloud-init.disabled", "etc/.updated", "var/.updated"):
-                self.assertEqual((live / "airootfs" / mark).read_bytes(), b"")
-            self.assertFalse(list(etc.rglob("*.license")))
+            self.assertEqual((etc / "cloud/cloud-init.disabled").read_bytes(), b"")
+            self.assertFalse(list(root.rglob("*.license")))
             self.assertLessEqual({"sshd.service", "sshd.socket", "cloud-init.target"},
                                  set(image.MASKED_UNITS))
             for folder, names in (("system", image.MASKED_UNITS),
                                   ("system-generators", image.MASKED_GENERATORS)):
                 for name in names:
                     self.assertEqual((etc / "systemd" / folder / name).readlink(), Path("/dev/null"))
-            for name in image.SESSION_PROGRAMS:
-                (worker / name).write_bytes(name.encode())
-            image.install_session(live, worker)
-            for name in ("hardware.py", "hardware_summary.py", "hardware_console.py"):
-                helper = live / "airootfs/usr/lib/softwareos" / name
+            for name in image.HARDWARE_TOOLS:
+                helper = root / "usr/lib/softwareos" / name
                 self.assertEqual(helper.read_bytes(), (image.ROOT / "tools" / name).read_bytes())
                 self.assertEqual(helper.stat().st_mode & 0o777, 0o644)
             self.assertIn("live:x:1000:1000:SoftwareOS Live:/home/live:/usr/bin/softwareos-selector",
@@ -98,51 +100,59 @@ class ClosureTests(unittest.TestCase):
             override = etc / "systemd/system/getty@tty1.service.d/selector.conf"
             self.assertIn("--autologin live ", override.read_text())
             self.assertFalse(list(etc.rglob("serial-getty*")))
-            for name in ("softwareos-selector", "softwareos-graphics", "softwareos-session",
-                         "softwareos-window"):
-                self.assertEqual((live / "airootfs/usr/bin" / name).read_bytes(), name.encode())
-                self.assertIn(f'file_permissions["/usr/bin/{name}"]="0:0:755"',
-                              (live / "profiledef.sh").read_text())
-            catalog = live / "airootfs/usr/share/softwareos/catalog"
+            for name in image.SESSION_PROGRAMS:
+                self.assertEqual((root / "usr/bin" / name).read_bytes(), name.encode())
+            for name, mode in (("usr/bin/softwareos-selector", 0o755), ("etc/issue", 0o644),
+                               ("usr/lib/softwareos/recovery", 0o755), ("etc", 0o755),
+                               ("etc/shadow", 0o400), ("etc/gshadow", 0o400)):
+                self.assertEqual((root / name).stat().st_mode & 0o7777, mode, name)
+            catalog = root / "usr/share/softwareos/catalog"
             self.assertEqual(sorted(p.name for p in catalog.iterdir()), [p.name for p in image.live_manifests()])
 
-    def test_first_start_entry_is_quiet_and_leaves_the_memory_free(self):
+    def test_first_start_entry_is_quiet_and_no_entry_shows_messages(self):
         menu = (resolve.PROFILE / "grub/grub.cfg").read_text()
         self.assertIn("\nset default=0\nset timeout=3\nset timeout_style=hidden\n", menu)
         entries = re.findall(r'^menuentry "(.*?)" \{\n    (.*?)\n\}$', menu, re.M)
-        without = "start plymouth.enable=0 disablehooks=plymouth"
-        self.assertEqual(entries[:3], [("SoftwareOS", "start quiet splash copytoram=n"),
-                                       ("SoftwareOS with messages", f"{without} copytoram=n"),
-                                       ("SoftwareOS in memory", f"{without} copytoram=y")])
+        self.assertEqual(entries, [
+            ("SoftwareOS", "start quiet splash"),
+            ("SoftwareOS (safe graphics)", "start quiet splash nomodeset"),
+            ("Firmware settings", "fwsetup"), ("Restart", "reboot"), ("Shut down", "halt")])
+        self.assertEqual(len(entries), menu.count("menuentry"))
         # A stopped kernel shows its own message, not a code for another system's website.
         self.assertRegex(menu, r"(?m)^ +linux .* drm\.panic_screen=user ")
-        self.assertEqual(len(entries), menu.count("menuentry"))
         kernel, = re.findall(r"^ +linux (.*)$", menu, re.M)
         self.assertTrue(kernel.endswith(' "$@"'), "the options of an entry must reach the kernel")
         # Ventoy looks for this line in the menu and does not follow variables.
         initrd, = re.findall(r"^ +initrd (.*)$", menu, re.M)
-        self.assertNotIn("$", initrd)
+        self.assertEqual(initrd, f"/{image.START_FILE}")
 
-    def test_image_names_come_from_the_profile(self):
-        definition = (resolve.PROFILE / "profiledef.sh").read_text()
-        self.assertEqual(image.medium(), "sos")
-        script = 'printf "%s\\n" "$iso_name" "$iso_label" "$iso_version" "${bootmodes[@]}"'
-        # mkarchiso declares the table of permissions before it reads the profile.
-        result = subprocess.run(
-            ["bash", "-euc", "declare -A file_permissions\n" + definition + script],
-            check=True, text=True, capture_output=True,
-            env={"PATH": "/usr/bin", "SOURCE_DATE_EPOCH": "1797379200", "TZ": "UTC"})
-        self.assertEqual(result.stdout.split(), ["softwareos", "SOS_20261216", "2026.12.16", "uefi.grub"])
+    def test_loader_keeps_the_logo_and_the_menu(self):
+        # configfile would clear the PC maker's logo and let a second Esc leave the menu.
+        settings = (resolve.PROFILE / "grub/loader.cfg").read_text()
+        self.assertIn('\n    source "($root)/boot/grub/grub.cfg"\n', settings)
+        self.assertNotRegex(settings, r"(?m)^\s*configfile")
+        self.assertIn(f"--file /{image.SYSTEM_FILE} ", settings)
+
+    def test_start_file_reads_what_the_builder_writes(self):
+        hook = (resolve.PROFILE / "start/hooks/softwareos-iso").read_text()
+        self.assertIn(f"/medium/{image.SYSTEM_FILE} ", hook)
+        menu = (resolve.PROFILE / "grub/grub.cfg").read_text()
+        for option in re.findall(r"getarg (\S+)\)", hook):
+            self.assertTrue(option.startswith("softwareos."), option)
+        self.assertIn(' softwareos.medium="$medium" ', menu)
+        worker = (image.ROOT / "build/worker.sh").read_text()
+        for name in (image.SYSTEM_FILE, image.START_FILE):
+            self.assertIn(f'"$medium/{name}"', worker)
+        self.assertIn(f'"$system/{image.PACKAGE_LIST}"', worker)
 
     def test_private_test_data_is_separate_and_checksummed(self):
         with tempfile.TemporaryDirectory() as tmp:
-            profile = Path(tmp)
-            output = image.install_test_inputs(profile, {"sample.data": b"reviewed"})
-            path = profile / "airootfs/usr/share/softwareos/fixtures/sample.data"
+            root = Path(tmp)
+            output = image.install_test_inputs(root, {"sample.data": b"reviewed"})
+            path = root / "usr/share/softwareos/fixtures/sample.data"
             self.assertEqual(path.read_bytes(), b"reviewed")
             self.assertEqual(path.stat().st_mode & 0o777, 0o644)
             self.assertEqual(output, f"{resolve.digest(path)}  sample.data\n")
-            self.assertIn('iso_name="softwareos-hardware-test"', (profile / "profiledef.sh").read_text())
 
     def test_private_test_data_rejects_paths_and_empty_files(self):
         for files in ({}, {"a": b""}, {"../x": b"1"}, {"/x": b"1"}, {"x\ny": b"2"}):
@@ -153,17 +163,17 @@ class ClosureTests(unittest.TestCase):
     def test_install_alternate_menu(self):
         with tempfile.TemporaryDirectory() as tmp:
             profile = Path(tmp)
-            (profile / "airootfs/etc").mkdir(parents=True)
+            (profile / "etc").mkdir()
             manifest = next((image.ROOT / "SoftwareOS/catalog").glob("*.toml"))
             (profile / "applications.toml").write_text(f'applications = ["{manifest.stem}"]')
-            (profile / "packages.x86_64").write_text("base\n")
+            (profile / "packages.x86_64").write_text("linux\n")
             packages = tomllib.loads(manifest.read_text())["packages"]
-            self.assertEqual(resolve.package_roots(profile), ["base"] + sorted(set(packages) - {"base"}))
+            self.assertEqual(resolve.package_roots(profile), ["linux"] + sorted(set(packages) - {"linux"}))
             for name in image.SESSION_PROGRAMS:
                 (profile / name).touch()
             with patch.object(image, "PROFILE", profile):
                 image.install_session(profile, profile)
-            catalog = profile / "airootfs/usr/share/softwareos/catalog"
+            catalog = profile / "usr/share/softwareos/catalog"
             self.assertEqual([p.name for p in catalog.iterdir()], [manifest.name])
             self.assertEqual((catalog / manifest.name).read_bytes(), manifest.read_bytes())
 
@@ -196,14 +206,10 @@ class ClosureTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "untrusted"):
                 resolve.verify_signature("ring", set(), *args)
 
-    @patch("image.subprocess.check_output")
-    def test_iso_inventory_must_match_exact_live_versions(self, read):
+    def test_inventory_must_match_exact_live_versions(self):
         packages = [{"name": "linux", "version": "1", "live": True},
-                    {"name": "archiso", "version": "2", "live": False}]
-        iso = Path("image.iso")
-        read.return_value = b"linux 1\n"
-        self.assertEqual(image.inventory(iso, packages), read.return_value)
-        for listing in (b"", b"linux 2\n", b"linux 1\narchiso 2\n", b"linux 1\nlinux 1\n"):
-            read.return_value = listing
+                    {"name": "pacman", "version": "2", "live": False}]
+        self.assertEqual(image.inventory(b"linux 1\n", packages), b"linux 1\n")
+        for listing in (b"", b"linux 2\n", b"linux 1\npacman 2\n", b"linux 1\nlinux 1\n"):
             with self.assertRaisesRegex(ValueError, "inventory"):
-                image.inventory(iso, packages)
+                image.inventory(listing, packages)

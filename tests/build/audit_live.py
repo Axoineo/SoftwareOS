@@ -1,9 +1,10 @@
 # SPDX-FileCopyrightText: Copyright © 2026 Axoineo
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-"""Check an extracted live root and initramfs against the Q02 security policy.
+"""Check an extracted live root and its start file against the Q02 security policy.
 
-Reads files only. Run by inspect_iso.py in a user namespace that maps the image owners.
+Also requires SoftwareOS's own name everywhere (docs/adr/0012.md). Reads files only.
+Run by inspect_iso.py in a user namespace that maps the image owners.
 """
 from fnmatch import fnmatch
 import hashlib
@@ -12,6 +13,7 @@ from pathlib import Path
 import re
 import stat
 import sys
+import tomllib
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "build"))
 import image
@@ -69,6 +71,13 @@ PUBLIC_TEST_KEYS = frozenset((
 ))
 # The public CA list in Java format has a keystore file name.
 PUBLIC = ("etc/ca-certificates/extracted/java-cacerts.jks",)
+START_HOOK = "softwareos-iso"
+# The system whose packages SoftwareOS uses, by its names and its package manager's
+OTHER_SYSTEM = re.compile(rb"arch[ _-]?linux|archiso|\bpacman\b|\blibalpm\b|^arch\.conf$",
+                          re.IGNORECASE)
+# License notices name the authors and have to stay. Blender's own file quotes its source.
+OTHER_SYSTEM_REVIEWED = (
+    "usr/share/licenses/*", "usr/share/blender/*/_bpy_internal/platform/freedesktop.py")
 KERNEL_OPTIONS = re.compile(
     rb"\b(init|rdinit|break|systemd\.(unit|run|debug[-_]shell|wants|break)|"
     rb"SYSTEMD_SULOGIN_FORCE|rd\.systemd\.\w+)\b(?:=|\s|$)|\b(single|emergency|rescue)\b"
@@ -140,6 +149,8 @@ def services(root):
         commands = re.findall(r"^ExecStart=(.*)$", path.read_text(), re.M) if path.is_file() else []
         if commands != ["", "/usr/lib/softwareos/recovery"]:
             yield f"{unit} mode does not use the restart prompt"
+    if not os.access(root / "usr/lib/softwareos/recovery", os.X_OK):
+        yield "the restart prompt is not a program"
 
 
 def key_fingerprints(data):
@@ -159,13 +170,24 @@ def unknown_keys(data):
     return [key for key in key_fingerprints(data) if key not in PUBLIC_TEST_KEYS]
 
 
+def names_other_system(relative, data):
+    """Tell whether a text file names the system whose packages SoftwareOS uses.
+
+    Programs carry such notes from their build in every distribution. Nobody reads them there.
+    """
+    return (b"\0" not in data and bool(OTHER_SYSTEM.search(data))
+            and not any(fnmatch(relative, pattern) for pattern in OTHER_SYSTEM_REVIEWED))
+
+
 def files(root, uid):
-    """One pass over the whole tree for modes, owners and secrets."""
+    """One pass over the whole tree for modes, owners, secrets and names."""
     for folder, directories, names in os.walk(root):
         for name in directories + names:
             path = Path(folder) / name
             relative = path.relative_to(root)
             info = path.lstat()
+            if OTHER_SYSTEM.search(name.encode()):
+                yield f"another system's name in the file name {relative}"
             if stat.S_ISLNK(info.st_mode):
                 continue
             mode, regular = info.st_mode, stat.S_ISREG(info.st_mode)
@@ -182,10 +204,13 @@ def files(root, uid):
                 continue
             if SECRET_NAMES.fullmatch(name):
                 yield f"credential or key file {relative}"
-            if regular and unknown_keys(path.read_bytes()):
+            if not regular:
+                continue
+            data = path.read_bytes()
+            if unknown_keys(data):
                 yield f"private key in {relative}"
-    if (root / "etc/pacman.d/gnupg").exists():
-        yield "pacman keyring with a local master key"
+            if names_other_system(relative, data):
+                yield f"another system's name in {relative}"
     for name in ("etc/credstore", "etc/credstore.encrypted", "root/.ssh", "var/log/journal"):
         folder = root / name
         if folder.is_dir() and any(folder.iterdir()):
@@ -197,22 +222,28 @@ def files(root, uid):
             yield f"{name} is readable by other accounts"
 
 
-def initramfs(root):
+def start_file(root):
     config = dict(re.findall(r'^(\w+)="(.*)"$', (root / "config").read_text(), re.M))
-    if config.get("EARLYHOOKS", "").split()[:1] != ["softwareos-recovery"]:
-        yield "the initramfs recovery hook does not load first"
-    hook = root / "hooks/softwareos-recovery"
-    source = image.PROFILE / "airootfs/etc/initcpio/hooks/softwareos-recovery"
+    if config.get("EARLYHOOKS", "").split()[:1] != [START_HOOK]:
+        yield "SoftwareOS's own part of the start file does not load first"
+    hook = root / "hooks" / START_HOOK
+    source = image.PROFILE / "start/hooks" / START_HOOK
     if (not hook.is_file() or hook.read_bytes() != source.read_bytes()
             or not os.access(hook, os.X_OK)):
-        yield "the initramfs recovery hook is missing or changed"
+        yield "SoftwareOS's own part of the start file is missing or changed"
     for path in root.rglob("*"):
+        relative = path.relative_to(root)
+        if OTHER_SYSTEM.search(path.name.encode()):
+            yield f"another system's name in the file name {relative} of the start file"
         if path.is_symlink() or not path.is_file():
             continue
-        if SECRET_NAMES.fullmatch(path.name) or "gpg" in path.relative_to(root).parts:
-            yield f"credential or key file initramfs/{path.relative_to(root)}"
-        elif unknown_keys(path.read_bytes()):
-            yield f"private key in initramfs/{path.relative_to(root)}"
+        data = path.read_bytes()
+        if SECRET_NAMES.fullmatch(path.name) or "gpg" in relative.parts:
+            yield f"credential or key file {relative} in the start file"
+        elif unknown_keys(data):
+            yield f"private key in {relative} in the start file"
+        if names_other_system(relative, data):
+            yield f"another system's name in {relative} of the start file"
 
 
 def start_picture(live, early):
@@ -236,7 +267,7 @@ def start_picture(live, early):
     for where, root in (("system", live), ("start file", early)):
         for name in ("etc/plymouth/plymouthd.conf", f"{image.THEME}/softwareos.plymouth"):
             path = root / name
-            if not path.is_file() or path.read_bytes() != (image.PROFILE / "airootfs" / name).read_bytes():
+            if not path.is_file() or path.read_bytes() != (image.PROFILE / "system" / name).read_bytes():
                 yield f"{name} in the {where} differs from the profile"
         for path in (root / image.THEME).parent.glob("*"):
             if path.name != Path(image.THEME).name:
@@ -260,17 +291,34 @@ def catalog_matches(root, expected):
             and all(p.is_file() and not p.is_symlink() for p in catalog.iterdir()))
 
 
-def firmware_notices(root):
+def package_files(database):
+    """Return the files of every package in the builder's records, by the package's name."""
+    packages = {}
+    for record in (database / "local").glob("*/files"):
+        name = record.parent.name.rsplit("-", 2)[0]
+        packages[name] = [line for line in record.read_text().splitlines()
+                          if "/" in line and not line.endswith("/")]
+    return packages
+
+
+def application_owners(packages, manifests):
+    """Require each application's program to come from its main package."""
+    for path in manifests:
+        manifest = tomllib.loads(path.read_text())
+        package, program = manifest["packages"][0], manifest["executable"].lstrip("/")
+        if program not in packages.get(package, ()):
+            yield f"/{program} does not come from the package {package}"
+
+
+def firmware_notices(root, packages):
     """Require all notices listed by the installed firmware packages."""
     for family in ("amdgpu", "intel", "nvidia", "radeon", "whence"):
         package = f"linux-firmware-{family}"
-        records = list((root / "var/lib/pacman/local").glob(f"{package}-[0-9]*/files"))
-        if len(records) != 1:
-            yield f"missing or ambiguous package record for {package}"
+        if package not in packages:
+            yield f"missing package record for {package}"
             continue
         prefix = f"usr/share/licenses/{package}/"
-        names = [line for line in records[0].read_text().splitlines()
-                 if line.startswith(prefix) and not line.endswith("/")]
+        names = [line for line in packages[package] if line.startswith(prefix)]
         if not names:
             yield f"no notices listed for {package}"
         for name in names:
@@ -312,12 +360,14 @@ def test_data_matches(root, inventory, uid=0):
 
 
 if __name__ == "__main__":
-    live, early = map(Path, sys.argv[1:3])
-    problems = audit(live) + sorted(set(initramfs(early)))
-    problems += [*firmware_notices(live), *caches(live), *start_picture(live, early)]
-    if not test_data_matches(live, None if sys.argv[3] == "-" else Path(sys.argv[3])):
+    live, early, database = map(Path, sys.argv[1:4])
+    packages, manifests = package_files(database), list(image.live_manifests())
+    problems = audit(live) + sorted(set(start_file(early)))
+    problems += [*firmware_notices(live, packages), *application_owners(packages, manifests),
+                 *caches(live), *start_picture(live, early)]
+    if not test_data_matches(live, None if sys.argv[4] == "-" else Path(sys.argv[4])):
         problems.append("unexpected or altered test data")
-    if not catalog_matches(live, sys.argv[4:]):
+    if not catalog_matches(live, [path.name for path in manifests]):
         problems.append("installed catalog differs from selected applications")
     if problems:
         sys.exit("\n".join(problems))

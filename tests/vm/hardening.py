@@ -3,7 +3,7 @@
 
 """Check the running live image and its recovery paths in disposable UEFI guests.
 
-The ISO stays read-only and unmodified. Archiso's overlay disk adds one root probe.
+The ISO stays read-only and unmodified. A disk for changes adds one probe that runs as root.
 """
 import argparse
 import json
@@ -16,15 +16,22 @@ import sys
 import tempfile
 import time
 
+import apps
 import boot
+import probe
 
-PROBE = Path(__file__).with_name("probe.sh")
-UNIT = """[Unit]
+LABEL = "SOSPROBE"
+UNITS = "/etc/systemd/system"
+PROBE = {
+    "/srv/probe.py": Path(probe.__file__).read_bytes(),
+    f"{UNITS}/softwareos-probe.service": b"""[Unit]
 After=multi-user.target getty@tty1.service
 [Service]
 Type=oneshot
-ExecStart=/probe.sh
-"""
+ExecStart=/usr/bin/python3 -IB /srv/probe.py
+""",
+    f"{UNITS}/multi-user.target.d/probe.conf": b"[Unit]\nWants=softwareos-probe.service\n",
+}
 AGENT_SERVICES = ("sshd", "ssh-", "qemu-guest-agent", "vmtoolsd", "vmware", "vboxservice", "hv_",
                   "cloud-", "systemd-networkd", "systemd-resolved", "systemd-homed",
                   "systemd-timesyncd", "avahi", "debug-shell", "systemd-importd",
@@ -36,18 +43,17 @@ EXPECTED_SYSCTL = {
     "kernel.kexec_load_disabled": "1", "kernel.unprivileged_bpf_disabled": "1",
     "kernel.yama.ptrace_scope": "1", "dev.tty.ldisc_autoload": "0", "dev.tty.legacy_tiocsti": "0",
 }
-DENIED = ("shadow", "kernel-log", "system-journal", "read-disk", "write-disk", "other-console",
-          "sudo", "su", "start-unit", "transient-root", "write-catalog")
-ALLOWED = ("control", "process-memory", "cgroup", "pressure")
+DENIED = (*(name for name in probe.LIVE if name != "control"), "system-journal")
+ALLOWED = ("control", *probe.SAMPLER)
 # Kernel audit records contain uid=0. Only output from id has the parenthesis.
 SHELL_PROMPTS = (b"[rootfs ", b"[root@", b"\nsh-5", b"Give root password",
                  b"Press Enter for system maintenance",
                  b"root account is locked", b"uid=0(")
 # Missing media, a break request and a forced sulogin shell. Each must only offer restart.
 RECOVERY = {
-    "missing-media": (b" archisosearchuuid=1999-01-01 archisosearchfilename=/absent",
-                      b"could not start from this media"),
-    "initramfs-break": (b" break=premount", b"could not start from this media"),
+    "missing-media": (b" softwareos.medium=1999-01-01-00-00-00-00",
+                      b"cannot find the USB stick or disc"),
+    "initramfs-break": (b" break=premount", b"SoftwareOS could not start"),
     "emergency": (b" systemd.unit=emergency.target SYSTEMD_SULOGIN_FORCE=1",
                   b"a system service failed"),
 }
@@ -102,23 +108,6 @@ def evaluate(text):
     return problems
 
 
-def overlay_disk(folder):
-    """Build an ext4 overlay owned by the guest's root, without mounting it."""
-    upper = folder / "disk/persistent_/x86_64/upperdir"
-    wants = upper / "etc/systemd/system/multi-user.target.wants"
-    wants.mkdir(parents=True)
-    (folder / "disk/persistent_/x86_64/workdir").mkdir()
-    shutil.copyfile(PROBE, upper / "probe.sh")
-    (upper / "probe.sh").chmod(0o755)
-    (wants.parent / "softwareos-probe.service").write_text(UNIT)
-    (wants / "softwareos-probe.service").symlink_to("../softwareos-probe.service")
-    disk = folder / "overlay.img"
-    subprocess.run(["unshare", "--map-root-user", "--", "mke2fs", "-q", "-t", "ext4", "-L",
-                    "SOSPROBE", "-d", folder / "disk", disk, "256M"], check=True)
-    shutil.rmtree(folder / "disk")
-    return disk
-
-
 def guest(command, folder, options, goal, timeout, restart=False):
     with (folder / "serial.log").open("wb", buffering=0) as log, \
             (folder / "qemu.log").open("wb") as errors, \
@@ -170,7 +159,8 @@ def scenario(name, iso, pair, folder, accel):
         return []
     report = folder / "probe.txt"
     command += [
-        "-drive", f"if=virtio,format=raw,file={overlay_disk(folder)}", "-device", "virtio-serial",
+        "-drive", f"if=virtio,format=raw,file={apps.overlay_disk(folder, LABEL, PROBE)}",
+        "-device", "virtio-serial",
         "-chardev", f"file,id=probe,path={report}",
         "-device", "virtserialport,chardev=probe,name=org.softwareos.probe",
         # Offer the port that makes udev start the QEMU guest agent.
@@ -178,7 +168,7 @@ def scenario(name, iso, pair, folder, accel):
         "-device", "virtserialport,chardev=agent,name=org.qemu.guest_agent.0",
     ]
     (folder / "command.txt").write_text(shlex.join(command) + "\n")
-    guest(command, folder, b" cow_label=SOSPROBE systemd.debug_shell",
+    guest(command, folder, f" {apps.CHANGES}={LABEL} systemd.debug_shell".encode(),
           b"SOFTWAREOS-PROBE-DONE", timeout)
     return evaluate(report.read_text())
 

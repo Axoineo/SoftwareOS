@@ -9,13 +9,13 @@ use std::fs;
 use std::io::{self, Error, ErrorKind};
 use std::os::unix::fs::MetadataExt;
 use std::path::{Component, Path, PathBuf};
-use std::process::Command;
 use toml::{Table, Value};
 
 const CATALOG: &str = "/usr/share/softwareos/catalog";
-const PACMAN: &str = "/usr/bin/pacman";
-const DB: &str = "/var/lib/pacman";
+/// The builder writes the name and version of every package in the image here, one per line.
+const PACKAGES: &str = "/usr/share/softwareos/packages";
 const MAX_BYTES: u64 = 16 * 1024;
+const MAX_LIST_BYTES: u64 = 128 * 1024;
 
 /// Schema 1 allows only these reviewed, argument-free Wayland profiles.
 #[derive(Debug, PartialEq, Eq)]
@@ -41,7 +41,7 @@ impl Entry {
         self.application
     }
 
-    /// Installed version of the package owning the executable.
+    /// Installed version of the application's main package.
     pub fn version(&self) -> Option<&str> {
         self.version.as_deref()
     }
@@ -120,7 +120,7 @@ fn parse_against(text: &str, registry: &'static [Application]) -> io::Result<&'s
 #[derive(Clone, Copy)]
 enum Kind {
     Directory,
-    Manifest,
+    Data { max: u64 },
     Executable,
 }
 
@@ -163,7 +163,7 @@ fn check_node(path: &Path, uid: u32, kind: Kind) -> io::Result<()> {
     let mode = meta.mode();
     let valid = match kind {
         Kind::Directory => meta.is_dir(),
-        Kind::Manifest => meta.is_file() && meta.len() <= MAX_BYTES,
+        Kind::Data { max } => meta.is_file() && meta.len() <= max,
         Kind::Executable => meta.is_file() && mode & 0o6000 == 0 && mode & 0o001 != 0,
     };
     if !valid || meta.uid() != uid || mode & 0o022 != 0 {
@@ -175,56 +175,23 @@ fn check_node(path: &Path, uid: u32, kind: Kind) -> io::Result<()> {
     Ok(())
 }
 
-trait Packages {
-    fn installed(&self) -> io::Result<BTreeMap<String, String>>;
-    fn owner(&self, executable: &str) -> io::Result<String>;
-}
-
-struct Pacman;
-
-impl Pacman {
-    fn query(args: &[&str]) -> io::Result<String> {
-        let result = Command::new(PACMAN)
-            .env_clear()
-            .env("LC_ALL", "C")
-            .args(["--config", "/dev/null", "--dbpath", DB])
-            .args(args)
-            .output()?;
-        if !result.status.success() {
-            return Err(Error::other(format!(
-                "pacman query failed ({})",
-                result.status
-            )));
+fn parse_packages(text: &str) -> io::Result<BTreeMap<String, String>> {
+    let mut installed = BTreeMap::new();
+    for row in text.lines() {
+        let (name, version) = row
+            .split_once(' ')
+            .ok_or_else(|| invalid("invalid package record"))?;
+        if name.is_empty()
+            || version.is_empty()
+            || !version.bytes().all(|b| b.is_ascii_graphic())
+            || installed
+                .insert(name.to_owned(), version.to_owned())
+                .is_some()
+        {
+            return Err(invalid("invalid or duplicate package record"));
         }
-        String::from_utf8(result.stdout).map_err(|_| invalid("invalid pacman output"))
     }
-}
-
-impl Packages for Pacman {
-    fn installed(&self) -> io::Result<BTreeMap<String, String>> {
-        let mut installed = BTreeMap::new();
-        for row in Self::query(&["-Q"])?.lines() {
-            let (name, version) = row
-                .split_once(' ')
-                .ok_or_else(|| invalid("invalid package record"))?;
-            if name.is_empty()
-                || version.is_empty()
-                || !version.bytes().all(|b| b.is_ascii_graphic())
-                || installed
-                    .insert(name.to_owned(), version.to_owned())
-                    .is_some()
-            {
-                return Err(invalid("invalid or duplicate package record"));
-            }
-        }
-        Ok(installed)
-    }
-
-    fn owner(&self, executable: &str) -> io::Result<String> {
-        Ok(Self::query(&["-Qqo", "--", executable])?
-            .trim_end()
-            .to_owned())
-    }
+    Ok(installed)
 }
 
 /// Read the installed system catalog. Recheck at each launch boundary.
@@ -234,16 +201,10 @@ pub fn load() -> io::Result<Vec<Entry>> {
         root: Path::new("/"),
         uid: 0,
     };
-    system.checked(Path::new(PACMAN), Kind::Executable)?;
-    system.checked(&Path::new(DB).join("local"), Kind::Directory)?;
-    load_from(&system, &Pacman, APPLICATIONS)
+    load_from(&system, APPLICATIONS)
 }
 
-fn load_from(
-    system: &System<'_>,
-    packages: &impl Packages,
-    registry: &'static [Application],
-) -> io::Result<Vec<Entry>> {
+fn load_from(system: &System<'_>, registry: &'static [Application]) -> io::Result<Vec<Entry>> {
     let directory = system.checked(Path::new(CATALOG), Kind::Directory)?;
     let mut apps = Vec::new();
     for child in fs::read_dir(directory)? {
@@ -252,7 +213,7 @@ fn load_from(
         if path.extension().is_none_or(|ext| ext != "toml") {
             continue;
         }
-        let file = system.checked(&path, Kind::Manifest)?;
+        let file = system.checked(&path, Kind::Data { max: MAX_BYTES })?;
         let app = parse_against(&fs::read_to_string(file)?, registry)
             .map_err(|e| invalid(&format!("{}: {e}", path.display())))?;
         if apps.contains(&app) {
@@ -264,7 +225,13 @@ fn load_from(
         return Err(invalid("empty system catalog"));
     }
     apps.sort_by_key(|app| app.id);
-    let installed = packages.installed()?;
+    let list = system.checked(
+        Path::new(PACKAGES),
+        Kind::Data {
+            max: MAX_LIST_BYTES,
+        },
+    )?;
+    let installed = parse_packages(&fs::read_to_string(list)?)?;
     let mut entries = Vec::new();
     for app in apps {
         let missing: Vec<_> = app
@@ -275,12 +242,6 @@ fn load_from(
             .collect();
         if missing.is_empty() {
             system.checked(Path::new(app.executable), Kind::Executable)?;
-            if packages.owner(app.executable)? != app.packages[0] {
-                return Err(invalid(&format!(
-                    "unexpected package owner of {}",
-                    app.executable
-                )));
-            }
         }
         entries.push(Entry {
             application: app,

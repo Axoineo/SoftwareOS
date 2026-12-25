@@ -80,8 +80,8 @@ class Case(unittest.TestCase):
     def pkglist(self, entries=LIVE, name="pkglist.x86_64.txt", order=None):
         return self.write(name, listing(entries, order))
 
-    def database(self, entries=LIVE, root="installed/usr/lib/sysimage/pacman"):
-        """A pacman database as D01 leaves it in the installed root."""
+    def database(self, entries=LIVE, root="database"):
+        """A pacman database as the builder saves it in database.tar.zst."""
         local = self.folder / root / "local"
         local.mkdir(parents=True)
         (local / "ALPM_DB_VERSION").write_text("9\n")
@@ -730,13 +730,13 @@ class Boundaries(unittest.TestCase):
             case.doCleanups()
 
     def test_existing_formats(self):
-        """The formats this tool reads are still the ones B02 and D01 write."""
+        """The formats this tool reads are still the ones the builders write."""
         image = (ROOT / "build/image.py").read_text()
-        self.assertIn("{medium()}/pkglist.x86_64.txt", image)
+        self.assertIn('artifacts / "pkglist.x86_64.txt"', image)
         self.assertIn("expected = sorted(f\"{p['name']} {p['version']}\" for p in packages "
                       "if p[\"live\"])", image)
         installed = (ROOT / "build/installed.py").read_text()
-        self.assertIn('target = tree / "usr/lib/sysimage/pacman"', installed)
+        self.assertIn("inventory((tree / PACKAGE_LIST).read_bytes()", installed)
         self.assertIn('"lock_sha256": digest(LOCK)', installed)
         self.assertIn('report = {"iso_sha256": expected', installed)
 

@@ -1,0 +1,35 @@
+# SPDX-FileCopyrightText: Copyright © 2026 Axoineo
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+# Passwords and the login on a terminal. SoftwareOS has one fixed account and no tools for more,
+# so only settings that its own programs read stand here.
+
+# How a new password is stored
+ENCRYPT_METHOD YESCRYPT
+
+# A login on a terminal, times in seconds
+FAIL_DELAY 3
+LOGIN_RETRIES 5
+LOGIN_TIMEOUT 60
+LOG_UNKFAIL_ENAB no
+DEFAULT_HOME yes
+HUSHLOGIN_FILE .hushlogin
+MOTD_FILE
+TTYGROUP tty
+TTYPERM 0600
+ENV_PATH PATH=/usr/local/sbin:/usr/local/bin:/usr/bin
+ENV_SUPATH PATH=/usr/local/sbin:/usr/local/bin:/usr/bin
+
+# Rights of new files and folders
+UMASK 022
+HOME_MODE 0700
+
+# Numbers of people's accounts and of accounts for services
+UID_MIN 1000
+UID_MAX 60000
+GID_MIN 1000
+GID_MAX 60000
+SYS_UID_MIN 500
+SYS_UID_MAX 999
+SYS_GID_MIN 500
+SYS_GID_MAX 999

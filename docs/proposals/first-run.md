@@ -28,9 +28,9 @@ SPDX-License-Identifier: CC-BY-4.0
 
 The screen follows the [Fedora example](https://discussion.fedoraproject.org/t/fedora-boot-screen-shows-both-fedora-logo-and-lenovo-logo-how-to-remove-lenovo-logo-2025-edition/151279) that the maintainer chose. The PC maker's logo stays where the firmware put it, the loading circle is below it, and the SoftwareOS logo is at the bottom.
 
-- **Speed, built.** The first entry of the boot menu has `copytoram=n`. The stick then stays plugged in, as with other live systems, and 3.3 GiB of memory stay free for the application. The entry "SoftwareOS in memory" keeps the copy for people who want to remove the stick.
+- **Speed, built.** The system runs from the stick and is no longer copied to memory first. The stick then stays plugged in, as with other live systems, and 3.3 GiB of memory stay free for the application.
 - **Ready caches, built.** A live system forgets its last start, so systemd took every start for the first one after an update. It opened 886 library files to build a cache that the image already had, byte for byte the same. The image now marks this cache and the log catalog as current.
-- **Picture in place of the checks, built.** The first entry also has `quiet splash`. Errors still appear. The entry "SoftwareOS with messages" shows everything.
+- **Picture in place of the checks, built.** Errors still appear, and Esc shows everything.
 - **PC maker's logo, built.** It comes from the PC's own firmware, through the ACPI table BGRT. SoftwareOS ships no logo of another company. The test PC has one from HP. A PC without one shows the SoftwareOS emblem in its place.
 - **Boot menu, built.** It is hidden. The first entry starts after 3 seconds in place of Archiso's 15, and Esc opens the menu before that. The PC maker's logo stays on the screen from the firmware to the picture. If the kernel cannot be read, the loader says so and then shows the menu.
 - **Cost.** Plymouth is one package, a download of 1.1 MB, and the start file grows by 0.7 MB. The picture adds 0.06 seconds with a drive as slow as the USB stick. It ends before the first application starts.
@@ -39,12 +39,12 @@ The screen follows the [Fedora example](https://discussion.fedoraproject.org/t/f
 | --- | --- |
 | A normal start | Logos and the loading circle. Esc switches to the messages and back. |
 | The start takes more than a minute | One line under the circle: "Still starting. Press Esc for details." |
-| The medium is missing or damaged | The picture goes away. The existing [recovery text](../../profiles/live/airootfs/etc/initcpio/hooks/softwareos-recovery) says what to do. |
+| The medium is missing or damaged | The picture goes away. The [start file's text](../../profiles/live/start/hooks/softwareos-iso) says what to do. |
 | A required service fails | The picture goes away. The restart prompt names the service. |
 | The kernel stops | The kernel's own message |
 | Something fails that does not stop the start | Nothing during the start. The hardware report lists it. |
 
-The entry "SoftwareOS with messages" also starts without the picture. It is the way back if the picture itself causes trouble on a PC. Ventoy shows its own menu and a few lines before SoftwareOS starts, and SoftwareOS cannot change those.
+The boot menu has one more start, "SoftwareOS (safe graphics)", for a PC whose screen stays black. It took the place of an entry with messages, which was a tool for developers. Ventoy shows its own menu and a few lines before SoftwareOS starts, and SoftwareOS cannot change those.
 
 | Measured on 24 December, without the copy | Drive at 27 MiB/s, like the USB stick | Drive without a limit |
 | --- | --- | --- |
@@ -132,20 +132,23 @@ Two additions would open more of the list. They should start only when an applic
 
 ## Name
 
-People see SoftwareOS and not Arch, as Ubuntu does with Debian. The name is not laid over Arch's. In each place there is one file, and it is SoftwareOS's own. The image takes nothing from the example profiles that Archiso ships. [Arch's policy](https://terms.archlinux.org/docs/trademark-policy/) asks for the same: a system with larger changes does not call itself by Arch's name and may say that it is based on Arch Linux. The [README](../../README.md) and the [branding policy](../../TRADEMARKS.md) say so.
+People see SoftwareOS and not Arch, as Ubuntu does with Debian. The name is not laid over Arch's. In each place there is one file, and it is SoftwareOS's own. SoftwareOS also has [its own image builder](../adr/0012.md), and the system has no package manager of another system. [Arch's policy](https://terms.archlinux.org/docs/trademark-policy/) asks for the same: a system with larger changes does not call itself by Arch's name and may say that it is based on Arch Linux. The [README](../../README.md) and the [branding policy](../../TRADEMARKS.md) say so.
 
 | Place | Before | Now |
 | --- | --- | --- |
 | Boot menu | Archiso's menu with the name replaced | A small menu of our own, for UEFI |
-| Start | `Welcome to Arch Linux!` and lines with `archiso` | The start picture with SoftwareOS's logo |
+| Loader | Arch's line in its version list | No such line |
+| Start | `Welcome to Arch Linux!` and lines with `archiso` | The start picture with SoftwareOS's logo. Behind Esc the start file's own text |
 | Login line | `SoftwareOS 7.3.8-arch1-1 (tty1)` | `SoftwareOS (tty1)` |
 | Start screen | Version `17:5.3.1-2` | Version `5.3.1` |
-| Hardware report | Kernel `7.3.8-arch1-1` | Kernel `7.3.8`. The JSON keeps the full name. |
-| Folder on the stick | `arch` | `sos` |
+| Hardware report | Kernel `7.3.8-arch1-1`, Mesa `26.3.2-arch1.1` | `7.3.8` and `26.3.2`. The JSON keeps the full names. |
+| Folder on the stick | `arch` | `softwareos` |
+| Labels on the medium | `SOS_20261216` and `PREPARED BY MKARCHISO` | `SOFTWAREOS` for each |
+| Folder in an application's file window | `bootmnt` | None |
 | The system's own record, `os-release` | Arch Linux | SoftwareOS, in one file for the stick, the installed disk and its boot file |
 | Logos in the system | Four pictures of Arch's logo | SoftwareOS's own, for the start picture |
 
-Arch's name stays in package names, licenses, `ID_LIKE=arch`, which programs read, and the release names of the kernel and systemd, `7.3.8-arch1-1` and `262.2-1-arch`. A quiet start shows neither. "SoftwareOS with messages" shows both. Other names need our own builds of these two, and [ADR 0001](../adr/0001.md) uses Arch's packages.
+The image audit reads every file name and every text in the system and fails when one names Arch. Its name stays in the authors' license notices, and in what the packages have compiled in: the release names of the kernel, systemd and Mesa. A person can still meet the kernel's, `7.3.8-arch1-1`, in an application's window about itself and behind Esc. [ADR 0012](../adr/0012.md#names-that-stay) says what changing them would need.
 
 ## Network and first start
 

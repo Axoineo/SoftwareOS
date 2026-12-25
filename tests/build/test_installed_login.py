@@ -112,7 +112,7 @@ class LoginTests(unittest.TestCase):
             live = drop / "selector.conf"
             enabled = units / "getty.target.wants/getty@tty1.service"
             binary = tree / "target/release/softwareos-selector"
-            for path in (live, enabled, etc / "mkinitcpio.conf.d/archiso.conf", binary):
+            for path in (live, enabled, binary):
                 path.parent.mkdir(parents=True)
                 path.touch()
             (tree / "usr/lib/softwareos").mkdir(parents=True)
@@ -127,7 +127,6 @@ class LoginTests(unittest.TestCase):
             self.assertIn("Requires=softwareos-identity.service", (drop / "login.conf").read_text())
             self.assertIn("StartLimitIntervalSec=0", (drop / "login.conf").read_text())
             self.assertFalse((units / "softwareos-storage-check.service").exists())
-            self.assertIn("/var/lib/pacman none bind,ro ", (etc / "fstab").read_text())
             self.assertIn("size=256M", (etc / "fstab").read_text())
             self.assertEqual((etc / "shadow").read_text(), "root:!:\nlive:!:\n")
             shell = "/usr/lib/softwareos/state/login.py"

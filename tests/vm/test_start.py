@@ -56,7 +56,7 @@ class KindTests(unittest.TestCase):
         self.assertEqual([len(circle) for circle in turning], [3 * 32 * 32] * 3)
 
     def test_places_and_colors_match_the_image(self):
-        theme = (ROOT / "profiles/live/airootfs/usr/share/plymouth/themes/softwareos"
+        theme = (ROOT / "profiles/live/system/usr/share/plymouth/themes/softwareos"
                  / "softwareos.plymouth").read_text()
         values = {key: float(value) for key, value in re.findall(r"^(\w+)=(\.\d+)$", theme, re.M)}
         self.assertEqual(start.CIRCLE[1], (values["HorizontalAlignment"], values["VerticalAlignment"]))
@@ -117,7 +117,7 @@ class StageTests(unittest.TestCase):
                 start.normal(self.guest("text* text* empty empty picture* picture*"))
 
     def test_the_hidden_menu_opens_with_esc_and_stays_open(self):
-        for answer, error in ((start.MENU, None), (start.MENU + b" grub>", "for a command line")):
+        for answer, error in ((boot.MENU, None), (boot.MENU + b" grub>", "for a command line")):
             guest = self.guest("")
             log = guest.folder / "serial.log"
             # The first key is lost, the second one opens the menu.

@@ -24,7 +24,7 @@ The [settings](I02-settings.md) and [recovery](I02-recovery.md) handoffs listed 
 
 The Ctrl+C problem was not in the earlier handoffs. It was found while fixing the first one.
 
-Changed paths: `build/installed.py`, `profiles/installed/mkinitcpio.conf`, `profiles/installed/state/identity.py`, the live [restart prompt](../../profiles/live/airootfs/usr/lib/softwareos/recovery), the runners `boot.py`, `state.py` and `recovery.py` with their tests, four build tests, two Makefile targets and the documents that described the old behaviour.
+Changed paths: `build/installed.py`, `profiles/installed/mkinitcpio.conf`, `profiles/installed/state/identity.py`, the live [restart prompt](../../profiles/live/system/usr/lib/softwareos/recovery), the runners `boot.py`, `state.py` and `recovery.py` with their tests, four build tests, two Makefile targets and the documents that described the old behaviour.
 
 ## Choices to review
 

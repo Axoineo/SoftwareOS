@@ -178,7 +178,7 @@ On `review/a02-quality`, the pre-fix A02 runner raised a key error for the compo
 
 **20 December 2026** on `platform/generic-app-checks` from `cf2fa14`. Two A02 pieces worked only for Wireshark.
 
-- **File capabilities** — A [hook](profiles/live/airootfs/etc/pacman.d/hooks/91-softwareos-capabilities.hook) now removes them from every program in every package, like the set-ID hook. It replaces the `dumpcap` hook, which would have failed on an already stripped file because `setcap -r` returns 1 there. A test grants capabilities to three files in a user namespace, including a path with a space, and confirms the script removes all three.
+- **File capabilities** — A hook, since 25 December [one step of the builder](build/drop-privileges.sh), now removes them from every program in every package, like the set-ID hook. It replaces the `dumpcap` hook, which would have failed on an already stripped file because `setcap -r` returns 1 there. A test grants capabilities to three files in a user namespace, including a path with a space, and confirms the script removes all three.
 - **VM qualification** — The [shared toolkit](tests/vm/apps.py) holds the guest, keyboard, selector, input and read-back code. [The Wireshark runner](tests/vm/wireshark.py) keeps only its steps and the saved-capture check. Toolkit tests use a made-up application. Adding every printable ASCII character found a missing `^` key. A real overlay image round trip confirms root-owned 0644 inputs and read-back.
 
 `make check` and REUSE lint results are in the [A02 handoff](docs/handoffs/A02.md#application-independent-checks). No image was built and no guest ran. The installed dumpcap check and the Wireshark VM workflow remain pending.
@@ -443,7 +443,7 @@ The successful run reported a clocksource watchdog timeout and missing wireless 
 
 ### Reproduction and limitations
 
-See the [B01 procedure](DEVELOPMENT.md#b01-baseline-boot). The offline worker used a fresh user, mount, process and network namespace. It used a local mirror of signature-checked packages from the builder's Arch databases. The worker selected pacstrap's existing user-namespace mount routine to avoid host device access. The installed baseline profile matched the signed Archiso package, including symlinks. The stock profile and mkarchiso were unchanged.
+**Updated 25 December 2026** · Only this first check used Archiso's stock image. Its builder left with [ADR 0012](docs/adr/0012.md), and the [B01 procedure](DEVELOPMENT.md#b01-boot-in-a-guest) starts SoftwareOS's own image. The offline worker used a fresh user, mount, process and network namespace. It used a local mirror of signature-checked packages from the builder's Arch databases. The worker selected pacstrap's existing user-namespace mount routine to avoid host device access. The installed baseline profile matched the signed Archiso package, including symlinks. The stock profile and mkarchiso were unchanged.
 
 ```sh
 # Licensed under GPL-3.0-or-later
@@ -752,3 +752,15 @@ The automated run did not pass. Tesseract read “Wireshark” as “Uireshark�
 - **Found** — The box with the next key looked like a selected line. The entry with messages named Archiso, and a file window showed one of its folders. On the T400 the circle stands still for 1.8 s and the screen is then black for at least 1.3 s, probably while the graphics driver takes over.
 
 **Gaps** — One PC and one monitor. AMD, Intel with a monitor, laptops, sound and network have not run.
+
+## B02 · SoftwareOS's own image · Opus
+
+**25 December 2026** on `live/own-names` from `c28dd52`. After the second run the maintainer asked for a key box in the middle that does not look selected, for an end of the entry with messages, and for no trace of Arch wherever a person can look, as far as that is possible. No second person has reviewed this, and no PC has run it.
+
+- **Builder** — SoftwareOS makes its image itself in place of Archiso's `mkarchiso`. [ADR 0012](docs/adr/0012.md) has the reasons and the layout. The lock has 485 packages, 18 fewer than before and no new one. 458 of them are in the system, 35 fewer.
+- **System** — It has no package manager, no tools for start files, no manuals and no development files. A list in `/usr/share/softwareos/packages` gives the catalog its versions. The builder saves the complete database beside each image.
+- **Names** — In the image of the second run 621 files of 41 packages named Arch, programs included. Now no file name and no text does, except license notices and one quoted address in a script of Blender. The audit reads every file and fails on a new one. The release names inside the kernel, systemd and Mesa stay until SoftwareOS builds these packages itself.
+- **Start** — One hook of our own finds the medium and says what to do when that fails. "SoftwareOS (safe graphics)" took the place of the two entries with messages and with a copy in memory. Esc shows the messages of any start.
+- **Smaller** — The private test image went from 3.64 to 3.19 GB, its start file from 39.7 to 25.5 MB and the loader for ordinary PCs from 8.2 to 1.8 MB.
+- **Key box** — In the middle, in brackets and without a color behind it, on the start screen, in the hardware report and in the trial list.
+- **Fixed on the way** — Install scripts of some packages use programs that the packages do not ask for, and pacman goes on when one is missing. The builder has these programs ready and stops when a script reports a missing one.

@@ -9,7 +9,7 @@ SPDX-License-Identifier: CC-BY-4.0
 
 ## Where the files go
 
-The live runner adds its files through an Archiso overlay disk. An installed root is read-only and checked by dm-verity, so nothing can be added to it. Only `/home` and `/var` are writable. Every file the suite adds has a place in the home folder:
+The live runner adds its files through a disposable disk for changes. An installed root is read-only and checked by dm-verity, so nothing can be added to it. Only `/home` and `/var` are writable. Every file the suite adds has a place in the home folder:
 
 | Live overlay path | Used by | Installed path |
 | --- | --- | --- |

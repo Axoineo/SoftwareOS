@@ -27,4 +27,4 @@ mount -t tmpfs -o nosuid,nodev tmpfs run
 mount -t tmpfs -o nosuid,nodev tmpfs tmp
 mount -t tmpfs -o nosuid,nodev,mode=0700 tmpfs etc/pacman.d/gnupg
 exec env -i PATH=/usr/bin:/usr/sbin HOME=/root LANG=C.UTF-8 TERM=dumb TZ=UTC \
-    chroot . /bin/bash /build.sh "$1"
+    chroot . /bin/bash /build.sh "$@"
