@@ -69,7 +69,7 @@ fn display(
     if lines.len() > 145 || lines.iter().any(|line| line.len() > 76) {
         return Err(io::Error::other("Hardware report exceeds display limits"));
     }
-    let help = 3; // A space, the number of the page and the keys
+    let help = 6; // The number of the page, the next step and the keys, with a space above each
     let height = Page::new(size, "").free().saturating_sub(help).max(1);
     let last = lines.len().div_ceil(height) - 1;
     let mut index = 0;
@@ -91,6 +91,7 @@ fn display(
         };
         page.foot.space();
         page.foot.line(Style::Plain, &number);
+        page.foot.space();
         page.foot.keys(&keys_here, next);
         page.show(out)?;
         match keys.next()? {

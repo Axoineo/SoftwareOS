@@ -44,7 +44,7 @@ The maintainer also asked for a quiet start with logos, a network and software f
 
 | Part | What changed |
 | --- | --- |
-| [Start screen](../../crates/selector/src/main.rs) | Arrow keys and one Enter in place of a number, Enter and another Enter. Letters act at once. Title bar, highlighted line, details below it. The last row shows the keys with arrow signs and a box with the key for the next step. No new crate. |
+| [Start screen](../../crates/selector/src/main.rs) | Arrow keys and one Enter in place of a number, Enter and another Enter. Letters act at once. Title bar, highlighted line, details below it. A box in the middle names the key for the next step, and the last row shows the other keys with arrow signs. No new crate. |
 | [Software list](../../crates/selector/examples/software/list.rs) | Search, one primary application, more optional ones, sizes with shared libraries counted once, a reason for what cannot run. Tab leads to a page with everything that was chosen, and Enter confirms there. **Only a trial.** No image contains it, and it downloads nothing. On an 80x25 screen that page has room for 16 applications and only counts the others, so it has to scroll before real use. |
 | Name | SoftwareOS wherever a person looks, with one file in each place. The [proposal](../proposals/first-run.md#name) lists the places. |
 | [Live profile](../../profiles/live/) | A complete profile of our own. Before, the builder copied Archiso's example and edited it. Now the boot menu, the definition of the medium and `os-release` are our own files, and Arch's record and logos are never installed. `syslinux` left the package list, because the medium starts on UEFI PCs only. |

@@ -225,8 +225,10 @@ impl Style {
     fn code(self) -> &'static str {
         match self {
             Style::Plain => "",
-            Style::Title | Style::Next => "\x1b[1;37;44m",
+            Style::Title => "\x1b[1;37;44m",
             Style::Faint => "\x1b[90m",
+            // Without a background, because that is the sign of the current entry.
+            Style::Next => "\x1b[1;37m",
             Style::Current | Style::Key => "\x1b[7m",
         }
     }
@@ -285,9 +287,16 @@ impl Lines {
         self.line(Style::Plain, &line);
     }
 
-    /// The keys that work now, each before its action, and at the right edge a box that names
-    /// the key for the next step. The keys are fixed texts, because they are not cleaned.
+    /// In the middle a box that names the key for the next step, and below it the other keys
+    /// that work now, each before its action. They are fixed texts, because they are not cleaned.
     pub fn keys(&mut self, keys: &[(&'static str, &'static str)], next: &str) {
+        let next = format!("[ {} ]", clean(next));
+        let left = self.width.saturating_sub(next.len()) / 2;
+        self.row(vec![(Style::Plain, " ".repeat(left)), (Style::Next, next)]);
+        if keys.is_empty() {
+            return;
+        }
+        self.space();
         let mut row = Line::new();
         for (key, action) in keys {
             let item = [
@@ -299,13 +308,6 @@ impl Lines {
             }
             row.extend(item);
         }
-        let next = format!("[ {} ]", clean(next));
-        if !row.is_empty() && length(&row) + next.len() > self.width {
-            self.row(std::mem::take(&mut row));
-        }
-        let space = self.width.saturating_sub(length(&row) + next.len());
-        row.push((Style::Plain, " ".repeat(space)));
-        row.push((Style::Next, next));
         self.row(row);
     }
 }
@@ -496,24 +498,24 @@ mod tests {
     }
 
     #[test]
-    fn keys_stand_in_one_row_with_the_next_step_at_its_end() {
-        let foot = |columns: usize| {
+    fn the_next_step_stands_in_the_middle_above_the_keys() {
+        let foot = |columns: usize, keys: &[(&'static str, &'static str)]| {
             let mut page = Page::new((10, columns), "Test");
-            let keys = [(ARROWS, "Move"), ("Enter", "Choose"), ("Esc", "Back")];
-            page.foot.keys(&keys, "Press Tab to continue");
+            page.foot.keys(keys, "Press Tab to continue");
             assert_eq!(page.styled(Style::Next), Some("[ Press Tab to continue ]"));
             page.plain().lines().skip(2).collect::<Vec<_>>().join("\n")
         };
         let next = "[ Press Tab to continue ]";
-        let keys = "\u{2191} \u{2193} Move   Enter Choose   Esc Back";
-        assert_eq!(foot(80), format!("{keys}{:11}{next}", ""));
+        let keys = [(ARROWS, "Move"), ("Enter", "Choose"), ("Esc", "Back")];
+        let row = "\u{2191} \u{2193} Move   Enter Choose   Esc Back";
+        assert_eq!(foot(80, &keys), format!("{:25}{next}\n\n{row}", ""));
         // A narrow console needs more rows, and no key loses its action.
-        assert_eq!(foot(60), format!("{keys}\n{:31}{next}", ""));
-        let (first, second) = keys.split_at(keys.find("   Esc").unwrap());
-        assert_eq!(
-            foot(40),
-            format!("{first}\n{}\n{:11}{next}", second.trim(), "")
-        );
+        let (first, second) = row.split_at(row.find("   Esc").unwrap());
+        let narrow = format!("{:5}{next}\n\n{first}\n{}", "", second.trim());
+        assert_eq!(foot(40, &keys), narrow);
+        assert_eq!(foot(80, &[]), format!("{:25}{next}", ""));
+        // Only the current entry has a background, so nothing else looks selected.
+        assert_eq!(Style::Next.code(), "\x1b[1;37m");
     }
 
     #[test]

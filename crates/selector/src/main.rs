@@ -105,9 +105,7 @@ fn menu(supervisor: &Supervisor, notice: &str, settings: &Settings, size: (usize
         keys.extend([("P", "Pin"), ("O", "Order")]);
     }
     page.foot.line(Style::Plain, &status);
-    if page.roomy() {
-        page.foot.space();
-    }
+    page.foot.space();
     if hardware::available() {
         keys.extend([("H", "Hardware report"), ("D", "Watch displays")]);
     }
