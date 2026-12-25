@@ -101,7 +101,7 @@ class InstalledSettings(unittest.TestCase):
             for cell, fate, _ in table("Live files"):
                 with self.subTest(variant=name, file=cell):
                     self.assertIn(fate, ("Kept", "Removed"))
-                    source = (LIVE / path(cell)).read_bytes()
+                    source = snapshot(LIVE)[path(cell)]
                     self.assertEqual(files.get(path(cell)), source if fate == "Kept" else None)
 
     def test_every_installed_change_is_listed(self):

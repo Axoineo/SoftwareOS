@@ -52,7 +52,7 @@ class ClosureTests(unittest.TestCase):
             resolve.snapshot_url(self.pins)
 
     def test_image_uses_only_trusted_local_packages_and_database(self):
-        config = configparser.ConfigParser()
+        config = configparser.ConfigParser(strict=False)  # NoExtract may stand there twice.
         config.read(resolve.PROFILE / "pacman.conf")
         self.assertEqual(config.sections(), ["options", "softwareos"])
         self.assertEqual(config["options"]["SigLevel"], "Required TrustedOnly")
@@ -110,9 +110,12 @@ class ClosureTests(unittest.TestCase):
         menu = (resolve.PROFILE / "grub/grub.cfg").read_text()
         self.assertIn("\nset default=0\n", menu)
         entries = re.findall(r'^menuentry "(.*?)" \{\n    (.*?)\n\}$', menu, re.M)
-        self.assertEqual(entries[:3], [("SoftwareOS", "start quiet copytoram=n"),
-                                       ("SoftwareOS with messages", "start copytoram=n"),
-                                       ("SoftwareOS in memory", "start copytoram=y")])
+        without = "start plymouth.enable=0 disablehooks=plymouth"
+        self.assertEqual(entries[:3], [("SoftwareOS", "start quiet splash copytoram=n"),
+                                       ("SoftwareOS with messages", f"{without} copytoram=n"),
+                                       ("SoftwareOS in memory", f"{without} copytoram=y")])
+        # A stopped kernel shows its own message, not a code for another system's website.
+        self.assertRegex(menu, r"(?m)^ +linux .* drm\.panic_screen=user ")
         self.assertEqual(len(entries), menu.count("menuentry"))
         kernel, = re.findall(r"^ +linux (.*)$", menu, re.M)
         self.assertTrue(kernel.endswith(' "$@"'), "the options of an entry must reach the kernel")

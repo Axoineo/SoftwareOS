@@ -25,6 +25,7 @@
     "vulkan-radeon",
     "mkinitcpio",
     "mkinitcpio-archiso",
+    "plymouth",
     "pv",
     "python",
     "ttf-dejavu",
@@ -5886,6 +5887,21 @@
       "signature_sha256": "21203115b61177b02da00c66979f6af11e42ea08a606c4b789aa68dae5ce6c33",
       "licenses": [
         "MIT"
+      ],
+      "live": true
+    },
+    {
+      "name": "plymouth",
+      "version": "26.134.222-3",
+      "base": "plymouth",
+      "arch": "x86_64",
+      "repo": "extra",
+      "filename": "plymouth-26.134.222-3-x86_64.pkg.tar.zst",
+      "sha256": "81b2f013974aca30ec7c9f9470ad6827467147076fbcf7b22492fadb6e35b124",
+      "signer": "14E46FE5FD69F2E287E244DB632C3CC0D1C9CAF6",
+      "signature_sha256": "4a2d1536cb303876469c9881629652c43d25f00f067e06a31fd5f3db6e110a07",
+      "licenses": [
+        "GPL-2.0-or-later"
       ],
       "live": true
     },

@@ -27,7 +27,7 @@ class LiveRootTests(unittest.TestCase):
         self.addCleanup(os.umask, os.umask(0o022))
         profile = Path(tmp.name)
         self.root = profile / "airootfs"
-        shutil.copytree(OVERLAY, self.root, copy_function=shutil.copyfile,
+        shutil.copytree(OVERLAY, self.root, symlinks=True, copy_function=shutil.copyfile,
                         ignore=shutil.ignore_patterns("*.license"))
         for folder in [self.root, *(p for p in self.root.rglob("*") if p.is_dir())]:
             folder.chmod(0o755)
@@ -136,6 +136,8 @@ class LiveRootTests(unittest.TestCase):
                 path.symlink_to("../unit")
                 self.rejects(f"unreviewed unit {path.name}")
                 path.unlink()
+        self.write("usr/lib/systemd/system/sysinit.target.wants/copy.service", "[Unit]\n")
+        self.rejects("systemd ignores copy.service")
 
     def test_first_boot_presets_cannot_enable_services(self):
         name = "etc/systemd/system-preset/00-softwareos.preset"
@@ -242,22 +244,27 @@ class RecoveryTests(unittest.TestCase):
         hook = (OVERLAY / "etc/initcpio/hooks/softwareos-recovery").read_text()
         console = self.root / "console"
         console.write_text(f"touch {marker}\n$(touch {marker})\n")
-        script = ("launch_interactive_shell() { sh -i; }\n"
+        script = ("launch_interactive_shell() { sh -i; }\nplymouth() { echo picture $*; }\n"
                   + hook.replace("</dev/console", f"<{console}").replace(">/dev/console", ">&1")
                   .replace("1>&1", "").replace("2>&1", "")
                   + '\nreboot() { echo "reboot $*"; exit 0; }\nlaunch_interactive_shell --exec\n')
         result = subprocess.run(["sh", "-c", script], capture_output=True, text=True, timeout=10)
+        # The picture has to be gone before the text comes.
+        self.assertTrue(result.stdout.startswith("picture --wait quit\n"), result)
         self.assertIn("could not start", result.stdout)
         self.assertTrue(result.stdout.endswith("reboot -f\n"), result)
         self.assertFalse(marker.exists())
 
-    def test_service_recovery_only_restarts(self):
+    def test_service_recovery_names_the_failure_and_only_restarts(self):
         marker = self.root / "executed"
         text = (OVERLAY / "usr/lib/softwareos/recovery").read_text()
         self.assertIn("exec /usr/bin/systemctl --force reboot", text)
-        script = text.replace("exec /usr/bin/systemctl", "echo systemctl")
+        failed = f"example.service loaded failed failed $(touch {marker}) %s"
+        script = f"units() {{ echo '{failed}'; }}\n" + text.replace(
+            "exec /usr/bin/systemctl", "echo systemctl").replace("/usr/bin/systemctl", "units")
         result = subprocess.run(["sh", "-c", script], input=f"; touch {marker}\n",
                                 capture_output=True, text=True, timeout=10)
+        self.assertIn(f"  example.service ($(touch {marker}) %s)\n", result.stdout)
         self.assertTrue(result.stdout.endswith("systemctl --force reboot\n"), result)
         self.assertFalse(marker.exists())
 
@@ -327,6 +334,55 @@ class RecoveryTests(unittest.TestCase):
         self.assertEqual(inspect_iso.main_archive(early + bytes(512) + b"main"), b"main")
         with self.assertRaises(ValueError):
             inspect_iso.main_archive(b"unexpected")
+
+
+class StartPictureTests(unittest.TestCase):
+    """The builder's start picture and the audit that every image has to pass."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        base = Path(tmp.name)
+        shutil.copytree(OVERLAY, base / "airootfs", ignore=shutil.ignore_patterns("*.license"))
+        self.live, self.early = base / "airootfs", base / "early"
+        package = base / "package"
+        spinner = package / "usr/share/plymouth/themes/spinner"
+        spinner.mkdir(parents=True)
+        for name in ("throbber-0001.png", "throbber-0002.png", "animation-0001.png", "bullet.png",
+                     "entry.png", "lock.png", "watermark.png", "spinner.plymouth"):
+            (spinner / name).write_text(f"package {name}")
+        subprocess.run(["bsdtar", "-cf", base / "plymouth.tar", "-C", package, "usr"], check=True)
+        image.start_picture(base, base / "plymouth.tar")
+        self.theme = self.live / image.THEME
+        for name in (image.THEME, "etc/plymouth"):
+            shutil.copytree(self.live / name, self.early / name)
+        (self.early / "config").write_text('HOOKS="udev plymouth archiso"\n')
+
+    def audit(self):
+        return list(audit_live.start_picture(self.live, self.early))
+
+    def test_builder_takes_the_circle_and_no_other_logo(self):
+        self.assertEqual({path.name for path in self.theme.iterdir()}, {
+            "softwareos.plymouth", "watermark.png", "bgrt-fallback.png", "throbber-0001.png",
+            "throbber-0002.png", "bullet.png", "entry.png", "lock.png"})
+        self.assertNotIn(b"package", (self.theme / "watermark.png").read_bytes())
+        self.assertEqual(self.audit(), [])
+
+    def test_every_difference_is_named(self):
+        for change, expected in (
+            (lambda: (self.theme / "watermark.png").write_text("x"), "is not SoftwareOS's logo"),
+            (lambda: (self.theme / "lock.png").unlink(), "has no lock.png"),
+            (lambda: (self.early / image.THEME / "entry.png").unlink(), "another start picture"),
+            (lambda: (self.early / "config").write_text('HOOKS="udev archiso"\n'), "does not show"),
+            (lambda: (self.live / "etc/plymouth/plymouthd.conf").write_text(""),
+             "plymouthd.conf in the system differs"),
+            (lambda: (self.early / "usr/share/plymouth/themes/bgrt").mkdir(), "start theme bgrt"),
+        ):
+            with self.subTest(expected=expected):
+                self.setUp()
+                change()
+                problems = self.audit()
+                self.assertTrue(any(expected in p for p in problems), problems)
 
 
 class CommandTests(unittest.TestCase):

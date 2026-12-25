@@ -77,6 +77,7 @@ CODES = {
     "edid-missing": ("warning", "problem"),
     "edid-invalid": ("warning", "problem"),
     "kernel-drm-errors": ("warning", "problem"),
+    "service-failed": ("warning", "problem"),
     "no-pci-display-controller": ("warning", "unsupported"),
     "gpu-basic": ("warning", "unsupported"),
     "virtual-gpu": ("warning", "unsupported"),
@@ -407,6 +408,9 @@ def evidence_lines(fields, report):
                if graphics_option(token)]
     if options:
         out.append((0, "Boot options: " + " ".join(safe(token, 80) for token in options[:16]), 2))
+    # Each failed service is a finding with its name. This line says that somebody looked.
+    failed = fields.get(system, "failed_services", "list", "system.failed_services")
+    out.append((0, "Services: " + ("not read" if failed is None else f"{len(failed) or 'none'} failed"), 1))
     return out
 
 

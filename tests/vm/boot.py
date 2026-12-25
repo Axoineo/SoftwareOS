@@ -105,7 +105,7 @@ def qemu_command(media, rom, variables, accel, *, installed=False, persistent=Fa
 # entry that takes kernel options, and how far down it stands. Stock Archiso is the control of B01.
 MENUS = {
     "Arch Linux": (b"Arch Linux (x86_64, UEFI)", b"linux /arch/boot/x86_64/vmlinuz-linux", 3),
-    "SoftwareOS": (b"SoftwareOS with messages", b"start quiet copytoram=n", 2),
+    "SoftwareOS": (b"SoftwareOS with messages", b"start quiet splash copytoram=n", 2),
 }
 KEY_DELAY = 0.08
 SCREEN_DELAY = 0.5

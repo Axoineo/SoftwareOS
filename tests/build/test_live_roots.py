@@ -85,7 +85,9 @@ class LiveRootTests(unittest.TestCase):
         skipped = " ".join(re.findall(r"^NoExtract = (.*)$",
                                       (ROOT / "profiles/live/pacman.conf").read_text(), re.M)).split()
         self.assertLessEqual({"usr/lib/os-release", "etc/arch-release",
-                              "usr/share/pixmaps/archlinux-logo*"}, set(skipped))
+                              "usr/share/pixmaps/archlinux-logo*", "etc/plymouth/plymouthd.conf",
+                              "usr/share/plymouth/themes/*", "usr/lib/initcpio/install/plymouth*"},
+                             set(skipped))
         text = (overlay / "etc/os-release").read_text()
         names = dict(line.split("=", 1) for line in text.splitlines() if line and line[0] != "#")
         # Programs read ID_LIKE to choose the right behavior. No person sees it.

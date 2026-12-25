@@ -1,0 +1,13 @@
+# SPDX-FileCopyrightText: Copyright © 2026 Axoineo
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+[Unit]
+Description=Notice a start that takes longer than a minute
+DefaultDependencies=no
+Conflicts=shutdown.target
+Before=shutdown.target
+ConditionKernelCommandLine=!plymouth.enable=0
+
+[Timer]
+OnBootSec=60
+AccuracySec=1

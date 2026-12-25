@@ -1,0 +1,100 @@
+# SPDX-FileCopyrightText: Copyright © 2026 Axoineo
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+"""Check the guest test of the start offline: what it takes for a picture, and what it accepts."""
+from pathlib import Path
+import re
+import struct
+import tempfile
+import unittest
+from unittest.mock import Mock, patch
+
+import start
+
+ROOT = Path(__file__).resolve().parents[2]
+WIDTH, HEIGHT = 640, 400
+WHITE = b"\xff" * 3
+
+
+def shot(*pixels):
+    """A black PPM screenshot with some pixels at (x, y, color)."""
+    data = bytearray(3 * WIDTH * HEIGHT)
+    for x, y, color in pixels:
+        data[3 * (y * WIDTH + x):3 * (y * WIDTH + x + 1)] = color
+    return b"P6\n%d %d\n255\n" % (WIDTH, HEIGHT) + bytes(data)
+
+
+class KindTests(unittest.TestCase):
+    logo = 320, 335, start.BLUE
+    maker = 330, 130, WHITE
+    circle = 320, 270, WHITE
+    line = 250, 300, WHITE
+
+    def test_screens_are_told_apart(self):
+        bar = [(x, 0, start.BAR) for x in range(WIDTH)]
+        for pixels, expected in (
+                ([], "black"), ([self.maker], "black"), ([self.logo], "picture"),
+                ([self.logo, self.circle, self.maker, self.line], "picture"),
+                ([self.logo, (0, 0, WHITE)], "text"), ([(639, 399, WHITE)], "text"),
+                ([self.logo, (0, 300, WHITE)], "text"), ([self.logo, (320, 322, WHITE)], "text"),
+                (bar, "selector"), (bar[1:], "text")):
+            with self.subTest(pixels=pixels[:4]):
+                self.assertEqual(start.kind(shot(*pixels))[0], expected)
+
+    def test_the_makers_logo_and_the_circle_are_cut_out(self):
+        _, maker, circle = start.kind(shot(self.logo, self.maker))
+        self.assertIn(WHITE, maker)
+        self.assertFalse(any(circle))
+        turning = {start.kind(shot(self.logo, (310 + step, 270, WHITE)))[2] for step in range(3)}
+        self.assertEqual([len(circle) for circle in turning], [3 * 32 * 32] * 3)
+
+    def test_places_and_colors_match_the_image(self):
+        theme = (ROOT / "profiles/live/airootfs/usr/share/plymouth/themes/softwareos"
+                 / "softwareos.plymouth").read_text()
+        values = {key: float(value) for key, value in re.findall(r"^(\w+)=(\.\d+)$", theme, re.M)}
+        self.assertEqual(start.CIRCLE[1], (values["HorizontalAlignment"], values["VerticalAlignment"]))
+        self.assertEqual(start.LOGO[1], (values["WatermarkHorizontalAlignment"],
+                                         values["WatermarkVerticalAlignment"]))
+        logo = (ROOT / "assets/branding/boot/plymouth-full-256.png").read_bytes()
+        self.assertEqual(struct.unpack(">II", logo[16:24]), start.LOGO[0])
+        dark = (ROOT / "assets/branding/variants/SoftwareOS-Full-DarkBG.svg").read_text()
+        self.assertIn(f'#{start.BLUE.hex()}', dark.lower())
+
+
+class StageTests(unittest.TestCase):
+    def guest(self, screens):
+        """A guest whose screen shows these kinds one after the other."""
+        guest = start.Guest.__new__(start.Guest)
+        guest.folder, guest.timeout = Path(self.enterContext(tempfile.TemporaryDirectory())), 1
+        guest.stages, guest.last, guest.begin = [], None, 0
+        guest.request, guest.keep, guest.text = Mock(), Mock(), Mock()
+        (guest.folder / "screen.ppm").touch()
+        kinds = iter([(name, b"", b"") for name in screens.split()])
+        self.enterContext(patch.object(start, "kind", lambda _: next(kinds)))
+        self.enterContext(patch.object(start.time, "sleep"))
+        return guest
+
+    def test_a_single_different_screen_does_not_count(self):
+        guest = self.guest("black black picture text picture picture text text")
+        self.assertEqual([guest.look()[0] for _ in range(3)], ["black", "picture", "text"])
+        self.assertEqual([stage for stage, _ in guest.stages], ["black", "picture", "text"])
+
+    def test_messages_between_the_picture_and_the_start_screen_fail(self):
+        start.finish(self.guest("text text picture picture black black selector selector"))
+        guest = self.guest("text text picture picture text text black black selector selector")
+        with self.assertRaisesRegex(RuntimeError, "between the picture and the start screen"):
+            start.finish(guest)
+
+
+class CaseTests(unittest.TestCase):
+    def test_added_services_are_reached_by_their_target(self):
+        for name, (_, inputs) in start.CASES.items():
+            for unit in (path for path in inputs or () if path.endswith(".service")):
+                with self.subTest(name=name, unit=unit):
+                    drop, = (path for path in inputs if path.endswith(f"/{Path(unit).name}.conf"))
+                    self.assertIn(f"={Path(unit).name}\n", inputs[drop].decode())
+                    self.assertIn("Description=Example that is ", inputs[unit].decode())
+
+
+if __name__ == "__main__":
+    unittest.main()

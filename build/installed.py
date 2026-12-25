@@ -159,6 +159,8 @@ def command_line(parts, roothash, login=False):
             "systemd.verity_root_options=panic-on-corruption panic=15 drm.panic_screen=user "
             "rd.systemd.mask=emergency.service rd.systemd.mask=rescue.service "
             "systemd.gpt_auto=0 systemd.getty_auto=0 quiet systemd.show_status=error "
+            # Its start file has no start picture yet, so the units must not start one late.
+            "plymouth.enable=0 "
             + mode)
 
 

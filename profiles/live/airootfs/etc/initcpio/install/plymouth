@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# SPDX-FileCopyrightText: Copyright © 2026 Axoineo
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+# Takes the place of the package's own file, which needs Arch's logo and adds all keyboard
+# layouts and three fonts. The package's script that starts and ends the picture stays.
+build() {
+    map add_binary plymouthd plymouth \
+        /usr/lib/plymouth/two-step.so /usr/lib/plymouth/renderers/{drm,frame-buffer}.so
+    map add_file /etc/plymouth/plymouthd.conf /usr/share/plymouth/plymouthd.defaults
+    add_full_dir /usr/share/plymouth/themes/softwareos
+    # Plymouth uses only the screens that this rule assigns to a seat.
+    add_udev_rule 71-seat.rules
+    add_runscript
+}
+
+help() {
+    echo "Show the SoftwareOS start picture."
+}

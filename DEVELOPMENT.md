@@ -50,6 +50,7 @@ Run `make setup` before the first build and after a lockfile change. It fetches 
 | `make login-image` | Build a private D03 disk with authenticated login from the audited ISO |
 | `make vm-state` | Check two independent installs, authenticated reboots and home storage recovery |
 | `make hardware-iso` | Build a private reference test image with verified read-only workflow inputs |
+| `make vm-start` | Show each way a start can look: the start picture, its messages, a slow start and every kind of failure. `CASES="normal slow"` runs some of them. |
 | `make vm-hardware` | Boot the live ISO on a simulated 16 GB USB stick, exercise graphics and check both reports through their final page |
 | `make vm-windows` | Close, maximize, move and resize the windows of every live application with a virtual mouse |
 | `make progress` | Refresh the README bar from the release dependencies |
@@ -107,7 +108,20 @@ The [build decision](docs/adr/0002.md) explains the trust boundary and what the 
 
 **Profile.** [`profiles/live/`](profiles/live/) is a complete profile of our own for `mkarchiso`. Nothing comes from the profiles that Archiso ships, so an Archiso update cannot add a service, a menu entry or a name. [`profiledef.sh`](profiles/live/profiledef.sh) holds the names and formats of the medium, and the builder reads them from there. [`os-release`](profiles/live/airootfs/etc/os-release) is the system's only record of its name. [`pacman.conf`](profiles/live/pacman.conf) leaves out Arch's record and logos at install time. Pacman refuses a package whose files already exist, so our record lies in `/etc`, which programs read before `/usr/lib`. The [proposal](docs/proposals/first-run.md#name) lists every place with a name.
 
-**Start entries.** The [boot menu](profiles/live/grub/grub.cfg) has three. The first one starts by itself after five seconds, shows only "Starting SoftwareOS..." and errors, and runs from the medium. "SoftwareOS with messages" shows every message. Use it when a start hangs. "SoftwareOS in memory" copies the system first, so that the medium can be removed. It needs more memory than the size of the image. The medium starts on UEFI PCs only.
+**Start entries.** The [boot menu](profiles/live/grub/grub.cfg) has three. The first one starts by itself after five seconds, shows the [start picture](#start-picture) and errors, and runs from the medium. "SoftwareOS with messages" shows every message and no picture. Use it when a start hangs. "SoftwareOS in memory" copies the system first, so that the medium can be removed. It needs more memory than the size of the image. The medium starts on UEFI PCs only.
+
+### Start picture
+
+Plymouth shows the PC maker's logo, a loading circle and the SoftwareOS logo until the selector takes over. SoftwareOS has one [theme](profiles/live/airootfs/usr/share/plymouth/themes/softwareos/softwareos.plymouth), its own [settings](profiles/live/airootfs/etc/plymouth/plymouthd.conf) and its own [start file hook](profiles/live/airootfs/etc/initcpio/install/plymouth). None of the package's themes is installed. The builder takes both logos from [`assets/branding/boot`](assets/branding/boot/) and the circle from the verified Plymouth package. The audit compares them in the system and in the start file.
+
+Esc switches between the picture and the messages. After a minute one line under the circle says so. The start file prints nothing, so an Esc in the first second or two stops the circle, and the messages follow when the system has some. Once the graphics driver has loaded, Plymouth writes each message twice, because it counts the firmware's screen and the driver's as two. The picture ends before every text that a person has to read. A [setting](profiles/live/airootfs/usr/lib/systemd/system/plymouth-quit.service.d/softwareos.conf) for Plymouth's last unit first tells systemd to stop its messages, so none of them flash up before the selector. `plymouth.enable=0 disablehooks=plymouth` on the kernel line starts without it, as the other two entries do. With a serial console on the kernel line Plymouth shows messages instead, so only `make vm-start` sees the picture. It opens no serial console and compares the screen itself.
+
+```sh
+# Licensed under GPL-3.0-or-later
+make vm-start ISO="$ISO" ISO_SHA256="$ISO_SHA256" ACCEL=kvm
+```
+
+Each case is a fresh guest, and a disposable overlay disk adds the service that fails, hangs or stops the kernel. The screens and `report.json` are in `out/start/run-*/`. A guest shows the logo of its own firmware in place of a PC maker's. Only a real PC can show how the picture survives the change from the firmware's screen to the graphics driver.
 
 ### Refresh the snapshot
 

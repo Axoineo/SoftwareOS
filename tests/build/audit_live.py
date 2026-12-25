@@ -5,6 +5,7 @@
 
 Reads files only. Run by inspect_iso.py in a user namespace that maps the image owners.
 """
+from fnmatch import fnmatch
 import hashlib
 import os
 from pathlib import Path
@@ -20,7 +21,8 @@ NO_LOGIN = {"/usr/bin/nologin", "/usr/bin/false"}
 # Units started through a *.wants or *.requires link that listen, recur or were enabled
 # under /etc. A package adding another one fails here until somebody reviews it.
 REVIEWED = {
-    "getty@tty1.service", "remote-fs.target", "systemd-tmpfiles-clean.timer",
+    "getty@tty1.service", "remote-fs.target", "softwareos-slow-start.timer",
+    "systemd-tmpfiles-clean.timer",
     "dbus.socket", "dm-event.socket", "systemd-ask-password.socket",
     "systemd-coredump.socket", "systemd-creds.socket", "systemd-hostnamed.socket",
     "systemd-journalctl.socket", "systemd-journald-dev-log.socket", "systemd-journald.socket",
@@ -111,6 +113,8 @@ def services(root):
                 name = link.name
                 if link.parent.name.startswith(("initrd", "factory-reset", "system-update")):
                     continue
+                if not link.is_symlink():
+                    yield f"systemd ignores {name} in {link.parent.name}, because it is not a link"
                 watched = local or name.endswith((".socket", ".timer"))
                 if watched and name not in masked | REVIEWED:
                     yield f"unreviewed unit {name} in {link.parent.name}"
@@ -211,6 +215,34 @@ def initramfs(root):
             yield f"private key in initramfs/{path.relative_to(root)}"
 
 
+def start_picture(live, early):
+    """Require SoftwareOS's start picture and no other, the same in the system and the start file."""
+    def files(root):
+        theme = root / image.THEME
+        return {path.name: path.read_bytes() for path in theme.glob("*") if path.is_file()}
+
+    found = files(live)
+    for name, source in image.THEME_LOGOS.items():
+        if found.get(name) != (image.ROOT / "assets/branding/boot" / source).read_bytes():
+            yield f"{name} of the start picture is not SoftwareOS's logo"
+    for pattern in image.THEME_CIRCLE:
+        if not any(fnmatch(name, pattern) for name in found):
+            yield f"the start picture has no {pattern}"
+    if files(early) != found:
+        yield "the start file has another start picture than the system"
+    config = dict(re.findall(r'^(\w+)="(.*)"$', (early / "config").read_text(), re.M))
+    if "plymouth" not in config.get("HOOKS", "").split():
+        yield "the start file does not show the start picture"
+    for where, root in (("system", live), ("start file", early)):
+        for name in ("etc/plymouth/plymouthd.conf", f"{image.THEME}/softwareos.plymouth"):
+            path = root / name
+            if not path.is_file() or path.read_bytes() != (image.PROFILE / "airootfs" / name).read_bytes():
+                yield f"{name} in the {where} differs from the profile"
+        for path in (root / image.THEME).parent.glob("*"):
+            if path.name != Path(image.THEME).name:
+                yield f"the {where} has the start theme {path.name}"
+
+
 def boot_menu(text):
     for line in text.splitlines():
         if re.match(rb"\s*(linux|start)\s", line) and KERNEL_OPTIONS.search(line):
@@ -282,7 +314,7 @@ def test_data_matches(root, inventory, uid=0):
 if __name__ == "__main__":
     live, early = map(Path, sys.argv[1:3])
     problems = audit(live) + sorted(set(initramfs(early)))
-    problems += [*firmware_notices(live), *caches(live)]
+    problems += [*firmware_notices(live), *caches(live), *start_picture(live, early)]
     if not test_data_matches(live, None if sys.argv[3] == "-" else Path(sys.argv[3])):
         problems.append("unexpected or altered test data")
     if not catalog_matches(live, sys.argv[4:]):

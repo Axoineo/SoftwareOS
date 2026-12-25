@@ -57,6 +57,7 @@ REASON_LIMIT = 64
 LIST_LIMITS = {"pci": 1024, "gpus": 64, "cards": 256, "connectors": 1024, "render_nodes": 256,
                "framebuffers": 64, "devices": 32, "events": 1000, "transitions": 1000,
                "firmware_failures": 50, "probe_failures": 50, "drm_errors": 50,
+               "failed_services": 50,
                "findings": 4096, "firmware": 16, "cmdline": 256}
 VERDICTS = ("COMPLETE", "INCOMPLETE", "INCONSISTENT", "MALFORMED", "UNREADABLE")
 EXIT = {"COMPLETE": 0, "INCOMPLETE": 1, "INCONSISTENT": 1, "MALFORMED": 1, "UNREADABLE": 3}
@@ -96,6 +97,7 @@ CODES = {
     "edid-missing": ("warning", "problem"),
     "edid-invalid": ("warning", "problem"),
     "kernel-drm-errors": ("warning", "problem"),
+    "service-failed": ("warning", "problem"),
     "no-pci-display-controller": ("warning", "unsupported"),
     "gpu-basic": ("warning", "unsupported"),
     "virtual-gpu": ("warning", "unsupported"),
@@ -538,6 +540,8 @@ def check_source(review, report, kernel, found, gpus, pci):
         if any(isinstance(value, str) and VIRTUAL_DMI.search(value[:256])
                for value in values.values()):
             review.add("virtual-dmi", "system.dmi")
+    failed = review.items(system, "failed_services", "system.failed_services", plain, nullable=True)
+    agree(review, set(failed) == found.get("service-failed", set()), True, "system.failed_services")
     if any(member(device.get("vendor"), VIRTUAL_PCI_VENDORS) for device in pci):
         review.add("virtual-pci-device", "pci")
     for index, gpu in enumerate(gpus):

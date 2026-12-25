@@ -4,10 +4,11 @@
 """Read-only H01 hardware report: PCI IDs, GPU drivers, firmware, KMS, displays and hotplug.
 
 The report reads sysfs, procfs, the firmware search path and, when permitted, the kernel
-log. It never writes to sysfs, loads modules, changes modes or forces a connector probe.
+log. It asks systemd which services failed. It never writes to sysfs, loads modules, changes
+modes or forces a connector probe.
 Only --renderer touches a GPU: a child process asks Mesa through EGL for each render node's
 OpenGL ES renderer, with shader caches disabled. EDID serial numbers are dropped before
-anything is recorded. Only hardware is described, so the same report applies to any
+anything is recorded. No application is described, so the same report applies to any
 selected profile.
 """
 
@@ -115,6 +116,7 @@ CODES = {
     "edid-missing": ("warning", "problem"),
     "edid-invalid": ("warning", "problem"),
     "kernel-drm-errors": ("warning", "problem"),
+    "service-failed": ("warning", "problem"),
     "no-pci-display-controller": ("warning", "unsupported"),
     "gpu-basic": ("warning", "unsupported"),
     "virtual-gpu": ("warning", "unsupported"),
@@ -403,27 +405,38 @@ def drm(root):
             "render_nodes": [name for name, _ in renders], "framebuffers": framebuffers}
 
 
-# Firmware
+# The running system's own tools
 
 
-def declared_firmware(module, release):
-    """Ask the running system's kmod which firmware files a module may request.
-
-    Host mode only. None means unknown.
-    """
-    tool = shutil.which("modinfo", path=TOOL_DIRS)
-    if not module or not MODULE.fullmatch(module) or not tool:
+def ask(name, *arguments):
+    """Return the lines that one of the running system's tools prints. None means unknown."""
+    tool = shutil.which(name, path=TOOL_DIRS)
+    if not tool:
         return None
-    command = [tool, "-F", "firmware"]
-    command += ["-k", release] if release else []
     try:
-        result = subprocess.run(command + [module], capture_output=True, text=True, timeout=20,
+        result = subprocess.run([tool, *arguments], capture_output=True, text=True, timeout=20,
                                 check=False, env={"LC_ALL": "C", "PATH": TOOL_DIRS})
     except (OSError, subprocess.SubprocessError):
         return None
     if result.returncode:
         return None
     return list(dict.fromkeys(line.strip() for line in result.stdout.splitlines() if line.strip()))
+
+
+def failed_services():
+    """Ask systemd which services, mounts and other units failed. A quiet start hides them."""
+    found = ask("systemctl", "list-units", "--failed", "--plain", "--no-legend", "--no-pager")
+    return None if found is None else [clean(line.split()[0], 120) for line in found[:MESSAGE_LIMIT]]
+
+
+# Firmware
+
+
+def declared_firmware(module, release):
+    """Ask kmod which firmware files a module may request. Host mode only."""
+    if not module or not MODULE.fullmatch(module):
+        return None
+    return ask("modinfo", "-F", "firmware", *(["-k", release] if release else []), module)
 
 
 def firmware_dirs(root, release):
@@ -552,7 +565,7 @@ def kernel_log(root, gpu_addresses=()):
     }
 
 
-def system(root):
+def system(root, failed):
     dmi = {key: clean(value, 80) for key in DMI_FIELDS
            if (value := text(root / "sys/class/dmi/id" / key))}
     cpuinfo = (read(root / "proc/cpuinfo", 4 * 2**20) or b"").decode("utf-8", "replace")
@@ -564,7 +577,8 @@ def system(root):
     hypervisor = "hypervisor" in fields.get("flags", "").split() or \
         bool(text(root / "sys/hypervisor/type"))
     return {"dmi": dmi, "cpu_model": clean(fields["model name"], 120)
-            if "model name" in fields else None, "virtual_machine": hypervisor}
+            if "model name" in fields else None, "virtual_machine": hypervisor,
+            "failed_services": failed}
 
 
 def userspace(root):
@@ -933,6 +947,9 @@ def analyse(report):
     if report["system"]["virtual_machine"]:
         add("virtual-machine", "system", "A hypervisor is present. This is "
             "functional evidence, not physical hardware qualification.")
+    for name in report["system"]["failed_services"] or []:
+        add("service-failed", name, "This part of the system failed. The start went on "
+            "without it.")
     if not gpus and not any(card["pci"] is None and card["support"] != "firmware"
                             for card in cards):
         add("no-display-controller", "pci", "No PCI display controller (class 03) "
@@ -1042,13 +1059,13 @@ def host_root(root):
 
 def collect(root=Path("/"), declared=None, watch_s=0, interval_s=0.5, monitor=None,
             monitor_reason=None, strict=False, clock=time.monotonic, wait=time.sleep,
-            probe=None):
+            probe=None, failed=None):
     """Build a report from root.
 
     Below any root other than /, the tree is untrusted fixture data. Only this module's own
-    bounded readers parse it. modinfo, the netlink monitor and the EGL probe describe the
-    running machine, so they never run for a fixture. Tests supply fixture-only sources
-    through declared, monitor and probe instead.
+    bounded readers parse it. modinfo, systemctl, the netlink monitor and the EGL probe
+    describe the running machine, so they never run for a fixture. Tests supply fixture-only
+    sources through declared, failed, monitor and probe instead.
     """
     root = Path(root)
     host = host_root(root)
@@ -1058,6 +1075,8 @@ def collect(root=Path("/"), declared=None, watch_s=0, interval_s=0.5, monitor=No
     if declared is None:
         def declared(module):
             return declared_firmware(module, release) if host else None
+    if failed is None and host:
+        failed = failed_services()
     hotplug = {"watched_s": 0}
     if watch_s:  # Watch first so the report describes the state after any hotplug.
         hotplug = watch(root, watch_s, interval_s, monitor, monitor_reason, clock, wait)
@@ -1082,7 +1101,7 @@ def collect(root=Path("/"), declared=None, watch_s=0, interval_s=0.5, monitor=No
         "kernel": {"release": release, "efi": (root / "sys/firmware/efi").is_dir(),
                    "efi_platform_size": text(root / "sys/firmware/efi/fw_platform_size"),
                    "cmdline": cmdline_tokens(text(root / "proc/cmdline") or "")},
-        "system": system(root),
+        "system": system(root, failed),
         "pci": devices,
         "gpus": gpus,
         "drm": drm_info,
@@ -1192,6 +1211,8 @@ def summary(report):
                f"Kernel log: {log['records']} records, {len(log['firmware_failures'])} firmware "
                f"failures, {len(log['probe_failures'])} probe failures, "
                f"{len(log['drm_errors'])} DRM errors")
+    failed = report["system"]["failed_services"]
+    out.append("Services: " + ("not read" if failed is None else f"{len(failed) or 'none'} failed"))
     hotplug = report["hotplug"]
     if not hotplug["watched_s"]:
         out.append("Hotplug: not watched. Use --watch SECONDS and connect or disconnect a "

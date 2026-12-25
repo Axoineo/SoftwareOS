@@ -20,10 +20,12 @@ Every file in [`profiles/live/airootfs`](../../profiles/live/airootfs). "Kept" m
 | `/etc/locale.conf` | Kept | The language of messages, `C.UTF-8`. |
 | `/etc/os-release` | Kept | The system calls itself SoftwareOS. The boot file carries a copy, as systemd expects. |
 | `/etc/initcpio/hooks/softwareos-recovery` | Kept | Unused. The installed boot image has its own [hooks](../../profiles/installed/mkinitcpio.conf) and no restart prompt. |
+| `/etc/initcpio/install/plymouth` | Kept | Unused, as above. An installed disk has no start picture yet. |
 | `/etc/initcpio/install/softwareos-recovery` | Kept | Unused, as above. |
 | `/etc/mkinitcpio.conf.d/archiso.conf` | Removed | Right. The live hooks look for boot media. |
 | `/etc/pacman.d/hooks/90-softwareos-privileges.hook` | Kept | Already applied to every file. The root is read-only, so no package changes later. |
 | `/etc/pacman.d/hooks/91-softwareos-capabilities.hook` | Kept | As above. |
+| `/etc/plymouth/plymouthd.conf` | Kept | Unused. `plymouth.enable=0` on the command line turns the start picture off. |
 | `/etc/sysctl.d/60-softwareos.conf` | Kept | Right. The same kernel restrictions apply. |
 | `/etc/systemd/coredump.conf.d/softwareos.conf` | Kept | Right. A crash never saves process memory, which matters more on a disk that persists. |
 | `/etc/systemd/journald.conf.d/softwareos.conf` | Kept | **Decide.** The journal stays in memory, so no log survives a restart. See [gap 3](#gaps-for-review). |
@@ -34,6 +36,11 @@ Every file in [`profiles/live/airootfs`](../../profiles/live/airootfs). "Kept" m
 | `/etc/systemd/system/rescue.service.d/recovery.conf` | Kept | As for emergency mode. |
 | `/usr/lib/softwareos/drop-capabilities` | Kept | Used only by the package hook. |
 | `/usr/lib/softwareos/recovery` | Kept | Right. Its text is true on both systems. |
+| `/usr/lib/systemd/system/plymouth-quit.service.d/softwareos.conf` | Kept | Off by the same option. |
+| `/usr/lib/systemd/system/softwareos-slow-start.service` | Kept | Unused without a start picture. |
+| `/usr/lib/systemd/system/softwareos-slow-start.timer` | Kept | Off by the same option. |
+| `/usr/lib/systemd/system/sysinit.target.wants/softwareos-slow-start.timer` | Kept | As above. |
+| `/usr/share/plymouth/themes/softwareos/softwareos.plymouth` | Kept | Unused without a start picture. The builder adds the pictures beside it. |
 
 The builder's masks are not files in the profile. All masked units and generators in [`build/image.py`](../../build/image.py) stay masked in both variants, and `cloud-init.disabled` stays. So do the two empty `.updated` marks, which say that the image already has its library cache and its log catalog. An installed disk needs only the one in `/var`, because its `/etc` is read-only.
 

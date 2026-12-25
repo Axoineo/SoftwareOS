@@ -7,6 +7,7 @@ SPDX-License-Identifier: CC-BY-4.0
 
 ## Unreleased
 
+- Gave the live image its own profile and name. It starts with the PC maker's logo, a loading circle and the SoftwareOS logo in place of a list of checks, and shows text only when an error stops the start.
 - Hardened the live image. Removed recovery shells, network and SSH listeners, guest agents and set-ID programs. Added image and running guest checks.
 - Added a reproducible Blender scene recipe and a three-packet offline capture with optional Blender and TShark checks.
 - Added a labwc graphics check with a GTK test window, headless crash tests and a disposable VM check for return to tty1.

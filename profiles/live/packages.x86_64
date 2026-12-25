@@ -18,6 +18,8 @@ vulkan-nouveau
 vulkan-radeon
 mkinitcpio
 mkinitcpio-archiso
+# The picture while the system starts
+plymouth
 pv
 python
 ttf-dejavu

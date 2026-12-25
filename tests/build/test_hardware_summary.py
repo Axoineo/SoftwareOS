@@ -328,6 +328,14 @@ class Synthetic(Reports):
         _, out = self.summarize(report)
         self.assertIn("renderer (none) EGL_NOT_INITIALIZED", out)
 
+    def test_failed_services_are_counted_and_named(self):
+        for failed, line in (([], "Services: none failed"), (None, "Services: not read"),
+                             (["example.service"], "Services: 1 failed")):
+            _, lines = summary.summarize(self.collect(failed=failed))
+            self.assertIn(line, lines)
+        self.assertIn("  warning problem service-failed example.service: This part of the system",
+                      "\n".join(lines))
+
     def test_edid_states_are_described(self):
         report = self.reference()
         connector = next(c for c in report["drm"]["connectors"] if c["name"] == "HDMI-A-1")

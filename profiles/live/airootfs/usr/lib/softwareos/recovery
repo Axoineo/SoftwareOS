@@ -5,6 +5,8 @@
 # Restart prompt for emergency and rescue mode. Never evaluates input.
 trap '' INT QUIT TSTP HUP
 printf '\nSoftwareOS stopped because a system service failed.\n'
+/usr/bin/systemctl list-units --failed --plain --no-legend --no-pager |
+    while read -r unit _ _ _ purpose; do printf '  %s (%s)\n' "$unit" "$purpose"; done
 printf 'Unsaved work is lost on restart.\n'
 printf 'Press Enter to restart.\n'
 read -r _ || sleep 30

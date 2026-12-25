@@ -11,7 +11,7 @@ At the initial audit (Git revision 4547b3b plus the local planning kit), no vend
 
 The [B02 lock](locks/arch-x86_64.json) records each package's base, version, architecture, reported licenses, signing fingerprint and hashes. Combine the top-level archive URL, repository name, `os/x86_64/` and filename to retrieve a binary. The `live` flag records installed package membership. Builder tools can also contribute files to the medium, including GRUB boot code. Inspect the complete ISO before distribution.
 
-The [worker](build/worker.sh) selects an existing mount routine in its temporary copy of Arch's GPL-2.0-only `pacstrap` from `arch-install-scripts`. The [image builder](build/image.py) adapts the upstream GPL-3.0-or-later Archiso baseline in that workspace. Both original packages remain intact in the cache. Retain the upstream licenses and source, local modifications, build scripts, corresponding sources and any required notices for distributed components. Reported package metadata is only the starting point for that review.
+The [worker](build/worker.sh) selects an existing mount routine in its temporary copy of Arch's GPL-2.0-only `pacstrap` from `arch-install-scripts`. The original package remains intact in the cache. The [live profile](profiles/live/) is SoftwareOS's own. It uses Archiso's GPL-3.0-or-later program `mkarchiso` as it is and copies nothing from the examples beside it. Retain the upstream licenses and source, local modifications, build scripts, corresponding sources and any required notices for distributed components. Reported package metadata is only the starting point for that review.
 
 ## H01 graphics firmware
 
@@ -38,6 +38,14 @@ The [package lock](locks/arch-x86_64.json) contains the complete graphics packag
 | libsfdo | Desktop directory handling | BSD-2-Clause |
 | gtk3, glib2 | Test window | LGPL-2.1-or-later |
 | ttf-dejavu | Test font | Custom terms in `/usr/share/licenses/ttf-dejavu/LICENSE` |
+
+## Start picture
+
+| Component | Use | Declared Arch terms |
+| --- | --- | --- |
+| plymouth | Picture while the system starts and stops | GPL-2.0-or-later |
+
+The [builder](build/image.py) copies the loading circle and three small pictures from the package's `spinner` theme into [SoftwareOS's own theme](profiles/live/airootfs/usr/share/plymouth/themes/softwareos/softwareos.plymouth). They keep Plymouth's terms. Both logos in the theme are [SoftwareOS artwork](assets/branding/README.md). The PC maker's logo comes from the PC's firmware at every start and is not part of the image.
 
 ## Application packages
 

@@ -18,6 +18,13 @@ from resolve import LOCK, OUT, PROFILE, ROOT, digest, package_roots, resolve, ve
 from applications import selected
 
 HARDWARE_TOOLS = ("hardware.py", "hardware_console.py", "hardware_summary.py")
+THEME = "usr/share/plymouth/themes/softwareos"
+# The names that Plymouth's two-step module looks for. The second one takes the place of the
+# PC maker's logo when the firmware has none.
+THEME_LOGOS = {"watermark.png": "plymouth-full-256.png", "bgrt-fallback.png": "plymouth-S-128.png"}
+# Pictures of the package's spinner theme. The module does not load without the last three,
+# although nothing here asks for a password.
+THEME_CIRCLE = ("throbber-*.png", "bullet.png", "entry.png", "lock.png")
 
 
 def live_manifests():
@@ -59,7 +66,8 @@ def medium():
 def overlay(worker):
     """Stage SoftwareOS's own profile. Nothing comes from the profiles that Archiso ships."""
     profile = worker / "profile"
-    shutil.copytree(PROFILE, profile, ignore=shutil.ignore_patterns("*.license"))
+    # systemd ignores a unit in a *.wants folder that is not a link.
+    shutil.copytree(PROFILE, profile, symlinks=True, ignore=shutil.ignore_patterns("*.license"))
     (profile / "packages.x86_64").write_text("\n".join(package_roots(PROFILE)) + "\n")
     etc = profile / "airootfs/etc"
     for folder, names in (("system", MASKED_UNITS), ("system-generators", MASKED_GENERATORS)):
@@ -73,6 +81,20 @@ def overlay(worker):
     for folder in (etc, profile / "airootfs/var"):
         folder.mkdir(exist_ok=True)
         (folder / ".updated").touch()
+
+
+def start_picture(profile, package):
+    """Complete the start theme with SoftwareOS's logos and Plymouth's loading circle.
+
+    The image has no theme of the package, so the circle comes from the verified package itself.
+    """
+    theme = profile / "airootfs" / THEME
+    for name, source in THEME_LOGOS.items():
+        shutil.copyfile(ROOT / "assets/branding/boot" / source, theme / name)
+    spinner = "usr/share/plymouth/themes/spinner"
+    subprocess.run(["bsdtar", "--no-same-owner", "--no-same-permissions",
+                    f"--strip-components={len(Path(spinner).parts)}", "-xf", package, "-C", theme,
+                    *(f"{spinner}/{name}" for name in THEME_CIRCLE)], check=True)
 
 
 SESSION_PROGRAMS = ("softwareos-selector", "softwareos-graphics", "softwareos-session",
@@ -126,6 +148,8 @@ def stage(worker, packages, bindir):
                 "--exclude=.INSTALL", "-xf", path, "-C", worker,
             ], check=True)
     overlay(worker)
+    plymouth, = (p["filename"] for p in packages if p["name"] == "plymouth")
+    start_picture(worker / "profile", repo / plymouth)
     install_session(worker / "profile", bindir)
     shutil.copyfile(ROOT / "build/worker.sh", worker / "build.sh")
 
