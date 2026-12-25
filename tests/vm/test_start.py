@@ -34,13 +34,19 @@ class KindTests(unittest.TestCase):
     def test_screens_are_told_apart(self):
         bar = [(x, 0, start.BAR) for x in range(WIDTH)]
         for pixels, expected in (
-                ([], "black"), ([self.maker], "black"), ([self.logo], "picture"),
+                ([], "empty"), ([self.maker], "empty"), ([self.logo], "picture"),
                 ([self.logo, self.circle, self.maker, self.line], "picture"),
                 ([self.logo, (0, 0, WHITE)], "text"), ([(639, 399, WHITE)], "text"),
                 ([self.logo, (0, 300, WHITE)], "text"), ([self.logo, (320, 322, WHITE)], "text"),
                 (bar, "selector"), (bar[1:], "text")):
             with self.subTest(pixels=pixels[:4]):
                 self.assertEqual(start.kind(shot(*pixels))[0], expected)
+
+    def test_stripes_from_top_to_bottom_are_no_text(self):
+        """A guest's card showed them once between two pictures, while its driver took it over."""
+        stripes = [(x, y, WHITE) for x in range(6, WIDTH, 8) for y in range(HEIGHT)]
+        self.assertEqual(start.kind(shot(*stripes))[0], "empty")
+        self.assertEqual(start.kind(shot(*stripes[1:]))[0], "text")
 
     def test_the_makers_logo_and_the_circle_are_cut_out(self):
         _, maker, circle = start.kind(shot(self.logo, self.maker))
@@ -79,22 +85,36 @@ class StageTests(unittest.TestCase):
         return guest
 
     def test_a_single_different_screen_does_not_count(self):
-        guest = self.guest("black black picture text picture picture text text")
-        self.assertEqual([guest.look()[0] for _ in range(3)], ["black", "picture", "text"])
-        self.assertEqual([stage for stage, _ in guest.stages], ["black", "picture", "text"])
+        guest = self.guest("empty empty picture text picture picture text text")
+        self.assertEqual([guest.look()[0] for _ in range(3)], ["empty", "picture", "text"])
+        self.assertEqual([stage for stage, _ in guest.stages], ["empty", "picture", "text"])
 
     def test_messages_between_the_picture_and_the_start_screen_fail(self):
-        start.finish(self.guest("text text picture picture black black selector selector"))
-        guest = self.guest("text text picture picture text text black black selector selector")
+        start.finish(self.guest("text text picture picture empty empty selector selector"))
+        guest = self.guest("text text picture picture text text empty empty selector selector")
         with self.assertRaisesRegex(RuntimeError, "between the picture and the start screen"):
             start.finish(guest)
 
+    def test_the_circle_may_pause_while_the_driver_changes_but_not_for_text(self):
+        for between, circles, error in (("picture", 9, None), ("empty", 9, None),
+                                        ("text", 9, "stands still"), ("picture", 2, "stands still")):
+            kinds = iter([(between if screen in (4, 5) else "picture", WHITE,
+                           bytes([1 + screen // 2 % circles])) for screen in range(400)])
+            guest = self.guest("")
+            clock = (step / 20 for step in range(400))
+            with self.subTest(between=between, circles=circles), patch("builtins.print"), \
+                    patch.object(start, "kind", lambda _: next(kinds)), \
+                    patch.object(start.time, "monotonic", side_effect=clock):
+                if error:
+                    self.assertRaisesRegex(RuntimeError, error, guest.picture)
+                else:
+                    self.assertEqual(guest.picture(), WHITE)
 
     def test_the_makers_logo_must_stay_until_the_picture(self):
         with patch.object(start.Guest, "picture", return_value=WHITE), patch.object(start, "finish"):
             start.normal(self.guest("text* text* picture* picture*"))
             with self.assertRaisesRegex(RuntimeError, "goes away before the picture"):
-                start.normal(self.guest("text* text* black black picture* picture*"))
+                start.normal(self.guest("text* text* empty empty picture* picture*"))
 
     def test_the_hidden_menu_opens_with_esc_and_stays_open(self):
         for answer, error in ((start.MENU, None), (start.MENU + b" grub>", "for a command line")):

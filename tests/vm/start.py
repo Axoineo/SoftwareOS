@@ -51,7 +51,7 @@ def crowd():
 
 
 def kind(data):
-    """Tell the picture, the start screen, other text and black apart in a PPM screenshot.
+    """Tell the picture, the start screen, other text and an empty screen apart in a PPM screenshot.
 
     Return the area of the PC maker's logo and the circle as well.
     """
@@ -75,9 +75,10 @@ def kind(data):
     cut((width * 3 // 5, height // 20), width / 5, height * CIRCLE[1][1] + CIRCLE[0][1] / 2)
     if pixels.startswith(BAR * width):
         return "selector", maker, circle
-    if any(map(any, rows)):
+    # QEMU's card shows stripes from top to bottom for a moment when its driver takes it over.
+    if any(map(any, rows)) and pixels != pixels[:3 * width] * height:
         return "text", maker, circle
-    return "picture" if BLUE in logo else "black", maker, circle
+    return "picture" if BLUE in logo else "empty", maker, circle
 
 
 class Guest:
@@ -166,7 +167,7 @@ class Guest:
         circles, deadline = set(), time.monotonic() + 5
         while len(circles) < 3:
             found, maker, circle = self.look()
-            if found != "picture" or time.monotonic() >= deadline:
+            if found not in ("picture", "empty") or time.monotonic() >= deadline:
                 raise RuntimeError("the loading circle stands still")
             if any(circle):
                 circles.add(circle)

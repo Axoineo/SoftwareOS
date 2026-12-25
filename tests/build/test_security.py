@@ -336,6 +336,7 @@ class RecoveryTests(unittest.TestCase):
             inspect_iso.main_archive(b"unexpected")
 
 
+@unittest.skipUnless(shutil.which("bsdtar"), "needs libarchive's bsdtar")
 class StartPictureTests(unittest.TestCase):
     """The builder's start picture and the audit that every image has to pass."""
 
