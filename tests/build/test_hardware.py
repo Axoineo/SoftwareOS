@@ -238,7 +238,7 @@ class Machine:
 INTEL_RENDERER = {"software": False, "render_node": "renderD129", "drm_device": "card1",
                   "egl": "1.5", "egl_vendor": "Mesa Project", "vendor": "Intel",
                   "renderer": "Mesa Intel(R) HD Graphics 530 (SKL GT2)",
-                  "version": "OpenGL ES 3.2 Mesa 26.3.2"}
+                  "version": "OpenGL ES 3.2 Mesa 26.3.2-arch1.1"}
 LLVMPIPE = {"software": True, "egl": "1.5", "egl_vendor": "Mesa Project", "vendor": "Mesa",
             "renderer": "llvmpipe (LLVM 23.1.5, 256 bits)", "version": "OpenGL ES 3.2 Mesa 26.3.2"}
 

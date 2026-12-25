@@ -491,7 +491,8 @@ def renderer_text(fields, entries, where):
     best = (hardware or candidates or [{}])[0]
     name = best.get("renderer") if isinstance(best.get("renderer"), str) else None
     error = best.get("error") if isinstance(best.get("error"), str) else None
-    version = best.get("version") if isinstance(best.get("version"), str) else None
+    # As with the kernel, a package's own suffix says nothing to a person. The report keeps it.
+    version = best["version"].partition("-")[0] if isinstance(best.get("version"), str) else None
     label = "hardware" if hardware else ("software" if name else "none")
     return (f"renderer ({label}) {safe(name or error or 'no EGL device', 80)}" +
             (f", {safe(version, 60)}" if version and name else ""))
