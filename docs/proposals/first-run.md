@@ -59,7 +59,7 @@ These are single runs in a guest with software rendering, not on the test PC. Th
 
 ## Image without applications
 
-The tested system was rebuilt without the 240 packages that only Blender and Wireshark need. The system image shrinks from 3.55 to 1.13 GB, and the ISO from 3.64 to 1.23 GB. The same method reproduced the full system image within 0.01 %. Wi-Fi firmware, the network and Flatpak will add roughly 0.2 GB.
+The tested system was rebuilt without the 240 packages that only Blender and Wireshark need. The system image shrinks from 3.55 to 1.13 GB, and the ISO from 3.64 to 1.23 GB. The same method reproduced the full system image within 0.01 %. These numbers belong to the image of 24 December. SoftwareOS's own builder has since made the image with the applications 0.45 GB smaller, and the one without them was not measured again. Wi-Fi firmware, the network and Flatpak will add roughly 0.2 GB.
 
 These sizes use the fast LZ4 compression of the test image. The public ISO uses LZMA, which made a sample of a tenth of the files 23 % smaller, so it should come to about 1 GB before those additions. Stronger compression also costs time at every read. Step 1 compares LZ4, zstd and LZMA by the time to the selector.
 
@@ -69,7 +69,7 @@ H01, I01, I02 and Q01 need two known applications, so `make hardware-iso` keeps 
 
 | Source | Verdict | Why |
 | --- | --- | --- |
-| AUR with `yay` | No | [ADR 0001](../adr/0001.md) excludes it. Build scripts from strangers run on the PC and install as administrator. In June 2026 [about 1,500 AUR packages](https://www.privacyguides.org/news/2026/06/12/around-1-500-aur-packages-compromised-with-rootkit-like-malware/) were taken over to steal credentials. It also needs compilers, `sudo` and a writable system, which SoftwareOS removed on purpose. |
+| AUR with `yay` | No | [ADR 0001](../adr/0001.md) excludes it. Build scripts from strangers run on the PC and install as administrator. In June 2026 [about 1,500 AUR packages](https://www.privacyguides.org/news/2026/06/12/around-1-500-aur-packages-compromised-with-rootkit-like-malware/) were taken over to steal credentials. It also needs `sudo` and a writable system, which SoftwareOS removed on purpose, and compilers, which are only there as long as Blender's packages ask for them. |
 | Arch packages with pacman | No | They are signed and fast, but they write into the system. An installed system is [read-only and verified](../adr/0008.md). Arch does not support new packages on an older system. |
 | Flathub with Flatpak | **Candidate** | Signed, installed without administrator rights into the user's home, independent of the system version and separated from other files. |
 | One signed image for each application, built by SoftwareOS | Fallback | Full control and native speed. Every application needs its own builds, tests and hosting, so the list stays short. |
@@ -148,7 +148,7 @@ People see SoftwareOS and not Arch, as Ubuntu does with Debian. The name is not 
 | The system's own record, `os-release` | Arch Linux | SoftwareOS, in one file for the stick, the installed disk and its boot file |
 | Logos in the system | Four pictures of Arch's logo | SoftwareOS's own, for the start picture |
 
-The image audit reads every file name and every text in the system and fails when one names Arch. Its name stays in the authors' license notices, and in what the packages have compiled in: the release names of the kernel, systemd and Mesa. A person can still meet the kernel's, `7.3.8-arch1-1`, in an application's window about itself and behind Esc. [ADR 0012](../adr/0012.md#names-that-stay) says what changing them would need.
+The image audit reads every file name and every text in the system and fails when one names Arch. Its name stays in the authors' license notices, and in what the packages have compiled in: the release names of the kernel, systemd and Mesa. A person can still meet the kernel's, `7.3.8-arch1-1`, in an application's window about itself, or after changing the kernel's options in the boot menu. [ADR 0012](../adr/0012.md#names-that-stay) says what changing them would need.
 
 ## Network and first start
 
