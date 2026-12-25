@@ -5,7 +5,7 @@ SPDX-License-Identifier: CC-BY-4.0
 
 # H01 first physical run, window buttons, own profile, text screens and start picture
 
-**24 and 25 December 2026** · Opus on `live/first-run` from `origin/main` `6dc48a6`, in the worktree `/home/alice/softwareos-opus-first-run`. The maintainer ran the H01 image on a real PC, asked to check the evidence first and then to fix what it showed. **No second reviewer has looked at this work.** H01 stays open.
+**24 and 25 December 2026** · Opus on `live/first-run` from `origin/main` `6dc48a6`, in the worktree `/home/alice/softwareos-opus-first-run`. The maintainer ran the H01 image on a real PC, asked to check the evidence first and then to fix what it showed. **No second reviewer has looked at this work.** The maintainer merged it on 25 December as [pull request 36](https://github.com/Axoineo/SoftwareOS/pull/36) and ran the image for the PC on the same day. That [second run](../hardware/h01-2026-12-25.md) closed H01.
 
 ## Result of the run
 
@@ -110,10 +110,9 @@ The files of the own profile were compared with the tested image on an earlier t
 
 ## What the runs do not show
 
-- No PC has run any of this.
-- The picture starts on the firmware's screen and moves to the graphics driver's. A guest's card is off for 24 ms at that moment and shows stripes. The test PC has an NVIDIA card with the nouveau driver, and only a start there can show how it looks.
-- A guest shows the logo of its own firmware. HP's logo has not been seen in the picture.
-- Ventoy started this image from a virtual stick, with OVMF and a fast drive. The real stick, the PC's firmware and its speed are open. With QEMU's `VGA` card Ventoy leaves a screen of 8x32 pixels, with the image of the first run as well, so those guests had `bochs-display` in its place. On the PC the lines of Ventoy and Archiso were readable in the first run.
+The [run on the PC](../hardware/h01-2026-12-25.md#start) of 25 December has since shown HP's logo in the picture, the start from the real stick through Ventoy, the hidden menu and the window buttons. On its NVIDIA T400 the circle stands still for 1.8 s and the screen is then black for at least 1.3 s, probably while nouveau takes over from the firmware's screen. A guest's card is off for 24 ms at that moment.
+
+- With QEMU's `VGA` card Ventoy leaves a screen of 8x32 pixels, with the image of the first run as well, so those guests had `bochs-display` in its place. On the PC the lines of Ventoy and Archiso were readable in the first run.
 - The guests have UEFI firmware for 64-bit processors. The loader for 32-bit firmware was read but not started.
 - "SoftwareOS in memory" was not started.
 - The guests closed the windows that Ctrl+O opens. Blender's render window has the same title bar but was not tried.
@@ -122,8 +121,7 @@ The files of the own profile were compared with the tested image on an earlier t
 
 ## Next safe action
 
-1. The maintainer does the short second run on the PC. With their yes, `5e3adde0…` replaces the first image on their USB stick, after the copy has been read back and compared. The run uses the entries "SoftwareOS" and "SoftwareOS with messages". It covers what the [result sheet](../hardware/h01-2026-12-24.md#what-is-left) leaves open.
-2. With the maintainer's yes, push `live/first-run` and open a pull request.
-3. The [open decisions](../proposals/first-run.md#decisions) are downloads. Each needs a yes of its own.
+1. The maintainer's points from the second run, the key box and the names of Arch, are the next work on `live/own-names`.
+2. The [open decisions](../proposals/first-run.md#decisions) are downloads. Each needs a yes of its own.
 
 **Released** · The guest slot is free. The photos went to the desktop's trash at the maintainer's request, after the sheet had been checked against them. The image of the first run stays in this worktree's private `out/iso/`, as the baseline for measuring the next start.

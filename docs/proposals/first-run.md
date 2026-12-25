@@ -55,7 +55,7 @@ The entry "SoftwareOS with messages" also starts without the picture. It is the 
 
 These are single runs in a guest with software rendering, not on the test PC. They include the moment the test needs to notice the screen, except for the second row. That one is from 25 December and from the guest's own log. The guest got the marks through its overlay. The trial image built later has them, and its start screen appeared 6.9 seconds after Enter in the boot menu, in place of 8.2.
 
-**Done when** the picture adds at most one second, a guest has shown every row of the table with the screens, both entries start on the test PC, and a report names what still takes time. The first two were met on 25 December, see the [handoff](../handoffs/H01-first-run.md#start-picture). The goal in [BENCHMARKS.md](../../BENCHMARKS.md) is eight seconds from kernel entry to the selector. The newest image logs the selector in after 4.6 seconds in a guest with the drive at the stick's speed, so the goal looks possible. Only the PC can show it. QEMU's firmware has a logo of its own, so guests can test both kinds of PC.
+**Done when** the picture adds at most one second, a guest has shown every row of the table with the screens, both entries start on the test PC, and a report names what still takes time. All but the report were met on 25 December, see the [handoff](../handoffs/H01-first-run.md#start-picture) and the [run on the PC](../hardware/h01-2026-12-25.md#start). The goal in [BENCHMARKS.md](../../BENCHMARKS.md) is eight seconds from kernel entry to the selector. The newest image logs the selector in after 4.6 seconds in a guest with the drive at the stick's speed, so the goal looks possible. Only the PC can show it. QEMU's firmware has a logo of its own, so guests can test both kinds of PC.
 
 ## Image without applications
 
@@ -195,7 +195,7 @@ Until then every new part has to pay for itself. Network, Flatpak and the start 
 
 | Order | Ticket | Result | Needs |
 | --- | --- | --- | --- |
-| 1 | New, B03 | Fast and quiet start, built. The same image has the repaired window buttons, so one more run on the PC can also close H01. | The second run on the test PC |
+| 1 | New, B03 | Fast and quiet start, built. The second run on the test PC showed it and closed H01. | Done |
 | 2 | F01, moved forward | Measured decision on Flatpak | Flatpak, 36 MB. Both applications with their libraries, 1.4 GB. GIMP for the check of its rights, 0.5 GB. |
 | 3 | New, N01 | Network on request | H01's PC and its Wi-Fi stick |
 | 4 | New, C02 | A source for the software list, the first start and the ISO without applications | 2 and 3 |
@@ -204,7 +204,7 @@ Until then every new part has to pay for itself. Network, Flatpak and the start 
 
 **Why the pilot comes before the updates.** Without applications the system is 1.7 GB on disk in place of 6.0 GB. Updates, disk layout and compatibility reports built for the large system would have to change later. The updates also need the network from step 3.
 
-**The release bar.** Three new tickets and F01 before the release make it 15 of 30, so it falls from 58 % to 50 %. No finished work is lost.
+**The release bar.** Three new tickets and F01 before the release make it 16 of 30, so it falls from 62 % to 53 %. No finished work is lost.
 
 ## Decisions
 

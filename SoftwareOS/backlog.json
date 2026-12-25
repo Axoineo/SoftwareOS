@@ -157,7 +157,7 @@
     "title": "Qualify GPU stacks",
     "work": "Record reference PCI IDs, driver matrices, firmware, KMS behavior and hotplug. Check at least one supported real PC.",
     "acceptance": "A physical machine passes qualified graphics and file workflows on the selected profile. Record unsupported devices and GPU limitations.",
-    "status": "active"
+    "status": "done"
   },
   {
     "id": "D01",
