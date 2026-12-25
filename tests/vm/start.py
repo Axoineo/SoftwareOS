@@ -250,7 +250,7 @@ def slow(guest):
 def missing(guest):
     guest.start(" softwareos.medium=1999-01-01-00-00-00-00")
     guest.picture()
-    guest.text("no medium", "could not start", "cannot find the usb stick", "compare its checksum", "restart")
+    guest.text("no medium", "could not start", "cannot find the usb stick", "stick again and compare", "restart")
     guest.press("ret")
     guest.ends("restart")
 
