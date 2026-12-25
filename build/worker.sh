@@ -81,10 +81,10 @@ touch "$system"/{etc,var}/.updated
 for folder in etc/plymouth usr/share/plymouth; do
     mount --bind "$system/$folder" "/$folder"
 done
-modules=("$system"/usr/lib/modules/*)
-install -m 0644 "${modules[0]}/vmlinuz" "$medium/softwareos/vmlinuz"
+kernel=("$system"/usr/lib/modules/*)
+install -m 0644 "${kernel[0]}/vmlinuz" "$medium/softwareos/vmlinuz"
 mkinitcpio -n --nopost -t /tmp -c /profile/start/mkinitcpio.conf -D /profile/start \
-    -D /usr/lib/initcpio -r "$system" -k "${modules[0]##*/}" -g "$medium/softwareos/initrd.img"
+    -D /usr/lib/initcpio -r "$system" -k "${kernel[0]##*/}" -g "$medium/softwareos/initrd.img"
 
 mkfs.erofs --quiet -U 00000000-0000-0000-0000-000000000000 "-z$compression" -E ztailpacking \
     "$medium/softwareos/system.erofs" "$system"
