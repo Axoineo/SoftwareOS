@@ -3,9 +3,9 @@ SPDX-FileCopyrightText: Copyright © 2026 Axoineo
 SPDX-License-Identifier: CC-BY-4.0
 -->
 
-# H01 first physical run, window buttons, own profile and text screens
+# H01 first physical run, window buttons, own profile, text screens and start picture
 
-**24 December 2026** · Opus on `live/first-run` from `origin/main` `6dc48a6`, in the worktree `/home/alice/softwareos-opus-first-run`. The maintainer ran the H01 image on a real PC, asked to check the evidence first and then to fix what it showed. **No second reviewer has looked at this work.** H01 stays open.
+**24 and 25 December 2026** · Opus on `live/first-run` from `origin/main` `6dc48a6`, in the worktree `/home/alice/softwareos-opus-first-run`. The maintainer ran the H01 image on a real PC, asked to check the evidence first and then to fix what it showed. **No second reviewer has looked at this work.** H01 stays open.
 
 ## Result of the run
 
@@ -54,29 +54,50 @@ The maintainer also asked for a quiet start with logos, a network and software f
 
 **U01's keys changed**, so the guest tests of U01, D03, I01 and I02 drive the selector with arrow keys now. One Enter starts an application, so keys pressed while the system starts or while an application is open are dropped.
 
-### Evidence for these parts
+## Start picture
 
-The trial image `3ea12dc5…` of 25 December has the code of commit `9f72ef3` with the marks for the ready caches. It lacks the four Vulkan drivers, because their packages are on a disk that is not open. All guests used KVM, one at a time. Logs are in the worktree's private `out/choose/sequence/` and `out/trial/out/`.
+On 25 December the maintainer approved the download of Plymouth, 1.1 MB from Arch's server. Its signature and checksum passed. It is the only new package. The lock already had everything it needs, and the other 502 packages are unchanged.
+
+| Part | What changed |
+| --- | --- |
+| [Theme](../../profiles/live/airootfs/usr/share/plymouth/themes/softwareos/softwareos.plymouth) | The PC maker's logo where the firmware shows it, a loading circle and the SoftwareOS logo. A PC without a logo of its own shows our emblem. The builder takes the circle from the verified package. None of the package's themes is installed. |
+| [Start file](../../profiles/live/airootfs/etc/initcpio/install/plymouth) | Our own list of what Plymouth needs there. The package's list asks for Arch's logo and adds every keyboard layout and three fonts. The start file grows from 39.0 to 39.7 MB. |
+| Errors | The recovery text ends the picture first. The [restart prompt](../../profiles/live/airootfs/usr/lib/softwareos/recovery) names the service that failed. A kernel stop shows the kernel's own screen. The hardware report lists every service that failed without stopping the start. |
+| Slow start | A [timer](../../profiles/live/airootfs/usr/lib/systemd/system/softwareos-slow-start.timer) writes one line under the circle after a minute |
+| End of the picture | Plymouth asks systemd for its messages and stops them only when the picture is already gone. In 4 of 11 provoked starts, lines like "[ OK ] Finished ..." flashed up before the start screen. A [setting](../../profiles/live/airootfs/usr/lib/systemd/system/plymouth-quit.service.d/softwareos.conf) now stops them first, and 11 provoked starts with it showed none. |
+| Other entries | "SoftwareOS with messages" and "SoftwareOS in memory" start without the picture. They are the way back if it fails on a PC. |
+| Installed disk | Has no picture yet. The [builder](../../build/installed.py) turns it off there. |
+| New test | `make vm-start` has a case for every row of the [table](../proposals/first-run.md#start). It compares the screen itself, because Plymouth shows messages in place of the picture once a serial console is on the kernel line. |
+
+**Two known limits.** Behind Esc every message appears twice once the graphics driver has loaded, because Plymouth counts the firmware's screen and the driver's as two. Its other view for messages avoids that, but it needs 1.6 MB more in the start file and shows systemd's control characters, so it stays off. An Esc in the first second or two only stops the circle, because the start file has no messages yet. They follow as soon as the system has some.
+
+## Evidence for these parts
+
+The trial image `1a34b315…` of 25 December has the code of commit `5072f6d`. It lacks the four Vulkan drivers, because their packages are on a disk that is not open. All guests used KVM, one at a time. Logs are in the worktree's private `out/start/`, `out/choose/` and `out/trial/out/`.
 
 | Check | Result |
 | --- | --- |
-| Checksums and inspection | Passed inventory, repository, live root and security checks |
-| Every file name against the tested image | None added, 281 gone. 234 belong to `syslinux` and 38 to the four drivers. The other 9 are Arch's name files and logos and a link for the time zone. The list comes from an earlier trial image. |
-| "SoftwareOS", the quiet start | "Starting SoftwareOS...", then the start screen 6.9 s after Enter in the boot menu, without a limit for the drive. The image before, without the marks, took 8.2 s. One run each. No screen names Arch. |
-| "SoftwareOS with messages" | Every message appears, then the selector |
-| Ready caches, with the marks added to an older image through the guest's overlay | The selector logs in after 6.6 s in place of 18.8 s with the drive at 27 MiB/s, and after 5.9 s in place of 8.7 s without a limit. One run each. The skipped work had written the same two files again, byte for byte, and no accounts. |
-| `make vm-hardware` | Passed, `run-ittr2mrn`: every key of the menu, the graphics check, the report and the display watch. At 1280x800 the report fits on one page, so only unit tests turn its pages. A first run, `run-fd61ih3v`, stopped at a correct start screen, because this test read it in a mode of its own that skipped the list. It now reads it like every other screen. |
-| `make vm-hardening` | Passed, `run-qob6ve1j`: the live system, a missing medium, a requested shell and the emergency mode |
-| `make vm-windows` | Passed in Blender and Wireshark, `run-tdiaxyl8`. The image contains the repaired window buttons. |
-| `make smoke` | Passed, `run-7bbh9v_o`: 22 launches with 20 switches and one interrupted launch, every file intact. A run on the image before, `run-naoop799`, stopped at launch 20. Blender's message about the missing Vulkan came after the project and took the key that closes Blender. The test now closes the message first, and a guest with this order on purpose passed. |
-| `make login-image` and `make vm-state` | Passed, `run-l8ia3fhm`: two independent installations with login, saved preferences and recovery |
-| `make vm-recovery` | Passed all nine cases, `recovery-i246qzs_`, among them a damaged system, boot file and home, an ended login, a start as an NVMe, SATA and USB disk and a second SoftwareOS disk |
+| Checksums and inspection | Passed inventory, repository, live root, start picture and security checks |
+| `make vm-start` | Passed all eight cases, `run-cddf7vbc`: a normal start, a PC without a logo, the entry with messages, a start of more than a minute with Esc, a missing medium, a required and another service that fail, and a stopped kernel. The picture also appears at shutdown. In that run the entry with messages took 20 s, because the test took screenshots without a pause. With a pause it took 5.2 s, `run-b1w7exde`. The two cases that watch for flashing lines at the end of the picture passed twice more. |
+| Cost of the picture | 0.06 s. With the drive at 27 MiB/s, like the USB stick, the selector logs in 4.56 s after the kernel starts, and 4.50 s without the picture. Medians of four starts each, turn by turn. |
+| From Enter in the boot menu to the start screen | 4.6 to 5.4 s with the picture in five starts, 5.2 and 5.3 s with messages in two, without a limit for the drive. Only the messages name Arch. |
+| Ready caches, measured on an older image through the guest's overlay | The selector logs in after 6.6 s in place of 18.8 s with the drive at 27 MiB/s, and after 5.9 s in place of 8.7 s without a limit. One run each. The skipped work had written the same two files again, byte for byte, and no accounts. |
+| `make vm-hardware` | Passed, `run-_xqpcpyf`: every key of the menu, the graphics check, the report and the display watch. At 1280x800 the report fits on one page, so only unit tests turn its pages. |
+| `make vm-hardening` | Passed, `run-encczjg6`: the live system, a missing medium, a requested shell and the emergency mode |
+| `make vm-windows` | Passed in Blender and Wireshark, `run-h7u74i50`. The image contains the repaired window buttons. |
+| `make smoke` | Passed, `run-hfqs5lwv`: 22 launches with 20 switches and one interrupted launch, every file intact. On an older image, `run-naoop799`, it had stopped at launch 20. Blender's message about the missing Vulkan came after the project and took the key that closes Blender. The test now closes the message first. |
+| `make login-image` and `make vm-state` | Passed, `run-pqv1j_ot`: two independent installations with login, saved preferences and recovery |
+| `make vm-recovery` | Passed all nine cases, `recovery-_784eqtp`, among them a damaged system, boot file and home, an ended login, a start as an NVMe, SATA and USB disk and a second SoftwareOS disk |
 
-**Tests** — All parts of `make check` passed, with 789 Python tests, 1 opt-in skip, 77 Rust tests and 1 ignored. The independent checks passed. `make graphics-test` passed its twelve starts. REUSE lint passed for 297 files. The first of the two large commits also passes its Python tests alone.
+The files of the own profile were compared with the tested image on an earlier trial image. None was added and 281 are gone: 234 of `syslinux`, 38 of the four drivers and 9 with Arch's name, its logos and a link for the time zone.
+
+**Tests** — All parts of `make check` passed, with 801 Python tests, 1 opt-in skip, 77 Rust tests and 1 ignored. The independent checks passed. `make graphics-test` passed its twelve starts. REUSE lint passed for 306 files.
 
 ## What the runs do not show
 
-- No PC has run any of this. The trial image has the repaired window buttons, but neither the four Vulkan drivers nor the marks for the ready caches. The image for the PC will be the first one with both.
+- No PC has run any of this. The trial image has no Vulkan drivers for a real graphics card. The image for the PC will be the first one with everything.
+- The picture starts on the firmware's screen and moves to the graphics driver's. A guest shows one broken frame at that moment, for about 20 ms. The test PC has an NVIDIA card with the nouveau driver, and only a start there can show how it looks.
+- A guest shows the logo of its own firmware. HP's logo has not been seen in the picture.
 - Ventoy, which started the first run, was not tried with the new boot menu. Its source looks for a line that begins with `initrd` and a plain path. The new menu has exactly one. It does not depend on the folder's name.
 - "SoftwareOS in memory" was not started.
 - The guests closed the windows that Ctrl+O opens. Blender's render window has the same title bar but was not tried.
@@ -86,7 +107,7 @@ The trial image `3ea12dc5…` of 25 December has the code of commit `9f72ef3` wi
 ## Next safe action
 
 1. The maintainer opens the Storage disk. The four Vulkan packages of the lock are only there.
-2. Build the image for the PC from this branch with `make hardware-iso`. Run its inspection, `make vm-hardware`, `make vm-windows` and `make smoke`.
+2. Build the image for the PC from this branch with `make hardware-iso`. Run its inspection, `make vm-start`, `make vm-hardware`, `make vm-windows` and `make smoke`. Hiding the boot menu fits in before it, because it is the last open part of a quiet start.
 3. The maintainer does the short second run on the PC, with the entries "SoftwareOS" and "SoftwareOS with messages".
 4. The [open decisions](../proposals/first-run.md#decisions) are downloads. Each needs a yes of its own.
 

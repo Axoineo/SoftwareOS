@@ -5,14 +5,14 @@ SPDX-License-Identifier: CC-BY-4.0
 
 # First start, network and software from the internet
 
-**Proposed for review on 24 December 2026.** After the [first run on a real PC](../hardware/h01-2026-12-24.md) the maintainer asked for a faster and quieter start and for software from the internet. They also asked to compare these ideas with the plan before any code, and then chose the recommended route. Built so far are the [text screens](#software-list), a [quiet start without the copy into memory](#start) and [SoftwareOS's own name](#name) in place of Arch's. Nothing connects, downloads or installs software yet. The [decision records](../adr/0001.md), the [backlog](../../SoftwareOS/backlog.json) and the release count are unchanged.
+**Proposed for review on 24 December 2026.** After the [first run on a real PC](../hardware/h01-2026-12-24.md) the maintainer asked for a faster and quieter start and for software from the internet. They also asked to compare these ideas with the plan before any code, and then chose the recommended route. Built so far are the [text screens](#software-list), a [quiet start](#start) with a picture and without the copy into memory, and [SoftwareOS's own name](#name) in place of Arch's. Nothing connects, downloads or installs software yet. The [decision records](../adr/0001.md), the [backlog](../../SoftwareOS/backlog.json) and the release count are unchanged.
 
 ## Comparison
 
 | Idea | Fits the plan? | Proposal |
 | --- | --- | --- |
 | A faster start | Yes | Built. The system no longer copies itself into memory. On the test PC that copy took 2 minutes and 8 seconds. It also no longer rebuilds a cache that the image already has, which took 12 seconds more at the stick's speed. |
-| The PC maker's logo, the SoftwareOS logo and a loading circle in place of text | Yes | The list of checks is gone. Plymouth, as in Fedora, can add the picture next. |
+| The PC maker's logo, the SoftwareOS logo and a loading circle in place of text | Yes | Built with Plymouth, as in Fedora |
 | SoftwareOS's name wherever a person looks, not Arch's | Yes | Built, as Ubuntu does with Debian |
 | No applications in the ISO | Yes | 1.23 GB in place of 3.64 GB. A separate test image keeps Blender and Wireshark. |
 | Software from the internet | Yes, the [roadmap](../../ROADMAP.md) has it in phase 5 | Test the way of delivery now, because the system updates depend on it |
@@ -30,12 +30,12 @@ The screen follows the [Fedora example](https://discussion.fedoraproject.org/t/f
 
 - **Speed, built.** The first entry of the boot menu has `copytoram=n`. The stick then stays plugged in, as with other live systems, and 3.3 GiB of memory stay free for the application. The entry "SoftwareOS in memory" keeps the copy for people who want to remove the stick.
 - **Ready caches, built.** A live system forgets its last start, so systemd took every start for the first one after an update. It opened 886 library files to build a cache that the image already had, byte for byte the same. The image now marks this cache and the log catalog as current.
-- **No list of checks, built.** The first entry also has `quiet`. Until the picture exists, the screen shows only "Starting SoftwareOS...". Errors still appear. The entry "SoftwareOS with messages" shows everything.
-- **Boot menu.** It waits 5 seconds in place of Archiso's 15. Next, hide it, wait 3 seconds and open it with Esc.
-- **Logo.** It comes from the PC's own firmware, through the ACPI table BGRT. SoftwareOS ships no logo of another company. The test PC has one from HP. A PC without one shows the SoftwareOS logo in its place.
-- **Cost.** Plymouth is one package, a download of 1.1 MB. It ends before the first application starts.
+- **Picture in place of the checks, built.** The first entry also has `quiet splash`. Errors still appear. The entry "SoftwareOS with messages" shows everything.
+- **PC maker's logo, built.** It comes from the PC's own firmware, through the ACPI table BGRT. SoftwareOS ships no logo of another company. The test PC has one from HP. A PC without one shows the SoftwareOS emblem in its place.
+- **Boot menu.** It waits 5 seconds in place of Archiso's 15 and still comes before the picture. Next, hide it, wait 3 seconds and open it with Esc.
+- **Cost.** Plymouth is one package, a download of 1.1 MB, and the start file grows by 0.7 MB. The picture adds 0.06 seconds with a drive as slow as the USB stick. It ends before the first application starts.
 
-| What happens | What the screen shows once the picture is there |
+| What happens | What the screen shows |
 | --- | --- |
 | A normal start | Logos and the loading circle. Esc switches to the messages and back. |
 | The start takes more than a minute | One line under the circle: "Still starting. Press Esc for details." |
@@ -55,7 +55,7 @@ The entry "SoftwareOS with messages" also starts without the picture. It is the 
 
 These are single runs in a guest with software rendering, not on the test PC. They include the moment the test needs to notice the screen, except for the second row. That one is from 25 December and from the guest's own log. The guest got the marks through its overlay. The trial image built later has them, and its start screen appeared 6.9 seconds after Enter in the boot menu, in place of 8.2.
 
-**Done when** the picture adds at most one second, a guest has shown every row of the table with the screens, both entries start on the test PC, and a report names what still takes time. The goal in [BENCHMARKS.md](../../BENCHMARKS.md) is eight seconds from kernel entry to the selector. The guest now logs the selector in after 6.6 seconds, so the goal looks possible. Only the PC can show it. QEMU's firmware has a logo of its own, so guests can test both kinds of PC.
+**Done when** the picture adds at most one second, a guest has shown every row of the table with the screens, both entries start on the test PC, and a report names what still takes time. The first two were met on 25 December, see the [handoff](../handoffs/H01-first-run.md#start-picture). The goal in [BENCHMARKS.md](../../BENCHMARKS.md) is eight seconds from kernel entry to the selector. The newest image logs the selector in after 4.6 seconds in a guest with the drive at the stick's speed, so the goal looks possible. Only the PC can show it. QEMU's firmware has a logo of its own, so guests can test both kinds of PC.
 
 ## Image without applications
 
@@ -137,13 +137,13 @@ People see SoftwareOS and not Arch, as Ubuntu does with Debian. The name is not 
 | Place | Before | Now |
 | --- | --- | --- |
 | Boot menu | Archiso's menu with the name replaced | A small menu of our own, for UEFI |
-| Start | `Welcome to Arch Linux!` and lines with `archiso` | `Starting SoftwareOS...` |
+| Start | `Welcome to Arch Linux!` and lines with `archiso` | The start picture with SoftwareOS's logo |
 | Login line | `SoftwareOS 7.3.8-arch1-1 (tty1)` | `SoftwareOS (tty1)` |
 | Start screen | Version `17:5.3.1-2` | Version `5.3.1` |
 | Hardware report | Kernel `7.3.8-arch1-1` | Kernel `7.3.8`. The JSON keeps the full name. |
 | Folder on the stick | `arch` | `sos` |
 | The system's own record, `os-release` | Arch Linux | SoftwareOS, in one file for the stick, the installed disk and its boot file |
-| Logos in the system | Four pictures of Arch's logo | None. The start picture brings SoftwareOS's own. |
+| Logos in the system | Four pictures of Arch's logo | SoftwareOS's own, for the start picture |
 
 Arch's name stays in package names, licenses, `ID_LIKE=arch`, which programs read, and the release names of the kernel and systemd, `7.3.8-arch1-1` and `262.2-1-arch`. A quiet start shows neither. "SoftwareOS with messages" shows both. Other names need our own builds of these two, and [ADR 0001](../adr/0001.md) uses Arch's packages.
 
@@ -195,7 +195,7 @@ Until then every new part has to pay for itself. Network, Flatpak and the start 
 
 | Order | Ticket | Result | Needs |
 | --- | --- | --- | --- |
-| 1 | New, B03 | Fast and quiet start. The copy, the messages and the repeated work on caches are gone. The picture and the hidden menu are left. The same image has the repaired window buttons, so one more run on the PC can also close H01. | Plymouth, 1.1 MB |
+| 1 | New, B03 | Fast and quiet start. Built except for the hidden menu. The same image has the repaired window buttons, so one more run on the PC can also close H01. | The second run on the test PC |
 | 2 | F01, moved forward | Measured decision on Flatpak | Flatpak, 36 MB. Both applications with their libraries, 1.4 GB. GIMP for the check of its rights, 0.5 GB. |
 | 3 | New, N01 | Network on request | H01's PC and its Wi-Fi stick |
 | 4 | New, C02 | A source for the software list, the first start and the ISO without applications | 2 and 3 |
@@ -214,7 +214,7 @@ Until then every new part has to pay for itself. Network, Flatpak and the start 
 2. "Continue without software" exists while there is no internet.
 3. The order above and its four ticket changes.
 
-**Still open.** Each download needs a yes of its own: Plymouth for step 1, then Flatpak and three applications for step 2. The first real disk needs one too.
+**Still open.** Each download needs a yes of its own. The maintainer gave it for Plymouth on 25 December. Next are Flatpak and three applications for step 2. The first real disk needs one too.
 
 ## Limits of this comparison
 
