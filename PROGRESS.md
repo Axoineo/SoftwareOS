@@ -781,6 +781,6 @@ The automated run did not pass. Tesseract read “Wireshark” as “Uireshark�
 - **Software list** — The space bar chooses and Enter continues, with the highlighted application if none was chosen. It is still a trial without a source of software.
 - **Restart prompts** — The start file and the recovery program show their key in the same look.
 
-**Tests** — All parts of `make check` passed on 25 December, and so did the independent checks. In a guest with the finished image `c0c56418…` and only the new selector and recovery program added, the start screen, the report and the restart prompt worked with the new keys. This was before the last change, which hides the page keys that do nothing. The unit tests cover that one.
+**Tests** — All parts of `make check` and the independent checks passed. An image built from this branch, `7a3c5805…`, passed every guest test: the start with its eight cases, the start screen's keys and the report, the window buttons, 20 switches between Blender and Wireshark, two installations, nine recovery cases and a start through Ventoy. In a guest with a small screen the first page of the report showed only "Next page" and the last one only "Previous page".
 
-**Gaps** — No image has been built from this branch, so the restart prompt of the start file has not been seen, and `make vm-start`, `vm-hardware`, `vm-recovery` and `smoke` have not run with the changed screens. These come before a merge. The real PC is not needed for this change.
+**Gaps** — The software list is not in an image yet. The real PC is not needed for this change. See the [handoff](docs/handoffs/U01-keys.md).
