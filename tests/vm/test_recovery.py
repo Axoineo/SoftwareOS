@@ -425,6 +425,13 @@ class RecoveryTests(unittest.TestCase):
                 plan[name][0]["screens"] = [screen]
                 self.fails("does not explain", plan, name)
 
+    def test_misread_letters_do_not_hide_the_refusal(self):
+        """Tesseract gave "/hone" for "/home" on 26 December 2026."""
+        plan = steps()
+        plan["damaged-home"][0]["screens"] = [NO_HOME.replace("/home", "/hone")]
+        self.run_cases(plan, "damaged-home")
+        self.assertEqual(self.report()["recovery"], {"damaged-home": "PASS"})
+
     def test_lost_or_changed_user_files_fail_every_case(self):
         def lose(media):
             remove(media, "home", recovery.PROJECT)

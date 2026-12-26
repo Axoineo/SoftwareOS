@@ -277,10 +277,15 @@ def power_off(proc, folder, secret=None):
         raise RuntimeError("unexpected password echo")
 
 
+def shows(text, words):
+    """Look for every word. Tesseract reads an "m" of the console font as an "n" now and then."""
+    return all(word.replace("m", "n") in text.replace("m", "n") for word in words)
+
+
 def refuses_login(proc, folder, words, timeout=180):
     """The screen must say why there is no login, and none may follow."""
     deadline = time.monotonic() + timeout
-    while not all(word in on_screen(proc, folder, "refused") for word in words):
+    while not shows(on_screen(proc, folder, "refused"), words):
         if time.monotonic() >= deadline:
             raise RuntimeError(f"the screen does not explain the refusal in {folder}")
         time.sleep(1)
