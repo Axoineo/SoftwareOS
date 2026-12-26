@@ -22,6 +22,7 @@ LABEL = "SOFTWAREOSN01"
 UNITS = "/etc/systemd/system"
 LIMIT_MIB = 20  # ADR 0014
 # Where the two routers are. Each guest finds Flathub's server behind one of them.
+CARD = "52:54:00:12:34:56"
 CABLE, WIFI = "10.0.2", router.ROUTER.rsplit(".", 1)[0]
 INPUTS = {
     "/srv/network_guest.py": Path(router.__file__).read_bytes(),
@@ -39,7 +40,8 @@ def devices(folder):
     """A cable to a router without internet, and a line to network_guest.py that is no card."""
     return ["-chardev", "null,id=flathub",
             "-netdev", f"user,id=net,restrict=on,guestfwd=tcp:{CABLE}.100:443-chardev:flathub",
-            "-device", "e1000e,netdev=net,id=cable",
+            "-object", f"filter-dump,id=wire,netdev=net,file={folder}/cable.pcap",
+            "-device", f"e1000e,netdev=net,id=cable,mac={CARD}",
             "-chardev", f"socket,id=look,path={folder}/look.sock,server=on,wait=off",
             "-device", "virtio-serial",
             "-device", "virtserialport,chardev=look,name=org.softwareos.network"]
@@ -52,6 +54,15 @@ class Guest:
         self.line.settimeout(30)
         self.line.connect(str(folder / "look.sock"))
         self.answers = self.line.makefile("rb")
+        # The firmware also uses the cable, before SoftwareOS starts.
+        self.start = 24
+
+    def capture(self):
+        return (self.folder / "cable.pcap").read_bytes()
+
+    def sent(self):
+        """Count what went out through the cable since the start screen."""
+        return sent(self.capture(), self.start)
 
     def look(self, label, command="look"):
         self.line.sendall(command.encode() + b"\n")
@@ -124,6 +135,16 @@ def check(state, label, place=None, page=False):
     print(f"Passed {label}", flush=True)
 
 
+def sent(capture, at=24):
+    """Count the packets of the guest's card in a pcap file. The other ones come from the router."""
+    count = 0
+    while at + 16 <= len(capture):
+        size = int.from_bytes(capture[at + 8:at + 12], "little")
+        count += capture[at + 22:at + 28] == bytes.fromhex(CARD.replace(":", ""))
+        at += 16 + size
+    return count
+
+
 def settled(guest, label, text, place=None):
     """Check the guest after the page has closed, which stops its services in the background."""
     for _ in range(20):
@@ -149,6 +170,7 @@ def observed(steps):
         apps.handshake(monitor)
         try:
             guest.sees("ready", "details", "ready to start", timeout=timeout)
+            guest.start = len(guest.capture())
             before = guest.until_router("before", "ready")
             check(before, "nothing runs before a person asks")
             guest.press("n")
@@ -174,6 +196,8 @@ def by_cable(guest, before):
     guest.press("esc")
     guest.sees("menu", "ready to start", "connected to ethernet")
     state = settled(guest, "menu", "the cable alone is in use", CABLE)
+    if not guest.sent():
+        raise RuntimeError("the record of the cable is empty")
     # The Wi-Fi networks are there again as well.
     guest.press("n")
     guest.sees("back", "connected to ethernet", "disconnect", router.NAME)
@@ -254,6 +278,9 @@ def by_wifi(guest, before):
     guest.press("esc")
     guest.sees("end", "ready to start", "network off")
     settled(guest, "after", "nothing is left at the end")
+    if count := guest.sent():
+        raise RuntimeError(f"{count} packets went out through a cable that nobody chose")
+    print("Passed nothing went out through the cable", flush=True)
     return {"memory_mib": memory(before, state)}
 
 

@@ -63,6 +63,15 @@ class NetworkPolicyTests(unittest.TestCase):
         searching["places"] = [network.CABLE]
         self.assertRegex(network.problems(searching, page=True)[0], "addresses")
 
+    def test_only_packets_of_the_guest_count(self):
+        def packet(source):
+            data = bytes(6) + bytes.fromhex(source.replace(":", "")) + b"\x08\x00data"
+            return bytes(8) + len(data).to_bytes(4, "little") * 2 + data
+        router = packet("52:55:0a:00:02:02")
+        self.assertEqual(network.sent(bytes(24)), 0)
+        self.assertEqual(network.sent(bytes(24) + router), 0)
+        self.assertEqual(network.sent(bytes(24) + router + packet(network.CARD) * 2 + router), 2)
+
     def test_memory_has_the_limit_of_the_decision(self):
         before = {"available_kib": 100 * 1024}
         self.assertEqual(network.memory(before, {"available_kib": 90 * 1024}), 10.0)
