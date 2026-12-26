@@ -97,6 +97,32 @@ The first application also brings shared libraries and graphics drivers. Later o
 
 If a limit fails and cannot be fixed, SoftwareOS uses the fallback for a small number of applications.
 
+### What the pilot found
+
+**Measured on 25 and 26 December 2026. Flathub stays the recommended source.** Every check passed except one part of memory: Wireshark needs more of it than the image's own build. [Method, all numbers and gaps](../handoffs/F01-pilot.md).
+
+| Check | The image's own build | From Flathub | Result |
+| --- | --- | --- | --- |
+| Blender, rendering time | 24.7 s | 25.7 s | 3.9 % slower. Within the limit, but close to it. |
+| Blender, most memory while rendering | 389 MiB | 395 MiB | 1.5 % more |
+| Blender, start until the 3D view is drawn | 1.2 s, and 4.4 s after a restart | 2.7 s and 5.9 s | 1.5 s slower. The sandbox takes about 0.1 s of it. The rest comes from Flathub's build. |
+| Wireshark, start until its window shows | 0.3 s and 1.2 s | 0.4 s and 2.1 s | Up to 0.9 s slower |
+| Blender, memory while open | 527 MiB | 505 MiB | 4 % less |
+| Wireshark, memory while open | 172 MiB | 226 MiB | **54 MiB more.** In a guest the whole system needed 20 MiB more, which is 5.5 %. |
+| Files, session, no network | Passed | Passed | A01's and A02's steps, with the application's own dialogs |
+| GIMP with fewer rights | Not in the image | Passed | Opened, changed and exported a picture without every device and without the whole disk |
+| Interrupted download, full disk | | Passed | What was installed before still worked, and finished parts were not loaded again |
+
+"After a restart" means that no file of the application was in memory. The times are from the test PC with its Intel graphics, not from SoftwareOS itself.
+
+The pilot also found what a session needs before it can start such applications:
+
+1. **A message bus for each application.** GIMP stops at once without one, even with all its rights, because GNOME's picture loaders start in a sandbox of their own through Flatpak's portal. A private bus that offers only this portal is enough, about 6 MiB.
+2. **Its own group of processes.** Flatpak moves an application out of the session's scope, so the cleanup in [ADR 0007](../adr/0007.md) no longer sees it. With `--die-with-parent` nothing was left after a forced stop. Without it three processes were.
+3. **A real language.** The session sets `LANG=C.UTF-8`. GIMP then asks all of its 135 plug-ins again at every start and takes 13 s in place of 4.5 s.
+
+**What Flathub's builds cannot do.** Its Wireshark opens files but cannot capture traffic, and says so at the first start. Its Blender was 5.3.0 while the image has 5.3.1. The list has to show such limits and the real version.
+
 Flathub [reviews submissions](https://docs.flathub.org/docs/for-app-authors/requirements), but its "verified" mark only says [who publishes an application](https://docs.flathub.org/docs/for-users/verification). It does not say that the application is safe.
 
 ## Software list
@@ -128,7 +154,7 @@ The keys follow [the rule for all text screens](../adr/0013.md): Esc goes back, 
 - **This PC counts too.** An application that does not fit into the free space or memory cannot be chosen, and the list says why.
 - **Data never becomes a command.** The selector passes one application ID with a fixed pattern to one fixed program, which checks it again. Flatpak checks the signature with a key from the image. Every device and programs outside the sandbox stay forbidden, whatever an application asks for. `flatpak run` can take both rights away at the start.
 
-Two additions would open more of the list. They should start only when an application needs them, and wait for the pilot. Xwayland is a download of 2 MB for 656 of the 706 applications. PipeWire is 22 MB for the 1,541 that use sound.
+Two additions would open more of the list. They should start only when an application needs them, and were not part of the pilot. Xwayland is a download of 2 MB for 656 of the 706 applications. PipeWire is 22 MB for the 1,541 that use sound.
 
 ## Name
 
@@ -176,6 +202,23 @@ Wi-Fi needs a choice by test. `iwd` is the smallest candidate with 0.9 MB. The t
 
 So the ISO should start fast, check the hardware and install SoftwareOS. The same list works in both places, and on the stick it offers only what fits into memory. Installing on a real disk stays closed until H01 and I02 have passed and the maintainer approves it.
 
+## A simple terminal
+
+**Open, proposed on 25 December 2026.** The maintainer would like one small, plain terminal window, under SoftwareOS's name. Nothing of it is built or loaded.
+
+| Candidate | Download | License | Verdict |
+| --- | --- | --- | --- |
+| [foot](https://codeberg.org/dnkl/foot) | 0.35 MB, and about 0.2 MB for two small libraries | MIT | **Proposed.** Made for Wayland, and it draws with the processor through pixman, so it needs no graphics driver. |
+| [st](https://st.suckless.org/) from suckless | Not in Arch's packages or on Flathub | MIT | As plain as foot, and its license allows another name too. But it is made for X, and SoftwareOS has only Wayland. It would need Xwayland and a build of our own. |
+| Alacritty | 2.6 MB | Apache-2.0 or MIT | Needs OpenGL |
+| Ghostty | 17 MB | MIT | Large, and needs OpenGL |
+| kitty | 21 MB | GPL-3.0 | Large, and needs OpenGL |
+
+- **Name.** The [MIT license](https://codeberg.org/dnkl/foot/raw/branch/master/LICENSE) allows changes and another name as long as the copyright line and the license text stay with it. No fork is needed for that. The menu calls it "Terminal", and foot's own name stays in the license notices.
+- **Optional, for developers.** The system is read-only and has no package manager, `sudo` or network tools, so most people have little use for a terminal. It is an application that a person chooses, and it does not come with every image.
+- **Not a way into the system.** It runs as the ordinary user in the same [session](../adr/0007.md) as every application. [ADR 0006](../adr/0006.md) stays as it is: recovery never opens a shell, and no other console does.
+- **To decide.** Whether it belongs in the image or comes from the software list. An application from the image can open all of the user's files today. Flathub has foot too, with 3.5 MB, and there its shell stays inside a sandbox and sees only what it is given. That fits the list better. The [pilot](#what-the-pilot-found) allows this route, but foot itself has not been tried.
+
 ## Why people would choose SoftwareOS
 
 Users and sponsors will ask why they should leave an established distribution. A name and a clean start are not an answer. A measurement is: on the same PC, with the same application and the same file, SoftwareOS leaves more memory and processor time to the application.
@@ -191,7 +234,7 @@ Until then every new part has to pay for itself. Network, Flatpak and the start 
 | [ADR 0001](../adr/0001.md) | None. AUR and programs from anywhere stay out. |
 | [ADR 0003](../adr/0003.md) | From a closed list to one reviewed source with fixed rules |
 | [ADR 0006](../adr/0006.md) | From no network to a network on request |
-| [ADR 0007](../adr/0007.md) | A second fixed way to start an application, through Flatpak |
+| [ADR 0007](../adr/0007.md) | A second fixed way to start an application, through Flatpak, with a private bus and a cleanup that follows the application's own scope |
 | [Roadmap](../../ROADMAP.md) | Phase 3 says "graphical selector". It becomes the text screen. |
 | [Benchmarks](../../BENCHMARKS.md) | Ubuntu and Fedora join minimal Arch as systems to compare with |
 | [Update proposal](application-updates.md) | The pilot answers its third point and moves F01 even earlier |
@@ -199,7 +242,7 @@ Until then every new part has to pay for itself. Network, Flatpak and the start 
 | Order | Ticket | Result | Needs |
 | --- | --- | --- | --- |
 | 1 | New, B03 | Fast and quiet start, built. The second run on the test PC showed it and closed H01. | Done |
-| 2 | F01, moved forward | Measured decision on Flatpak | Flatpak, 36 MB. Both applications with their libraries, 1.4 GB. GIMP for the check of its rights, 0.5 GB. |
+| 2 | F01's pilot, moved forward | [Measured](#what-the-pilot-found). Updates and going back to an older version stay with F01. | Done. Flatpak adds 30 packages, 16 MB to load and 75 MB on disk. The three applications with their libraries take 5.1 GB. |
 | 3 | New, N01 | Network on request | H01's PC and its Wi-Fi stick |
 | 4 | New, C02 | A source for the software list, the first start and the ISO without applications | 2 and 3 |
 | 5 | I02, then the first real disk | Daily use becomes possible | H01 and the maintainer's approval |
@@ -217,11 +260,11 @@ Until then every new part has to pay for itself. Network, Flatpak and the start 
 2. "Continue without software" exists while there is no internet.
 3. The order above and its four ticket changes.
 
-**Still open.** Each download needs a yes of its own. The maintainer gave it for Plymouth on 25 December. Next are Flatpak and three applications for step 2. The first real disk needs one too.
+**Still open.** Each download needs a yes of its own. The maintainer gave it for Plymouth and for the pilot's three applications on 25 December. The next ones are for the network in step 3. The first real disk needs one too. The [terminal](#a-simple-terminal) is open as well.
 
 ## Limits of this comparison
 
 - The counts come from Flathub's list of 15 December and Arch's lists of 23 December 2026, both already on the development PC. An application that breaks several rules is counted once. "Asks for every device" and "asks for programs outside its sandbox" count only when nothing else is against it.
-- Nothing from Flathub has been downloaded or started on SoftwareOS. "Should run" is a rule, not a result. That also holds for GIMP, Firefox and Kdenlive with fewer rights.
+- Only Blender, Wireshark and GIMP from Flathub have run on SoftwareOS, in a virtual machine. For every other application "should run" is a rule, not a result. That also holds for Firefox and Kdenlive with fewer rights.
 - Sizes from Arch count what a system without applications still needs. Sizes from Flathub include the libraries and graphics drivers of the version that each application uses.
 - The PC maker's logo was read from the test PC's firmware. The start picture itself has not run there.

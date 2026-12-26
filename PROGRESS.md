@@ -784,3 +784,9 @@ The automated run did not pass. Tesseract read “Wireshark” as “Uireshark�
 **Tests** — All parts of `make check` and the independent checks passed. An image built from this branch, `7a3c5805…`, passed every guest test: the start with its eight cases, the start screen's keys and the report, the window buttons, 20 switches between Blender and Wireshark, two installations, nine recovery cases and a start through Ventoy. In a guest with a small screen the first page of the report showed only "Next page" and the last one only "Previous page".
 
 **Gaps** — The software list is not in an image yet. The real PC is not needed for this change. See the [handoff](docs/handoffs/U01-keys.md).
+
+## F01 · Pilot with Flathub's applications
+
+**Measured on 25 and 26 December 2026** on `f01/flatpak-pilot`. This is a pilot for the [first-run design](docs/proposals/first-run.md#what-the-pilot-found), so ticket F01 stays open and the release count does not change.
+
+Blender, Wireshark and GIMP from Flathub ran in a SoftwareOS guest and on the test PC. Compared with the image's own builds, a Blender render took 3.9 % longer and starts took 0.2 to 1.5 s longer. Blender needed 4 % less memory while open. Wireshark needed 54 MiB more, which is over the limit of 5 %. Files, closing, starting without a network, an interrupted download, a full disk and GIMP with fewer rights all passed. The [handoff](docs/handoffs/F01-pilot.md) has the numbers, the method and three things the session needs before it can start such applications.
