@@ -85,6 +85,10 @@ impl Supervisor {
         &self.0
     }
 
+    pub fn is_ready(&self) -> bool {
+        matches!(self.0, State::Ready { .. })
+    }
+
     /// Whether everything is fine, but there is no application
     pub fn is_empty(&self) -> bool {
         matches!(&self.0, State::Ready { entries, .. } if entries.is_empty())
@@ -123,6 +127,9 @@ impl Supervisor {
         let State::Ready { entries, current } = &mut self.0 else {
             return "Press Enter to try again".into();
         };
+        if entries.is_empty() {
+            return "Press Enter to choose software".into();
+        }
         let last = entries.len().saturating_sub(1);
         match key {
             Key::Up => *current = current.saturating_sub(1),

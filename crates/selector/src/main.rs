@@ -292,7 +292,7 @@ fn main() -> io::Result<()> {
         // Enter checks the catalog first, so say at once that the key was seen.
         let wait = match (key, letter, supervisor.current()) {
             (Key::Enter, _, Some(entry)) => format!("Checking {}...", entry.name),
-            (_, 'g', Some(_)) => "Starting graphics check...".into(),
+            (_, 'g', _) if supervisor.is_ready() => "Starting graphics check...".into(),
             _ => String::new(),
         };
         if !wait.is_empty() {
@@ -311,7 +311,7 @@ fn main() -> io::Result<()> {
                 Ok(()) => "Hardware report closed".into(),
                 Err(error) => format!("Hardware report failed - {error}"),
             };
-        } else if letter == 'g' && supervisor.current().is_some() {
+        } else if letter == 'g' && supervisor.is_ready() {
             notice = graphics_check().unwrap_or_else(|e| format!("Graphics failed - {e}"));
         } else if let Some(message) = extra.settings.change(letter, supervisor.current()) {
             notice = message;

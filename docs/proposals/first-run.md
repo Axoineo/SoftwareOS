@@ -14,7 +14,7 @@ SPDX-License-Identifier: CC-BY-4.0
 | A faster start | Yes | Built. The system no longer copies itself into memory. On the test PC that copy took 2 minutes and 8 seconds. It also no longer rebuilds a cache that the image already has, which took 12 seconds more at the stick's speed. |
 | The PC maker's logo, the SoftwareOS logo and a loading circle in place of text | Yes | Built with Plymouth, as in Fedora |
 | SoftwareOS's name wherever a person looks, not Arch's | Yes | Built, as Ubuntu does with Debian |
-| No applications in the ISO | Yes | Built. It has 0.9 GB. The separate test image keeps Blender and Wireshark and has 3.2 GB. |
+| No applications in the ISO | Yes | Built. It has 0.8 GB. The separate test image keeps Blender and Wireshark and has 3.2 GB. |
 | Software from the internet | Yes, the [roadmap](../../ROADMAP.md) has it in phase 5 | Built with Flathub, after a test of this way of delivery |
 | A list kept by SoftwareOS itself | Later | Built without one. The PC takes Flathub's list and keeps a copy. |
 | `yay` as the source | **No** | Flatpak with Flathub. A pilot with fixed limits came first. |
@@ -67,7 +67,7 @@ These are single runs in a guest with software rendering, not on the test PC. Th
 | Applications | None. A person chooses them. | Blender and Wireshark, which H01, I01, I02 and Q01 need |
 | Packages, with their size on a disk | 282 with 1.8 GB | 493 with 6.0 GB |
 | Compression | LZMA, for a small download | LZ4, for quick builds |
-| ISO | 0.9 GB | 3.2 GB |
+| ISO | 0.8 GB | 3.2 GB |
 
 ## Where software comes from
 
@@ -264,14 +264,14 @@ Users and sponsors will ask why they should leave an established distribution. A
 
 | | SoftwareOS so far | Ubuntu and Fedora | Expectation |
 | --- | --- | --- | --- |
-| Memory in use before an application starts | 166 MiB at the text screen, in a guest | Ubuntu 26.04 with GNOME: [894 MiB in a guest](https://computingforgeeks.com/desktop-environment-ram-usage/), counted the same way | The clearest lead, about 700 MiB. A part of it is a smaller reserve, see below. |
-| ISO | 0.9 GB without applications | [Ubuntu 26.10](https://releases.ubuntu.com/26.10/) 6.2 GB, [Fedora 45](https://dl.fedoraproject.org/pub/fedora/linux/releases/45/Workstation/x86_64/iso/) 2.7 GB | Smaller, but the applications come on top |
+| Memory in use before an application starts | 168 MiB at the text screen, in a guest | Ubuntu 26.04 with GNOME: [894 MiB in a guest](https://computingforgeeks.com/desktop-environment-ram-usage/), counted the same way | The clearest lead, about 700 MiB. A part of it is a smaller reserve, see below. |
+| ISO | 0.8 GB without applications | [Ubuntu 26.10](https://releases.ubuntu.com/26.10/) 6.2 GB, [Fedora 45](https://dl.fedoraproject.org/pub/fedora/linux/releases/45/Workstation/x86_64/iso/) 2.7 GB | Smaller, but the applications come on top |
 | Kernel to the first screen | 4.6 s in a guest with the test image, about 0.7 s more with the public one | 11.2 s to the panel for Ubuntu in the guest above | Probably faster. Only a run on one PC can say. |
 | Rendering time | 3.9 % slower with Flathub's Blender than with the image's own | Not measured | About the same everywhere |
 | Start of an application | Blender 1.5 s slower from Flathub | Not measured | No lead |
 | Choice of software, hardware and habits | 2,573 of Flathub's 3,477 applications, one PC tested | Far ahead | They stay ahead |
 
-**The own goal is met in a guest.** [BENCHMARKS.md](../../BENCHMARKS.md) asks for less than 200 MiB at the selector. It was 236 to 249 MiB, and with step 4 it is 166 MiB. The programs did not become smaller. The kernel kept 80 MiB free that no program could use, and it now keeps [a smaller reserve](../../profiles/live/system/etc/sysctl.d/60-softwareos.conf). `make vm-software` fails above 200 MiB, so that the system cannot grow unnoticed. The test PC has not been measured yet.
+**The own goal is met in a guest.** [BENCHMARKS.md](../../BENCHMARKS.md) asks for less than 200 MiB at the selector. It was 236 to 249 MiB, and with step 4 it is 168 MiB. The programs did not become smaller. The kernel kept 80 MiB free that no program could use, and it now keeps [a smaller reserve](../../profiles/live/system/etc/sysctl.d/60-softwareos.conf). `make vm-software` fails above 200 MiB, so that the system cannot grow unnoticed. The test PC has not been measured yet.
 
 Every new part still has to pay for itself. Network, Flatpak and the start picture each have a limit above or get one in their ticket, and a part that misses it does not go in.
 

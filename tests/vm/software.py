@@ -135,6 +135,13 @@ def first(guest):
     guest.has("canceled", parts=True)
     guest.press("esc")
     guest.sees("without", "no software is installed yet")
+    # The keys of the empty start screen work as well.
+    guest.press("h")
+    guest.sees("report", "hardware report", "computer", timeout=60)
+    guest.press("esc")
+    guest.sees("report-closed", "no software is installed yet")
+    guest.press("g")
+    guest.sees("graphics", "graphics passed", timeout=60)
     guest.has("without")
 
     # Skip goes on with the next one, and nothing stays of the skipped one.

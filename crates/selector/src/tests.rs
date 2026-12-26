@@ -285,11 +285,17 @@ fn software_from_flathub_is_added_from_the_start_screen() {
         more: true,
         ..Extra::default()
     };
-    let empty = Supervisor::new(|| Ok(vec![]));
+    let mut empty = Supervisor::new(|| Ok(vec![]));
     assert!(empty.is_empty() && empty.current().is_none());
     let text = menu(&empty, "", &extra, (25, 80)).plain();
     assert!(text.contains("No software is installed yet."));
     assert!(text.contains("Enter Choose software") && text.contains("G Graphics check"));
+    // The graphics check needs no application, and other keys say what to do.
+    assert!(empty.is_ready());
+    for key in [Key::Up, Key::Escape, Key::Char('x')] {
+        let message = empty.press(key, || Ok(vec![]));
+        assert_eq!(message, "Press Enter to choose software", "{key:?}");
+    }
     assert!(!text.contains("Move") && !text.contains("Add or remove"));
     let installed = || {
         let mut items = catalog()?;

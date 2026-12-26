@@ -8,7 +8,7 @@
 set -euo pipefail
 [[ $EUID == 0 && $$ == 1 && -d /packages && -f /profile/pacman.conf && -d /work/system ]]
 name=$2       # Of the image, softwareos or the private test image
-compression=$3
+compression=("${@:3}")
 version=$(date --date="@$1" +%Y.%m.%d)
 system=/work/system
 medium=/work/medium
@@ -86,7 +86,7 @@ install -m 0644 "${kernel[0]}/vmlinuz" "$medium/softwareos/vmlinuz"
 mkinitcpio -n --nopost -t /tmp -c /profile/start/mkinitcpio.conf -D /profile/start \
     -D /usr/lib/initcpio -r "$system" -k "${kernel[0]##*/}" -g "$medium/softwareos/initrd.img"
 
-mkfs.erofs --quiet -U 00000000-0000-0000-0000-000000000000 "-z$compression" -E ztailpacking \
+mkfs.erofs --quiet -U 00000000-0000-0000-0000-000000000000 "${compression[@]}" -E ztailpacking \
     "$medium/softwareos/system.erofs" "$system"
 # Only this namespace can delete files of other owners.
 rm -rf "$system" /work/database

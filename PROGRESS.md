@@ -808,9 +808,9 @@ Blender, Wireshark and GIMP from Flathub ran in a SoftwareOS guest and on the te
 
 - **Rule** — [ADR 0015](docs/adr/0015.md): rules decide what can run, nothing loads unasked, and every application gets the same few rights in a sandbox. 2,573 of Flathub's 3,477 applications can be chosen today. A search finds the others too and says why they cannot.
 - **First start** — Network, list, check page, download, start screen. One primary application is required, and it comes first. Later `A` on the start screen adds and removes software. Every key of the [design](docs/proposals/first-run.md#download-and-installation) works, with Skip and Cancel among them.
-- **Image** — The public image contains no application. It is 0.9 GB in place of 3.2 GB. The private test image keeps Blender and Wireshark for the tests of other tickets.
+- **Image** — The public image contains no application. It is 0.8 GB in place of 3.2 GB. The private test image keeps Blender and Wireshark for the tests of other tickets.
 - **Guests** — A small copy of Flathub in a network of its own tested the first start, later changes, a cut connection, a full disk and a server that fails. The real GIMP, Blender and Wireshark from Flathub opened from the start screen and left nothing behind.
-- **Memory** — In a guest the start screen leaves all but 166 MiB to applications, and before all but 236 to 249 MiB. The kernel kept 80 MiB free that no program could use. The programs themselves need as much as before. The guest test fails above the goal of 200 MiB.
+- **Memory** — In a guest the start screen leaves all but 168 MiB to applications, and before all but 236 to 249 MiB. The kernel kept 80 MiB free that no program could use. The programs themselves need as much as before. The guest test fails above the goal of 200 MiB.
 - **Found on the way** — Flatpak lets an application talk to services of the system even when it is told not to. Each application now has a message bus that leads nowhere else.
 
 **Gaps** — Nothing of this has run on the test PC. There is no sound, no update of installed software and no list on an installed disk yet. See the [handoff](docs/handoffs/C02-software.md).

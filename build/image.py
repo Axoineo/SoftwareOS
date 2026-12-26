@@ -22,7 +22,7 @@ HELPERS = ("flathub.py", "hardware.py", "hardware_console.py", "hardware_summary
 # applications.toml and test data. It is large and written only once to a stick, so it trades size
 # for speed.
 PUBLIC, PRIVATE = "softwareos", "softwareos-hardware-test"
-COMPRESSION = {PUBLIC: "lzma,109", PRIVATE: "lz4"}
+COMPRESSION = {PUBLIC: ("-zlzma,109", "-C65536"), PRIVATE: ("-zlz4",)}
 # On the medium. build/worker.sh writes both, and the start file's hook looks for the first one.
 SYSTEM_FILE = "softwareos/system.erofs"
 START_FILE = "softwareos/initrd.img"
@@ -222,7 +222,7 @@ def build(lock, *, test_inputs=None):
     name = PUBLIC if test_inputs is None else PRIVATE
     command = ["unshare", "--map-auto", "--map-root-user", "--mount", "--net", "--pid",
                "--fork", "--kill-child", "--uts", "--ipc", "--", "bash",
-               str(ROOT / "build/isolate.sh"), str(int(day.timestamp())), name, COMPRESSION[name]]
+               str(ROOT / "build/isolate.sh"), str(int(day.timestamp())), name, *COMPRESSION[name]]
     (folder / "command.txt").write_text(shlex.join(command) + "\n")
     worker = folder / "worker"
     target = folder / "cargo"
