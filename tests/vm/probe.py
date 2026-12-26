@@ -19,7 +19,7 @@ PORT = "/dev/virtio-ports/org.softwareos.probe"
 SELECTOR = "softwareos-sele"  # The kernel keeps 15 letters of a program's name.
 SYSCTL = ("kernel.dmesg_restrict", "kernel.kptr_restrict", "kernel.kexec_load_disabled",
           "kernel.unprivileged_bpf_disabled", "kernel.yama.ptrace_scope",
-          "dev.tty.ldisc_autoload", "dev.tty.legacy_tiocsti")
+          "dev.tty.ldisc_autoload", "dev.tty.legacy_tiocsti", "vm.min_free_kbytes")
 # What the live user must not be able to do, except for the first one
 LIVE = {
     "control": ("/usr/bin/true",),

@@ -86,6 +86,7 @@ def qemu_command(media, rom, variables, accel, *, installed=False, persistent=Fa
         target = f"if=ide,media=cdrom,format=raw,readonly=on,file={drive(media)}"
     return [
         "qemu-system-x86_64", "-no-user-config", "-nodefaults", "-no-reboot",
+        "-run-with", "exit-with-parent=on",  # A test that is stopped leaves no guest behind.
         "-machine", "q35", "-accel", accel, "-cpu", "host" if accel == "kvm" else "max",
         "-m", "1536", "-smp", "2", "-nic", "none", "-monitor", "none",
         "-device", "VGA", "-display", "none", "-serial", "stdio",
@@ -109,6 +110,9 @@ MENU = b"SoftwareOS (safe graphics)"
 ENTRY, ENTRY_LINE = b"start quiet splash", 2
 KEY_DELAY = 0.08
 SCREEN_DELAY = 0.5
+# The firmware reads the serial port as well and can hand over an Esc two seconds late. The menu
+# ignores it, but the editor would close.
+LATE_ESC = 2.5
 # The menu uses the serial port, but the kernel does not without these options.
 CONSOLE = b" console=tty0 console=ttyS0,115200n8 loglevel=7"
 LOGIN = re.compile(rb"SoftwareOS [^\r\n]*ttyS0[^\r\n]*[\r\n]+.*?login:", re.S)
@@ -166,7 +170,7 @@ def observe(proc, log, timeout, options=b"", goal=None, fatal=FATAL, menu_timeou
                     continue
                 stage, keys, tail = "GRUB editor", b"e", b""
                 deadline = started + timeout
-                next_key = time.monotonic() + SCREEN_DELAY
+                next_key = time.monotonic() + LATE_ESC
             elif stage == "GRUB editor" and ENTRY in tail:
                 stage, keys, tail = "Linux kernel", edit(options), b""
                 next_key = time.monotonic() + SCREEN_DELAY

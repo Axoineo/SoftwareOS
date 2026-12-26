@@ -15,7 +15,7 @@ SPDX-License-Identifier: CC-BY-4.0
 | [Shared page](../../crates/selector/src/terminal.rs) | Drew the box and a line of keys | Draws both rows. A screen passes its keys and never places one itself. |
 | [Start screen](../../crates/selector/src/main.rs) | `[ Press Enter to start ]` | `Enter Start` in the look of the other keys. After an error Enter tries again. |
 | [Hardware report](../../crates/selector/src/hardware.rs) | Enter turned the page, and Q left as well | The arrow keys turn the pages and Esc leaves. The title has the number of the page. |
-| [Trial software list](../../crates/selector/examples/software/list.rs) | Enter marked an entry and Tab went on | The space bar marks and Enter goes on, with the highlighted application if none is marked |
+| [Trial software list](../../crates/selector/src/software.rs) | Enter marked an entry and Tab went on | The space bar marks and Enter goes on, with the highlighted application if none is marked |
 | Restart prompts | A sentence | `Enter Restart` in the same look, in the [start file](../../profiles/live/start/hooks/softwareos-iso) and the [recovery program](../../profiles/live/system/usr/lib/softwareos/recovery) |
 
 ## Evidence

@@ -221,9 +221,6 @@ fn load_from(system: &System<'_>, registry: &'static [Application]) -> io::Resul
         }
         apps.push(app);
     }
-    if apps.is_empty() {
-        return Err(invalid("empty system catalog"));
-    }
     apps.sort_by_key(|app| app.id);
     let list = system.checked(
         Path::new(PACKAGES),

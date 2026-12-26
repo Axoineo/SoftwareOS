@@ -40,9 +40,9 @@ impl Settings {
 
     pub fn arrange(&self, items: &mut [Choice]) {
         if self.alphabetical {
-            items.sort_by_cached_key(|entry| entry.app.name.to_lowercase());
+            items.sort_by_cached_key(|entry| entry.name.to_lowercase());
         }
-        items.sort_by_key(|entry| !self.pins.contains(entry.app.id));
+        items.sort_by_key(|entry| !self.pins.contains(&entry.id));
     }
 
     /// Save the preference that belongs to a letter. The live system has none.
@@ -63,11 +63,11 @@ impl Settings {
                 },
             ]);
         } else if letter == 'p' {
-            let id = current?.app.id;
+            let id = &current?.id;
             let value = if self.pins.remove(id) {
                 "false"
             } else {
-                self.pins.insert(id.to_owned());
+                self.pins.insert(id.clone());
                 "true"
             };
             cmd.args(["--app", id, "pinned", value]);

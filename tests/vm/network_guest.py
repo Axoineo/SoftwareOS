@@ -3,11 +3,10 @@
 
 """A Wi-Fi router inside the test guest, and what the network looks like from there.
 
-Test guest only. network.py puts this on a disposable disk with changes, never in an ISO. The
+Test guest only. network.py hands this to a running guest, and it is never in an ISO. The
 kernel makes two radios that hear only each other. One moves to a network namespace of its own,
 where a second iwd plays the router. The other is the card that SoftwareOS sees.
 """
-import json
 import os
 from pathlib import Path
 import socket
@@ -17,7 +16,8 @@ import tempfile
 import threading
 import time
 
-PORT = "/dev/virtio-ports/org.softwareos.network"
+from guest_line import memory, output, serve, until
+
 NAME, PASSWORD = "Lab Guest", "correct horse 7"
 # Also the address that /etc/hosts gives Flathub's server there. No packet leaves the guest.
 ROUTER = "192.168.77.1"
@@ -25,25 +25,6 @@ UNITS = ("iwd", "systemd-networkd", "systemd-resolved")
 BUS = """<busconfig><type>system</type><listen>unix:path={}</listen><auth>EXTERNAL</auth>
 <policy context="default"><allow user="*"/><allow own="*"/><allow send_destination="*"/>
 <allow eavesdrop="true"/></policy></busconfig>"""
-
-
-def output(*command, **options):
-    result = subprocess.run(command, capture_output=True, text=True, **options)
-    if result.returncode:
-        raise RuntimeError(f"{command[0]}: {result.stderr.strip()}")
-    return result.stdout
-
-
-def until(check, seconds=20):
-    end, problem = time.monotonic() + seconds, "nothing yet"
-    while time.monotonic() < end:
-        try:
-            if value := check():
-                return value
-        except (OSError, RuntimeError) as error:
-            problem = error
-        time.sleep(0.2)
-    raise TimeoutError(f"{check.__name__}: {problem}")
 
 
 def router():
@@ -102,9 +83,8 @@ def look():
 
     addresses = [line.split()[-1] for line in Path("/proc/net/fib_trie").read_text().splitlines()
                  if "|--" in line and not line.split()[-1].startswith(("0.", "127.", "255."))]
-    memory = dict(line.split(":") for line in Path("/proc/meminfo").read_text().splitlines())
     journal = output("journalctl", "-b", "--no-pager", "-o", "cat")
-    return {
+    return memory() | {
         "units": {unit: subprocess.run(["systemctl", "is-active", unit], capture_output=True,
                                        text=True).stdout.strip() for unit in UNITS},
         "sockets": output("systemctl", "list-units", "--no-legend", "--plain", "--state=active",
@@ -112,7 +92,6 @@ def look():
         "passwords": files("/var/lib/iwd"),
         "ports": [port for name in ("tcp", "tcp6", "udp", "udp6") for port in ports(name)],
         "places": sorted({address.rsplit(".", 1)[0] for address in addresses}),
-        "available_kib": int(memory["MemAvailable"].split()[0]),
         "password_logged": PASSWORD in journal,
         "journal": [line for line in output(
             "journalctl", "-b", "--no-pager", "-o", "short-monotonic", "-n", "60", "-u", "iwd",
@@ -123,7 +102,7 @@ def look():
 def main():
     output("modprobe", "mac80211_hwsim", "radios=2")
     phys = until(lambda: sorted(Path("/sys/class/ieee80211").iterdir()))
-    access = subprocess.Popen(["unshare", "--net", "--mount", sys.executable, "-IB", __file__, "router"],
+    access = subprocess.Popen(["unshare", "--net", "--mount", sys.executable, "-B", __file__, "router"],
                               stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                               stderr=subprocess.STDOUT, text=True)
     time.sleep(0.5)  # unshare has to be inside its namespace.
@@ -133,20 +112,14 @@ def main():
     answers = []
     threading.Thread(target=lambda: answers.extend(iter(access.stdout.readline, "")),
                      daemon=True).start()
-    with open(PORT, "r+b", buffering=0) as port:
-        while True:
-            command = port.readline().decode().strip()
-            if not command:
-                time.sleep(0.2)
-                continue
-            try:
-                if command == "internet":
-                    access.stdin.write("go\n")
-                    access.stdin.flush()
-                reply = look() | {"router": [line.strip() for line in answers]}
-            except (OSError, RuntimeError, subprocess.SubprocessError) as error:
-                reply = {"error": str(error)}
-            port.write(json.dumps(reply).encode() + b"\n")
+
+    def answer(command):
+        if command == "internet":
+            access.stdin.write("go\n")
+            access.stdin.flush()
+        return look() | {"router": [line.strip() for line in answers]}
+
+    serve(answer)
 
 
 if __name__ == "__main__":

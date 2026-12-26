@@ -76,7 +76,7 @@ class InstalledSettings(unittest.TestCase):
         image.prepare(tree)
         for name in image.SESSION_PROGRAMS:
             (worker / name).write_text("live build\n")
-        image.install_session(tree, worker)
+        image.install_session(tree, worker, image.live_manifests())
         for name in ("fstab", "shells"):
             (tree / "etc" / name).write_text("# from the filesystem package\n")
         (tree / "etc/machine-id").write_text("uninitialized\n")

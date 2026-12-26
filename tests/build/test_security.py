@@ -30,7 +30,7 @@ class LiveRootTests(unittest.TestCase):
         image.prepare(self.root)
         for name in image.SESSION_PROGRAMS:
             (programs / name).write_bytes(b"program")
-        image.install_session(self.root, programs)
+        image.install_session(self.root, programs, image.live_manifests())
         image.set_modes(self.root)
         self.write("etc/machine-id", "uninitialized\n")
 
@@ -46,7 +46,7 @@ class LiveRootTests(unittest.TestCase):
     def test_catalog_must_match_profile_exactly(self):
         expected = [manifest.name for manifest in image.live_manifests()]
         self.assertTrue(audit_live.catalog_matches(self.root, expected))
-        self.assertFalse(audit_live.catalog_matches(self.root, []))
+        self.assertFalse(audit_live.catalog_matches(self.root, image.live_manifests(private=False)))
         extra = self.write("usr/share/softwareos/catalog/unexpected.toml")
         self.assertFalse(audit_live.catalog_matches(self.root, expected))
         extra.unlink()
@@ -55,6 +55,31 @@ class LiveRootTests(unittest.TestCase):
         self.assertFalse(audit_live.catalog_matches(self.root, expected))
         entry.symlink_to(image.live_manifests()[0])
         self.assertFalse(audit_live.catalog_matches(self.root, expected))
+        for path in extra.parent.iterdir():
+            path.unlink()
+        self.assertTrue(audit_live.catalog_matches(self.root, []))
+        extra.parent.rmdir()
+        self.assertFalse(audit_live.catalog_matches(self.root, []))
+
+    def test_a_new_service_on_the_system_bus_needs_a_review(self):
+        folder = "usr/share/dbus-1/system-services"
+        self.write(f"{folder}/org.freedesktop.login1.service", "[D-BUS Service]\n")
+        self.assertEqual(self.audit(), [])
+        self.write(f"{folder}/org.freedesktop.PolicyKit1.service", "[D-BUS Service]\n")
+        self.rejects("unreviewed service org.freedesktop.PolicyKit1")
+
+    def test_the_software_list_has_what_it_needs(self):
+        for name in audit_live.SOFTWARE[1:]:
+            self.write(name, "content")
+        certificates = self.root / audit_live.SOFTWARE[0]
+        certificates.parent.mkdir(parents=True, exist_ok=True)
+        certificates.symlink_to("../../ca-certificates/extracted/tls-ca-bundle.pem")
+        self.assertEqual(list(audit_live.software(self.root)),
+                         [f"the software list needs /{audit_live.SOFTWARE[0]}"])
+        self.write("etc/ca-certificates/extracted/tls-ca-bundle.pem", "content")
+        self.assertEqual(list(audit_live.software(self.root)), [])
+        (self.root / "usr/bin/flatpak").unlink()
+        self.assertEqual(list(audit_live.software(self.root)), ["the software list needs /usr/bin/flatpak"])
 
     def audit(self):
         return audit_live.audit(self.root, os.getuid())
@@ -412,9 +437,10 @@ class CommandTests(unittest.TestCase):
         network = {f'"/usr/bin/{name}"'
                    for name in ("busctl", "journalctl", "networkctl", "systemctl")}
         self.assertEqual(commands, {
-            '"/usr/bin/kill"', '"/usr/bin/labwc"', '"/usr/bin/loginctl"',
-            '"/usr/bin/setfont"', '"/usr/bin/softwareos-window"', '"/usr/bin/stty"',
-            '"/usr/bin/systemd-run"', '"/usr/bin/python3"', "app.executable", *network})
+            '"/usr/bin/dbus-run-session"', '"/usr/bin/flatpak"', '"/usr/bin/kill"',
+            '"/usr/bin/labwc"', '"/usr/bin/loginctl"', '"/usr/bin/python3"', '"/usr/bin/setfont"',
+            '"/usr/bin/softwareos-window"', '"/usr/bin/stat"', '"/usr/bin/stty"',
+            '"/usr/bin/systemd-run"', "app.executable", *network})
         # Only the network helper controls services and cards. It takes six fixed requests.
         for command in network:
             self.assertEqual([name for name, args in found.items() if command in args],
@@ -422,7 +448,7 @@ class CommandTests(unittest.TestCase):
         # The installed selector can only use the isolated interpreter with the
         # reviewed preference writer. Catalog IDs follow the fixed command.
         self.assertEqual([name for name, args in found.items() if '"/usr/bin/python3"' in args],
-                         ["settings.rs"])
+                         ["flathub.rs", "settings.rs"])
         settings = (image.ROOT / "crates/selector/src/settings.rs").read_text()
         self.assertIn('const STORE: &str = "/usr/lib/softwareos/state/preferences.py";', settings)
         self.assertIn('cmd.args(["-IB", STORE, "set"])', settings)

@@ -39,7 +39,7 @@ import image, resolve
 if [path.stem for path in image.live_manifests()] != ["sample-editor"]:
     raise ValueError("unexpected manifest in replacement menu")
 base = shlex.split((resolve.PROFILE / "packages.x86_64").read_text(), comments=True)
-if resolve.package_roots() != base + ["editor-fonts", "editor-suite"]:
+if resolve.package_roots() != (base, ["editor-fonts", "editor-suite"]):
     raise ValueError("replacement packages missing")
 """], cwd=work, check=True)
     subprocess.run(["cargo", "test", "--locked", "--offline", "--workspace", "--lib", "--bins"],

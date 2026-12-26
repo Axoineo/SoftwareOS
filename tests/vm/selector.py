@@ -91,7 +91,7 @@ def exercise(proc, folder, graphics=False):
     names = [catalog[key]["name"].lower() for key in ids]
     screen(proc, folder, "ready", ["details", "ready to start", *names], 540 if graphics else 360)
     lock = json.loads((ROOT / "locks/arch-x86_64.json").read_text())
-    installed = {p["name"] for p in lock["packages"] if p["live"]}
+    installed = {p["name"] for p in lock["packages"] if p["live"] or p["test"]}
     missing = set(catalog[ids[-1]]["packages"]) - installed
     # Enter may launch a real session once packages are installed. Leave that to
     # application qualification, which knows how to close the program safely.

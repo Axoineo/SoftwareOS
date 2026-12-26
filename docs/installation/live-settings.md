@@ -22,7 +22,7 @@ Every file in [`profiles/live/system`](../../profiles/live/system). "Kept" means
 | `/etc/login.defs` | Kept | Right. New passwords are stored with yescrypt, and a wrong one costs three seconds. |
 | `/etc/os-release` | Kept | The system calls itself SoftwareOS. The boot file carries a copy, as systemd expects. |
 | `/etc/plymouth/plymouthd.conf` | Kept | Unused. An installed disk has no start picture yet, and `plymouth.enable=0` on the command line turns it off. |
-| `/etc/sysctl.d/60-softwareos.conf` | Kept | Right. The same kernel restrictions apply. |
+| `/etc/sysctl.d/60-softwareos.conf` | Kept | Right. The same kernel restrictions apply, and the smaller reserve of free memory suits an installed system as well. |
 | `/etc/systemd/coredump.conf.d/softwareos.conf` | Kept | Right. A crash never saves process memory, which matters more on a disk that persists. |
 | `/etc/systemd/journald.conf.d/softwareos.conf` | Kept | **Decide.** The journal stays in memory, so no log survives a restart. See [gap 3](#gaps-for-review). |
 | `/etc/systemd/logind.conf.d/softwareos.conf` | Kept | Right. It leaves tty1 as the only console, so tty1 must always return. |
@@ -43,8 +43,13 @@ Every file in [`profiles/live/system`](../../profiles/live/system). "Kept" means
 | `/usr/lib/systemd/system/softwareos-slow-start.timer` | Kept | Off by the same option. |
 | `/usr/lib/systemd/system/sysinit.target.wants/softwareos-slow-start.timer` | Kept | As above. |
 | `/usr/lib/sysusers.d/softwareos.conf` | Kept | Right. The group is in `/etc/group` already. |
-| `/usr/lib/tmpfiles.d/softwareos.conf` | Kept | Right. It makes `/run/lock` at every start. |
+| `/usr/lib/tmpfiles.d/softwareos.conf` | Kept | Right. It makes `/run/lock` and the folders of the person's files at every start, and never changes one that is there. |
 | `/usr/share/plymouth/themes/softwareos/softwareos.plymouth` | Kept | Unused without a start picture. The builder adds the pictures beside it. |
+| `/usr/share/softwareos/application-bus.conf` | Kept | Right. Each application from Flathub gets a message bus of its own. |
+| `/usr/share/softwareos/application-bus/org.freedesktop.portal.Flatpak.service` | Kept | Right. The only service on that bus, a link to the package's file. |
+| `/usr/share/softwareos/flathub.flatpakrepo` | Kept | Flathub's address and key. Unused until an installed disk offers the network. |
+| `/usr/share/softwareos/tested` | Kept | Which applications have run on SoftwareOS. As above. |
+| `/usr/share/softwareos/user-dirs.dirs` | Kept | Right. The names of the person's folders. |
 
 The rules for the live start file are not among them. They lie in [`profiles/live/start`](../../profiles/live/start), and the installed boot file has its own [hooks](../../profiles/installed/mkinitcpio.conf). The builder's masks are not files in the profile either. All masked units and generators in [`build/image.py`](../../build/image.py) stay masked in both variants, and `cloud-init.disabled` stays. So do the two empty `.updated` marks, which say that the image already has its library cache and its log catalog. An installed disk needs only the one in `/var`, because its `/etc` is read-only.
 

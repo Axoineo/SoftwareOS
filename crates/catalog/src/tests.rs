@@ -284,9 +284,16 @@ fn invalid_entry_prevents_a_partial_catalog() {
     let fixture = Fixture::new();
     fixture.manifest("a.toml", "invalid");
     assert!(fixture.load().is_err());
+}
+
+#[test]
+fn an_image_without_applications_has_an_empty_catalog() {
+    let fixture = Fixture::new();
     fs::remove_dir_all(fixture.path(CATALOG)).unwrap();
+    assert_eq!(fixture.load().unwrap_err().kind(), ErrorKind::NotFound);
     fs::create_dir(fixture.path(CATALOG)).unwrap();
-    assert!(fixture.load().is_err());
+    permissions(fixture.path(CATALOG), 0o755);
+    assert_eq!(fixture.load().unwrap(), []);
 }
 
 #[test]

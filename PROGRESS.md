@@ -720,7 +720,7 @@ The automated run did not pass. Tesseract read “Wireshark” as “Uireshark�
 - **Quiet start** — The first entry of the boot menu shows errors only and leaves the system on the stick, so 3.3 GiB of memory stay free for the application. Two more entries show every message or copy the system into memory.
 - **Ready caches** — Every live start used to rebuild a library cache that the image already has, byte for byte the same. The builder now marks this cache and the log catalog as current, and the image audit requires both marks. With the drive limited to 27 MiB/s, like the USB stick, a guest logged the selector in after 6.6 s in place of 18.8 s. Without a limit it was 5.9 s in place of 8.7 s.
 - **Text screens** — The selector has a title bar and a highlighted line. The last row shows the keys with arrow signs, and a box names the key for the next step. Arrow keys and one Enter start an application. Before, that took a number and two Enters. Letters act at once. Keys pressed while the system starts or while an application is open are dropped.
-- **Software list** — A [trial](crates/selector/examples/software/main.rs) of the list for a later first start, with search, one primary application and more optional ones, and a page to check the choice. It needs 4 MB of memory with 3,396 entries. No image contains it, and it downloads nothing.
+- **Software list** — A [trial](crates/selector/src/software.rs) of the list for a later first start, with search, one primary application and more optional ones, and a page to check the choice. It needs 4 MB of memory with 3,396 entries. No image contains it, and it downloads nothing.
 
 **Tests** — All parts of `make check` passed, with 789 Python tests, 1 opt-in skip, 77 Rust tests and 1 ignored. The independent checks and `make graphics-test` passed, and so did REUSE lint for 297 files. A trial image passed its inspection and the guest checks of the start, the hardware report, a failing start, the window buttons, 20 switches between applications, two installations and the recovery of an installed disk. In the quiet start no screen names Arch.
 
@@ -801,3 +801,16 @@ Blender, Wireshark and GIMP from Flathub ran in a SoftwareOS guest and on the te
 - **Test PC** — The [run](docs/hardware/h01-2026-12-26.md) with its Wi-Fi stick connected and reached the internet. It found a wrong message for a wrong password and networks that left the list. Both are fixed and checked in guests, and all text screens now share [one layout](docs/adr/0013.md).
 
 **Gaps** — The message for a wrong password has not been seen again with the real router. An installed disk has the files, but does not offer the network yet. See the [handoff](docs/handoffs/N01-network.md).
+
+## C02 · Software from Flathub · Opus
+
+**27 December 2026** on `c02/software-list` from `962df6b`. No second person has reviewed this.
+
+- **Rule** — [ADR 0015](docs/adr/0015.md): rules decide what can run, nothing loads unasked, and every application gets the same few rights in a sandbox. 2,573 of Flathub's 3,477 applications can be chosen today. A search finds the others too and says why they cannot.
+- **First start** — Network, list, check page, download, start screen. One primary application is required, and it comes first. Later `A` on the start screen adds and removes software. Every key of the [design](docs/proposals/first-run.md#download-and-installation) works, with Skip and Cancel among them.
+- **Image** — The public image contains no application. It is 0.9 GB in place of 3.2 GB. The private test image keeps Blender and Wireshark for the tests of other tickets.
+- **Guests** — A small copy of Flathub in a network of its own tested the first start, later changes, a cut connection, a full disk and a server that fails. The real GIMP, Blender and Wireshark from Flathub opened from the start screen and left nothing behind.
+- **Memory** — In a guest the start screen leaves all but 166 MiB to applications, and before all but 236 to 249 MiB. The kernel kept 80 MiB free that no program could use. The programs themselves need as much as before. The guest test fails above the goal of 200 MiB.
+- **Found on the way** — Flatpak lets an application talk to services of the system even when it is told not to. Each application now has a message bus that leads nowhere else.
+
+**Gaps** — Nothing of this has run on the test PC. There is no sound, no update of installed software and no list on an installed disk yet. See the [handoff](docs/handoffs/C02-software.md).

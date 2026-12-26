@@ -12,7 +12,8 @@ import sys
 import tempfile
 
 import disk
-from image import PACKAGE_LIST, SYSTEM_FILE, inventory, live_manifests, unpack
+from image import (PACKAGE_LIST, SYSTEM_FILE, contents, inventory, is_private, live_manifests,
+                   unpack)
 from resolve import LOCK, ROOT, digest, verify_file
 
 OUT = ROOT / "out/d01"
@@ -33,7 +34,8 @@ def extract(iso, expected, work):
     tree = work / "tree"
     run("fsck.erofs", f"--extract={tree}", "--preserve", "--xattrs", fs,
         stdout=subprocess.DEVNULL)
-    inventory((tree / PACKAGE_LIST).read_bytes(), json.loads(LOCK.read_text())["packages"])
+    packages = json.loads(LOCK.read_text())["packages"]
+    inventory((tree / PACKAGE_LIST).read_bytes(), contents(packages, is_private(iso)))
     return tree
 
 

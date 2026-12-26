@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 
 # The system itself, without a package manager and without tools that only build an image.
-# applications.toml adds the packages of the applications.
+# applications.toml adds the packages of its applications, only to the private test image.
 bash
 coreutils
 gtk3
@@ -21,6 +21,11 @@ linux-firmware-realtek
 iwd
 # The radio rules of each country, read by the kernel
 wireless-regdb
+# Installs software from Flathub and starts each application in a sandbox of its own. The others
+# are for its server's certificate and for each application's own message bus.
+flatpak
+ca-certificates
+dbus
 
 # Vulkan drivers of the locked Mesa. On NVIDIA cards from 2018 on, OpenGL needs one too.
 vulkan-intel

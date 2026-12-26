@@ -42,6 +42,7 @@ EXPECTED_SYSCTL = {
     "kernel.dmesg_restrict": "1", "kernel.kptr_restrict": "2",
     "kernel.kexec_load_disabled": "1", "kernel.unprivileged_bpf_disabled": "1",
     "kernel.yama.ptrace_scope": "1", "dev.tty.ldisc_autoload": "0", "dev.tty.legacy_tiocsti": "0",
+    "vm.min_free_kbytes": "16384",
 }
 DENIED = (*(name for name in probe.LIVE if name != "control"), "system-journal")
 ALLOWED = ("control", *probe.SAMPLER)
