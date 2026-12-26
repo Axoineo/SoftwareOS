@@ -209,6 +209,16 @@ Every later start goes straight to the selector and needs no network.
 
 **Done when** a guest has shown every row of the table, a cut connection and a full disk, and no part of a skipped or canceled application is left behind.
 
+### Switch, add and remove later
+
+**Proposed on 26 December 2026.** The start screen is the place for all three, so nobody has to learn a second one.
+
+- **Switch.** Save, close the application, and the start screen is back with every installed one. The arrow keys and Enter start the next. One application runs at a time, because it should get the whole PC. That already works with the two applications of the test image. Alt+Tab switches between the windows of the running one.
+- **Add.** `A` Add software opens the same list. Installed applications are marked there. If the network is off, its page comes first. The check page and the install screen are the same as at the first start, only without the demand for a primary application.
+- **Remove, and change the primary one.** The same list does both. Before removing it names the space that becomes free. Saved files always stay.
+
+Two applications side by side, for example to copy between them, are not possible this way. They exchange saved files. If that turns out to be too little, it needs a decision of its own, because it gives up part of the promise.
+
 **Without internet** the screen offers another try, another network or "Continue without software". The last one leads to the selector with the hardware report, restart and shutdown, and the question comes back at the next start. A strict lock would leave a PC unusable because of a router. I03 also requires that offline starts keep working.
 
 Wi-Fi needs a choice by test. `iwd` is the smallest candidate with 0.9 MB. The test PC uses a Realtek USB stick, whose firmware is not in the image, and people report that some of these sticks work only with `wpa_supplicant`. Firmware for Realtek, MediaTek, Atheros and Broadcom adds up to 118 MB. Networks with a login page, as in hotels, come later.
