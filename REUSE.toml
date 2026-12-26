@@ -13,6 +13,7 @@ path = [
     "assets/branding/print/**",
     "assets/branding/variants/**",
     "assets/branding/web/**",
+    "docs/images/**",
 ]
 precedence = "aggregate"
 SPDX-FileCopyrightText = "Copyright © 2026 Axoineo"

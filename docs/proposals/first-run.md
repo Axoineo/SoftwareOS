@@ -221,7 +221,7 @@ Two applications side by side, for example to copy between them, are not possibl
 
 **Without internet** the screen offers another try, another network or "Continue without software". The last one leads to the selector with the hardware report, restart and shutdown, and the question comes back at the next start. A strict lock would leave a PC unusable because of a router. I03 also requires that offline starts keep working.
 
-Wi-Fi needs a choice by test. `iwd` is the smallest candidate with 0.9 MB. The test PC uses a Realtek USB stick, whose firmware is not in the image, and people report that some of these sticks work only with `wpa_supplicant`. Firmware for Realtek, MediaTek, Atheros and Broadcom adds up to 118 MB. Networks with a login page, as in hotels, come later.
+Wi-Fi uses `iwd`, the smallest choice with 0.9 MB. The test PC's Realtek USB stick [works with it](../hardware/h01-2026-12-26.md). The image has the firmware for Realtek only. All of Realtek, MediaTek, Atheros and Broadcom adds up to 118 MB. Networks with a login page, as in hotels, come later.
 
 ## USB stick or installed system
 
@@ -287,7 +287,7 @@ Until then every new part has to pay for itself. Network, Flatpak and the start 
 | --- | --- | --- | --- |
 | 1 | New, B03 | Fast and quiet start, built. The second run on the test PC showed it and closed H01. | Done |
 | 2 | F01's pilot, moved forward | [Measured](#what-the-pilot-found). Updates and going back to an older version stay with F01. | Done. Flatpak adds 30 packages, 16 MB to load and 75 MB on disk. The three applications with their libraries take 5.1 GB. |
-| 3 | New, N01 | Network on request, [built](../handoffs/N01-network.md) | A run on the test PC with its Wi-Fi stick |
+| 3 | New, N01 | Network on request, [built](../handoffs/N01-network.md). It connected on the test PC. | One more look at the message for a wrong password there |
 | 4 | New, C02 | A source for the software list, the first start and the ISO without applications | 2 and 3 |
 | 5 | I02, then the first real disk | Daily use becomes possible | H01 and the maintainer's approval |
 | 6 | R01 to R05, I03 | Signed system updates | 3 and 5 |

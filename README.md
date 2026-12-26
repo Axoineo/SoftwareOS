@@ -22,9 +22,20 @@ Users choose an application from a reviewed catalog. Image builders can [choose 
 
 **v0.1 internal demo** · The live ISO boots in a UEFI virtual machine. In [one boot](PROGRESS.md#i01--one-boot-live-integration), the selector completed 20 switches between two applications and recovered from a forced crash. The saved project and capture stayed intact. Rebooting discards the live session.
 
-**Installer preview** · The [VM installer](DEVELOPMENT.md#d02-installer-preview) confirms the destination and checks its identity before writing. [Two independent installations](PROGRESS.md#d03--installed-login-and-persistence) booted through UEFI, authenticated a local user and kept a project, menu order and favorite across reboot. Both recovered from full and read-only home storage. The [login preview](DEVELOPMENT.md#d03-installed-login) supports disposable virtual disks only. Real hardware qualification is next.
+**Installer preview** · The [VM installer](DEVELOPMENT.md#d02-installer-preview) confirms the destination and checks its identity before writing. [Two independent installations](PROGRESS.md#d03--installed-login-and-persistence) booted through UEFI, authenticated a local user and kept a project, menu order and favorite across reboot. Both recovered from full and read-only home storage. The [login preview](DEVELOPMENT.md#d03-installed-login) supports disposable virtual disks only. The live image also [passed on a real PC](docs/hardware/h01-2026-12-25.md).
 
 **Public release** · No public ISO is available yet. Hardware support, installation, updates and distribution review remain open. See the [release milestones](ROADMAP.md#when-can-we-share-an-image) and [development build instructions](DEVELOPMENT.md#b02-locked-live-image).
+
+## Screenshots
+
+| | |
+| --- | --- |
+| ![The start picture: HP's logo, a loading circle and the SoftwareOS logo on black](docs/images/start.png) | ![The start screen lists Blender and Wireshark and names its keys below](docs/images/start-screen.png) |
+| **Start.** The PC maker's logo comes from the PC's own firmware. | **Start screen.** Choose an application and press Enter. |
+| ![The network page lists Ethernet and a Wi-Fi network with a lock](docs/images/network.png) | ![A box asks for the password of the Wi-Fi network](docs/images/password.png) |
+| **Network.** Nothing connects before you choose it. | **Password.** It stays hidden until you press Tab. |
+
+The development image of 26 December 2026 in a virtual machine, with the firmware logo of the HP test PC. HP does not make, support or endorse SoftwareOS.
 
 ## Design
 
