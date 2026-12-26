@@ -152,7 +152,7 @@ The image audit reads every file name and every text in the system and fails whe
 
 ## Network and first start
 
-[ADR 0006](../adr/0006.md) keeps the network off and asks for a separate review before that changes. The proposal keeps its idea: nothing connects until a person asks for it, and nothing can connect to the PC.
+[ADR 0006](../adr/0006.md) keeps the network off and asks for a separate review before that changes. The proposal keeps its idea: nothing connects until a person asks for it, and nothing can connect to the PC. **Built on 26 December 2026** with `iwd`, as [ADR 0014](../adr/0014.md) describes. The test PC's Wi-Fi stick has not run it yet.
 
 1. **Connect.** A cable needs no settings, and its parts are already in the image. Wi-Fi shows a list of names, strongest first, and asks for the password of the chosen one. The screen then says that it connects, or why it could not: a wrong password, no answer from the router or no internet behind it. On the USB stick the password stays in memory and is gone after shutdown. An installed disk needs a place for it that only the system can read.
 2. **Choose.** One primary application is required. More are optional.

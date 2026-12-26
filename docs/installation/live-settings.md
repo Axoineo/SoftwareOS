@@ -17,6 +17,7 @@ Every file in [`profiles/live/system`](../../profiles/live/system). "Kept" means
 | --- | --- | --- |
 | `/etc/hostname` | Kept | Every installation is called `softwareos`. |
 | `/etc/issue` | Kept | The login screen shows the name and terminal. |
+| `/etc/iwd/main.conf` | Kept | Unused. An installed disk does not offer the network yet, because only a first live start enables its socket. |
 | `/etc/locale.conf` | Kept | The language of messages, `C.UTF-8`. |
 | `/etc/login.defs` | Kept | Right. New passwords are stored with yescrypt, and a wrong one costs three seconds. |
 | `/etc/os-release` | Kept | The system calls itself SoftwareOS. The boot file carries a copy, as systemd expects. |
@@ -29,8 +30,14 @@ Every file in [`profiles/live/system`](../../profiles/live/system). "Kept" means
 | `/etc/systemd/system/emergency.service.d/recovery.conf` | Kept | Right. It shows a restart prompt and no shell. |
 | `/etc/systemd/system/getty@tty1.service.d/selector.conf` | Removed | Right. It holds the automatic login. `login.conf` below repeats its restart policy. |
 | `/etc/systemd/system/rescue.service.d/recovery.conf` | Kept | As for emergency mode. |
+| `/etc/tmpfiles.d/systemd-resolve.conf` | Kept | Right. `/etc/resolv.conf` names the servers of the connection, or none. |
 | `/usr/lib/softwareos/recovery` | Kept | Right. Its text is true on both systems. |
+| `/usr/lib/systemd/network/50-softwareos-cable.network` | Kept | As for `/etc/iwd/main.conf`. |
+| `/usr/lib/systemd/network/50-softwareos-wifi.network` | Kept | As above. |
+| `/usr/lib/systemd/resolved.conf.d/softwareos.conf` | Kept | As above. |
 | `/usr/lib/systemd/system/plymouth-quit.service.d/softwareos.conf` | Kept | Off by the same option. |
+| `/usr/lib/systemd/system/softwareos-network.socket` | Kept | As above. |
+| `/usr/lib/systemd/system/softwareos-network@.service` | Kept | As above. |
 | `/usr/lib/systemd/system/softwareos-slow-start.service` | Kept | Unused without a start picture. |
 | `/usr/lib/systemd/system/softwareos-slow-start.timer` | Kept | Off by the same option. |
 | `/usr/lib/systemd/system/sysinit.target.wants/softwareos-slow-start.timer` | Kept | As above. |

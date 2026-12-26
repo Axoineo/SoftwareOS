@@ -1,0 +1,16 @@
+# SPDX-FileCopyrightText: Copyright © 2026 Axoineo
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+[Unit]
+Description=Network requests of the start screen
+
+# Each request gets a helper of its own, which ends with its answer.
+[Socket]
+ListenStream=/run/softwareos/network
+SocketUser=live
+SocketMode=0600
+Accept=yes
+MaxConnections=4
+
+[Install]
+WantedBy=sockets.target

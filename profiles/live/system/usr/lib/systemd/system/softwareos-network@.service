@@ -1,0 +1,36 @@
+# SPDX-FileCopyrightText: Copyright © 2026 Axoineo
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+[Unit]
+Description=Network request of the start screen
+CollectMode=inactive-or-failed
+
+# It asks systemd and iwd to do the work, so it needs one right of root: to switch a card on.
+[Service]
+ExecStart=/usr/bin/softwareos-network
+StandardInput=socket
+StandardOutput=socket
+StandardError=journal
+RuntimeMaxSec=100
+StateDirectory=iwd
+StateDirectoryMode=0700
+CapabilityBoundingSet=CAP_NET_ADMIN
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+NoNewPrivileges=yes
+PrivateDevices=yes
+PrivateTmp=yes
+ProtectClock=yes
+ProtectControlGroups=yes
+ProtectHome=yes
+ProtectHostname=yes
+ProtectKernelLogs=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+ProtectSystem=strict
+RestrictAddressFamilies=AF_UNIX AF_NETLINK
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
