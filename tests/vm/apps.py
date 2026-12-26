@@ -67,7 +67,7 @@ def type_text(monitor, text):
 LONGEST_MENU = 20  # Entries to look at before giving up
 # Letters Tesseract confuses on the console font. Applied to both sides, so a term still
 # has to match everywhere else.
-OCR_CONFUSIONS = str.maketrans({"w": "u", "j": "u"})
+OCR_CONFUSIONS = str.maketrans({"w": "u", "j": "u", "m": "n"})
 # Any of these on screen means the selector or session reported a failure.
 FAILURES = ("not ready", "selection disabled", "graphics failed", "session failed")
 
@@ -272,11 +272,12 @@ def guest(command, folder, label, timeout, qmp, drive):
                 proc.kill()
 
 
-def run(ticket, label, inputs, workflow, report=None, *, journal=True):
+def run(ticket, label, inputs, workflow, report=None, *, journal=True, devices=None):
     """Boot the ISO from ISO and ISO_SHA256 with the inputs and run workflow.
 
     workflow(monitor, folder, disk, timeout) drives the guest and returns a dictionary
-    of evidence for report.json. Evidence goes to out/<ticket>/run-*/.
+    of evidence for report.json. Evidence goes to out/<ticket>/run-*/. devices(folder) returns
+    more words for QEMU. Without it the guest has no network card.
     """
     iso = Path(os.environ["ISO"]).resolve()
     checksum = boot.verify_iso(iso, os.environ["ISO_SHA256"])
@@ -294,7 +295,7 @@ def run(ticket, label, inputs, workflow, report=None, *, journal=True):
     command = boot.qemu_command(iso, rom, nvram, accel) + [
         "-drive", f"if=virtio,format=raw,file={disk}",
         "-qmp", f"unix:{qmp},server=on,wait=off",
-    ]
+    ] + (devices(folder) if devices else [])
     (folder / "command.txt").write_text(shlex.join(command) + "\n")
     result = {"iso_sha256": checksum, "accel": accel, "command": command, "status": "failed",
               "firmware": {str(p): boot.digest(p) for p in (rom, template)}, **(report or {})}

@@ -9,6 +9,7 @@ use std::io::{self, IsTerminal, Write};
 use std::{fs, process::Command};
 
 mod hardware;
+mod network;
 mod settings;
 use settings::Settings;
 mod supervisor;
@@ -106,6 +107,9 @@ fn menu(supervisor: &Supervisor, notice: &str, settings: &Settings, size: (usize
     }
     page.foot.line(Style::Plain, &status);
     page.foot.space();
+    if network::available() {
+        keys.push(("N", "Network"));
+    }
     if hardware::available() {
         keys.extend([("H", "Hardware report"), ("D", "Watch displays")]);
     }
@@ -235,7 +239,10 @@ fn main() -> io::Result<()> {
         if !wait.is_empty() {
             menu(&supervisor, &wait, &settings, terminal::size()).show(&mut out)?;
         }
-        if matches!(letter, 'h' | 'd') && hardware::available() {
+        if letter == 'n' && network::available() {
+            notice = network::show(&mut keys, &mut out)
+                .unwrap_or_else(|error| format!("Network failed - {error}"));
+        } else if matches!(letter, 'h' | 'd') && hardware::available() {
             notice = match hardware::show(&mut keys, &mut out, letter == 'd') {
                 Ok(()) => "Hardware report closed".into(),
                 Err(error) => format!("Hardware report failed - {error}"),

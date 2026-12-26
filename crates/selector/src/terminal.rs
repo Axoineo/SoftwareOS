@@ -159,6 +159,12 @@ impl<R: BufRead> Keys<R> {
         }
     }
 
+    /// While work goes on, let `next` return None after a tenth of a second without a key.
+    pub fn hurry(&self, on: bool) -> io::Result<()> {
+        let (count, tenths) = if on { ("0", "1") } else { ("1", "0") };
+        stty(&["min", count, "time", tenths]).map(drop)
+    }
+
     /// Drop the keys pressed while something else had the screen. A second Enter must not
     /// start an application again after it closes.
     pub fn forget(&mut self) -> io::Result<()> {

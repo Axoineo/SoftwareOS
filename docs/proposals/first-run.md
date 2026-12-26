@@ -22,6 +22,7 @@ SPDX-License-Identifier: CC-BY-4.0
 | A text screen for this list, not a graphical one | Yes, but the roadmap says "graphical selector" in phase 3 | Built. The roadmap line should follow. |
 | Connect to a network first | **Partly** | Ask for it first. The network stays off until a person connects. |
 | No way on without a primary application | **Partly** | Required, with one way on while there is no internet |
+| Cancel a download, and skip one | Yes | Cancel leads back to the list. Skip is only for the additional applications, because SoftwareOS needs a primary one. |
 | Everything from the USB stick | **No** | A live session keeps downloads in memory and loses them at shutdown. The full flow belongs to the installed system. |
 
 ## Start
@@ -178,15 +179,45 @@ The image audit reads every file name and every text in the system and fails whe
 
 ## Network and first start
 
-[ADR 0006](../adr/0006.md) keeps the network off and asks for a separate review before that changes. The proposal keeps its idea: nothing connects until a person asks for it, and nothing can connect to the PC.
+[ADR 0006](../adr/0006.md) keeps the network off and asks for a separate review before that changes. The proposal keeps its idea: nothing connects until a person asks for it, and nothing can connect to the PC. **Built on 26 December 2026** with `iwd`, as [ADR 0014](../adr/0014.md) describes. The test PC's Wi-Fi stick has not run it yet.
 
 1. **Connect.** A cable needs no settings, and its parts are already in the image. Wi-Fi shows a list of names, strongest first, and asks for the password of the chosen one. The screen then says that it connects, or why it could not: a wrong password, no answer from the router or no internet behind it. On the USB stick the password stays in memory and is gone after shutdown. An installed disk needs a place for it that only the system can read.
 2. **Choose.** One primary application is required. More are optional.
 3. **Check.** The total download and the space are shown before anything starts.
-4. **Download.** It can be stopped and continued.
-5. **Ready.** The selector shows the primary application first. It does not start by itself.
+4. **Download.** The primary application comes first. [The screen below](#while-software-installs) can cancel, skip and continue.
+5. **Ready.** Enter starts the primary application. The selector shows it first from then on.
 
 Every later start goes straight to the selector and needs no network.
+
+### While software installs
+
+**Agreed with the maintainer on 26 December 2026, not built yet.** One text screen lists every chosen application with its state: Waiting, Downloading, Installing, Ready, Skipped or Failed. Below stand one bar, the size, the speed and the time left. The keys follow [the rule for all text screens](../adr/0013.md).
+
+| Situation | Keys |
+| --- | --- |
+| The primary application loads | `Esc` Cancel |
+| The primary one is ready and another one loads | `S` Skip, `Esc` Cancel, `Enter` Start the primary application |
+| The primary one failed | `Esc` Back, `Enter` Try again |
+| Everything has ended | `R` Try again, only if one failed. `Esc` Back, `Enter` Start the primary application |
+
+- **Cancel** ends the download and opens the list again, with the same choices still marked. Applications that are ready stay. Loaded parts stay too, so continuing does not start from zero. The parts of an application that is no longer chosen are removed.
+- **Skip** drops the current additional application and goes on with the next one. After the last one the primary application starts, because the person who pressed the key is there. A skipped application can be chosen again later.
+- **No skip for the primary application.** Someone who no longer wants it cancels and chooses another one.
+- **A failure stops only its own application.** An additional one is marked with the reason, and the next one goes on, so nobody has to watch the screen. If the network is gone, everything waits and tries again, and `N` opens the network page.
+- **Nothing opens unasked.** If everything ends by itself, the screen waits with "Ready". An application that opens hours later would take memory with nobody there.
+- **The primary application gets the whole PC.** While it runs, the other downloads wait. They go on when it closes.
+
+**Done when** a guest has shown every row of the table, a cut connection and a full disk, and no part of a skipped or canceled application is left behind.
+
+### Switch, add and remove later
+
+**Proposed on 26 December 2026.** The start screen is the place for all three, so nobody has to learn a second one.
+
+- **Switch.** Save, close the application, and the start screen is back with every installed one. The arrow keys and Enter start the next. One application runs at a time, because it should get the whole PC. That already works with the two applications of the test image. Alt+Tab switches between the windows of the running one.
+- **Add.** `A` Add software opens the same list. Installed applications are marked there. If the network is off, its page comes first. The check page and the install screen are the same as at the first start, only without the demand for a primary application.
+- **Remove, and change the primary one.** The same list does both. Before removing it names the space that becomes free. Saved files always stay.
+
+Two applications side by side, for example to copy between them, are not possible this way. They exchange saved files. If that turns out to be too little, it needs a decision of its own, because it gives up part of the promise.
 
 **Without internet** the screen offers another try, another network or "Continue without software". The last one leads to the selector with the hardware report, restart and shutdown, and the question comes back at the next start. A strict lock would leave a PC unusable because of a router. I03 also requires that offline starts keep working.
 
@@ -225,6 +256,19 @@ Users and sponsors will ask why they should leave an established distribution. A
 
 [BENCHMARKS.md](../../BENCHMARKS.md) compares only with a minimal Arch system so far. That finds our own overhead, but few people use such a system. The proposal adds Ubuntu and Fedora with their normal desktops, installed on the same PC. That is possible after step 5 below. Nothing of it is measured yet. All of these systems use nearly the same kernel and drivers, so a render will probably take about as long everywhere. The difference should show in free memory, in work in the background and in the time until the application is ready.
 
+**What to expect.** These numbers come from different computers, so they show a direction and not a result.
+
+| | SoftwareOS so far | Ubuntu and Fedora | Expectation |
+| --- | --- | --- | --- |
+| Memory in use before an application starts | About 250 MiB at the text screen, in a guest | Ubuntu 26.04 with GNOME: [894 MiB in a guest](https://computingforgeeks.com/desktop-environment-ram-usage/), counted the same way | The clearest lead, about 600 MiB |
+| ISO | About 1.4 GB without applications, estimated | [Ubuntu 26.10](https://releases.ubuntu.com/26.10/) 6.2 GB, [Fedora 45](https://dl.fedoraproject.org/pub/fedora/linux/releases/45/Workstation/x86_64/iso/) 2.7 GB | Smaller, but the applications come on top |
+| Kernel to the first screen | 4.6 s in a guest | 11.2 s to the panel for Ubuntu in the guest above | Probably faster. Only a run on one PC can say. |
+| Rendering time | 3.9 % slower with Flathub's Blender than with the image's own | Not measured | About the same everywhere |
+| Start of an application | Blender 1.5 s slower from Flathub | Not measured | No lead |
+| Choice of software, hardware and habits | 2,510 of Flathub's 3,397 applications, one PC tested | Far ahead | They stay ahead |
+
+**The own goal is not met yet.** [BENCHMARKS.md](../../BENCHMARKS.md) asks for less than 200 MiB at the selector. Step 4 should find the missing 50 MiB and add a guest test that fails above a fixed limit, so that the system cannot grow unnoticed.
+
 Until then every new part has to pay for itself. Network, Flatpak and the start picture each have a limit above or get one in their ticket, and a part that misses it does not go in.
 
 ## What would change
@@ -243,7 +287,7 @@ Until then every new part has to pay for itself. Network, Flatpak and the start 
 | --- | --- | --- | --- |
 | 1 | New, B03 | Fast and quiet start, built. The second run on the test PC showed it and closed H01. | Done |
 | 2 | F01's pilot, moved forward | [Measured](#what-the-pilot-found). Updates and going back to an older version stay with F01. | Done. Flatpak adds 30 packages, 16 MB to load and 75 MB on disk. The three applications with their libraries take 5.1 GB. |
-| 3 | New, N01 | Network on request | H01's PC and its Wi-Fi stick |
+| 3 | New, N01 | Network on request, [built](../handoffs/N01-network.md) | A run on the test PC with its Wi-Fi stick |
 | 4 | New, C02 | A source for the software list, the first start and the ISO without applications | 2 and 3 |
 | 5 | I02, then the first real disk | Daily use becomes possible | H01 and the maintainer's approval |
 | 6 | R01 to R05, I03 | Signed system updates | 3 and 5 |

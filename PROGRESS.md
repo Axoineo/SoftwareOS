@@ -790,3 +790,13 @@ The automated run did not pass. Tesseract read “Wireshark” as “Uireshark�
 **Measured on 25 and 26 December 2026** on `f01/flatpak-pilot`. This is a pilot for the [first-run design](docs/proposals/first-run.md#what-the-pilot-found), so ticket F01 stays open and the release count does not change.
 
 Blender, Wireshark and GIMP from Flathub ran in a SoftwareOS guest and on the test PC. Compared with the image's own builds, a Blender render took 3.9 % longer and starts took 0.2 to 1.5 s longer. Blender needed 4 % less memory while open. Wireshark needed 54 MiB more, which is over the limit of 5 %. Files, closing, starting without a network, an interrupted download, a full disk and GIMP with fewer rights all passed. The [handoff](docs/handoffs/F01-pilot.md) has the numbers, the method and three things the session needs before it can start such applications.
+
+## N01 · Network on request · Opus
+
+**26 December 2026** on `n01/network` from `5e8e3a3`. No second person has reviewed this, and no real Wi-Fi card has run it.
+
+- **Rule** — [ADR 0014](docs/adr/0014.md): nothing connects before a person asks, and nothing accepts connections. Key `N` on the start screen opens the page with the cable and the Wi-Fi networks.
+- **Parts** — `iwd` joins Wi-Fi networks. systemd's own parts set addresses and names. One root helper takes five fixed requests from the live user. Five packages were added, 9.5 MB.
+- **Guests** — Image `21024418…` passed every guest test, with a cable, a simulated Wi-Fi router, a wrong password, a cancel and a PC without a card among them. A connection needs about 6 MiB of memory, below the limit of 20 MiB, and nothing while the network is off. After disconnecting, no program, port, address or password is left.
+
+**Gaps** — The test PC's Wi-Fi stick needs a run on the PC. An installed disk has the files, but does not offer the network yet. See the [handoff](docs/handoffs/N01-network.md).

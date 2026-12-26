@@ -409,10 +409,16 @@ class CommandTests(unittest.TestCase):
             source = path.read_text().split("#[cfg(test)]")[0]
             found[path.name] = re.findall(r"Command::new\(([^)]*)\)", source)
         commands = {argument for arguments in found.values() for argument in arguments}
+        network = {f'"/usr/bin/{name}"'
+                   for name in ("busctl", "journalctl", "networkctl", "systemctl")}
         self.assertEqual(commands, {
             '"/usr/bin/kill"', '"/usr/bin/labwc"', '"/usr/bin/loginctl"',
             '"/usr/bin/softwareos-window"', '"/usr/bin/stty"', '"/usr/bin/systemd-run"',
-            '"/usr/bin/python3"', "app.executable"})
+            '"/usr/bin/python3"', "app.executable", *network})
+        # Only the network helper controls services and cards. It takes five fixed requests.
+        for command in network:
+            self.assertEqual([name for name, args in found.items() if command in args],
+                             ["softwareos-network.rs"])
         # The installed selector can only use the isolated interpreter with the
         # reviewed preference writer. Catalog IDs follow the fixed command.
         self.assertEqual([name for name, args in found.items() if '"/usr/bin/python3"' in args],

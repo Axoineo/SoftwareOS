@@ -87,8 +87,8 @@ def start_picture(tree, package):
                     *(f"{spinner}/{name}" for name in THEME_CIRCLE)], check=True)
 
 
-SESSION_PROGRAMS = ("softwareos-selector", "softwareos-graphics", "softwareos-session",
-                    "softwareos-window")
+SESSION_PROGRAMS = ("softwareos-selector", "softwareos-graphics", "softwareos-network",
+                    "softwareos-session", "softwareos-window")
 
 
 def install_session(tree, bindir):

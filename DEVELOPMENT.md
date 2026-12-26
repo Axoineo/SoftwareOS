@@ -52,6 +52,7 @@ Run `make setup` before the first build and after a lockfile change. It fetches 
 | `make hardware-iso` | Build a private reference test image with verified read-only workflow inputs |
 | `make vm-start` | Show each way a start can look: the start picture, its messages, a slow start and every kind of failure. `CASES="normal slow"` runs some of them. |
 | `make vm-hardware` | Boot the live ISO on a simulated 16 GB USB stick, exercise graphics and check both reports through their final page |
+| `make vm-network` | Connect a guest by cable and by Wi-Fi to simulated routers, cancel, and check that nothing stays on. `--scenario` of the [runner](tests/vm/network.py) runs one part. |
 | `make vm-windows` | Close, maximize, move and resize the windows of every live application with a virtual mouse |
 | `make progress` | Refresh the README bar from the release dependencies |
 | `make clean` | Clear the local Cargo target directory, keeping image and evidence files under `out/` |
@@ -236,11 +237,14 @@ The runner verifies the copied payload before extending the file and attaches it
 
 Run `make vm-windows` with the same variables. It uses a virtual mouse to close, maximize, move and resize the windows of every application in the live profile.
 
+Run `make vm-network` to check the [network on request](docs/adr/0014.md). It needs no internet and sends nothing to it. QEMU plays the router at the end of the cable. For Wi-Fi the guest's kernel simulates two radios, and a second `iwd` in a namespace of its own plays the router. A real card can still behave differently, so the test PC's Wi-Fi stick needs a run on the PC. Results are in `out/n01/run-*/`, with `looks.json` for what ran, listened and was stored after each step.
+
 On the live tty1 selector, press a letter. It acts at once.
 
 | Key | Action |
 | --- | --- |
 | H | Show the hardware report and per-device renderer probes. Photograph the report pages for the test record. |
+| N | Open the network page. It lists the cable and the Wi-Fi networks, and connects only what a person chooses. |
 | D | Watch displays for 60 seconds. Disconnect and reconnect an external display once during that interval, allowing time for detection between changes. Wait for the report. |
 | G | Check the compositor and test window. Returning to the selector tests cleanup. This alone cannot verify GPU acceleration. |
 
