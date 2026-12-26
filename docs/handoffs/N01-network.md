@@ -22,30 +22,30 @@ SPDX-License-Identifier: CC-BY-4.0
 
 ## Evidence
 
-The image is `21024418…` of 26 December, built from commit `28b7280` with the four Vulkan drivers. Later commits change only documents. All guests used KVM. Logs are in the worktree's private `out/n01/logs/` and `out/choose/pc/`, and in the folder of each runner.
+The image is `aa0e03b0…` of 26 December, built from commit `fa1f057` with the four Vulkan drivers. Later commits change documents, pictures and one guest test. All guests used KVM. Logs are in the worktree's private `out/n01/logs/` and `out/choose/pc/`, and in the folder of each runner. The image `21024418…` with the first version of the page passed the same tests before it ran on the PC.
 
 | Check | Result |
 | --- | --- |
 | Checksums and inspection | Passed |
 | Before a person asks | No network program, address, open port or stored password |
-| Cable | Passed, `run-y3a08r1s`. Without a cable the page says so. Plugging it in later connects nothing. Enter connects, and Enter again leaves nothing behind. 6.3 MiB of memory. |
-| Wi-Fi | Passed, `run-x2khpp4m`. A wrong password is refused by name and not stored. The right one connects, with and without internet behind the router. The connection stays when the page is closed and ends on request. 6.0 MiB of memory. |
-| Cancel | Passed, `run-czre6lzb`. Esc during either connection leaves nothing running, also when the cable is plugged in afterwards. |
-| No network card | Passed, `run-i34bhnuu`. The page says so. |
-| `make vm-start` | Passed all eight cases, `run-8zkt0wx4` |
-| `make vm-hardware`, `make vm-hardening` and `make vm` | Passed, `run-pbe2josk`, `run-hpa1h13n` and `run-y5zkh1d7`. The firmware stopped once before it loaded the ISO, and the runner started that guest again. |
-| `make vm-windows` | Passed in Blender and Wireshark, `run-adfozny5` |
-| `make smoke` | Passed, `run-77qt3n40`: 20 switches, an interrupted start, the saved files and the return to the start screen |
-| `make login-image` and `make vm-state` | Passed, `build-_pyciq3x` and `run-o7opsziq`: two independent installations |
-| `make vm-recovery` | Passed all nine cases, `recovery-kbls9yoh` |
+| Cable | Passed, `run-f07b3b95`. Ethernet appears in the list when the cable is plugged in, and nothing connects. Enter connects, and Enter again leaves nothing behind. 4.7 MiB of memory. |
+| Wi-Fi | Passed, `run-n_63u224`. A wrong password is named and not stored, and the network stays in the list. The right one connects, with and without internet behind the router. The connection stays when the page is closed and ends on request. 7.3 MiB of memory. Nothing went out through the cable, which was plugged in all the time. |
+| Cancel | Passed, `run-rc3k1t6c`. Esc during either connection leaves nothing running. |
+| No network card | Passed, `run-ft2xorwn`. The page says so. |
+| `make vm-start` | Passed all eight cases, `run-poj5m2n0` |
+| `make vm-hardware`, `make vm-hardening` and `make vm` | Passed, `run-prievbc8`, `run-y9ptxhhh` and `run-pz9uayt8`. The virtual firmware stopped twice before it reached the loader, and that guest was started again. |
+| `make vm-windows` | Passed in Blender and Wireshark, `run-vnptlvlj` |
+| `make smoke` | Passed, `run-496mxtgi`: 20 switches, an interrupted start, the saved files and the return to the start screen. A first try beside another guest stopped because the test's text recognition took longer than 15 seconds. |
+| `make login-image` and `make vm-state` | Passed, `build-jybnfy35` and `run-5f2a3r4c`: two independent installations |
+| `make vm-recovery` | Passed all nine cases, the first four in `recovery-rkrrlxkn` and the other five in `recovery-l5widjmv`. The first run stopped at the damaged home folder: the screen was right, but the test's text recognition read `/hone` for `/home`. The test now accepts that. |
 | A start through Ventoy | Passed three times without a key and once with Esc, on a virtual USB stick |
-| Names | 315 files name Arch, as many as in the two images before |
+| Names | 315 files name Arch, as many as in the three images before |
 
-**Weight** — The ISO grew by 11 MB to 3,197 MB. While the network is off it costs no memory: after closing an application, a median of 271 MiB was in use in 22 samples, and 272 MiB with the image before.
+**Weight** — The ISO grew by 11 MB to 3,197 MB. While the network is off it costs no memory: after closing an application, a median of 275 MiB was in use in 22 samples, from 253 to 307 MiB. It was 271 MiB with the first version of the page and 272 MiB with the last image without a network.
 
 **Real internet** — Passed once with a private script, `run-ahk9xh0h`, on the image of 25 December with the new files added through a disk for changes. The guest found the address of Flathub's server and reached it.
 
-**Tests** — All parts of `make check` passed, with 818 Python tests, 1 opt-in skip and 89 Rust tests. The independent checks and REUSE lint passed.
+**Tests** — All parts of `make check` passed, with 822 Python tests, 1 opt-in skip and 102 Rust tests. The independent checks and REUSE lint passed.
 
 ## What the run on the PC found
 
@@ -73,7 +73,8 @@ The maintainer used the page with the real Wi-Fi stick on 26 December, see the [
 
 ## Next safe action
 
-1. The maintainer decides about the push of `n01/network`.
-2. One more look at the message for a wrong password on the PC. The image on the USB stick may only be replaced after a yes.
+1. The maintainer merges [the pull request](https://github.com/Axoineo/SoftwareOS/pull/40) when GitHub's checks have passed.
+2. The real software list, step 4 of the [first-run design](../proposals/first-run.md).
+3. One more look at the message for a wrong password on the PC, together with the next run that is needed there. The image on the USB stick may only be replaced after a yes.
 
 **Reviewer** · None yet. **Released** · The guest slot is free.
