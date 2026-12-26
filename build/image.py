@@ -87,8 +87,16 @@ def start_picture(tree, package):
                     *(f"{spinner}/{name}" for name in THEME_CIRCLE)], check=True)
 
 
-SESSION_PROGRAMS = ("softwareos-selector", "softwareos-graphics", "softwareos-session",
-                    "softwareos-window")
+# SoftwareOS's logo for the text screens, and the icon of a window whose program brings none.
+# crates/selector/src/logo.rs and tests/graphics/rc.xml look for them.
+PICTURES = {
+    "usr/share/softwareos/console/softwareos-8x16.pbm": "console/softwareos-8x16.pbm",
+    "usr/share/softwareos/console/softwareos-16x32.pbm": "console/softwareos-16x32.pbm",
+    "usr/share/icons/hicolor/scalable/apps/softwareos.svg":
+        "desktop/hicolor/scalable/apps/softwareos.svg",
+}
+SESSION_PROGRAMS = ("softwareos-selector", "softwareos-graphics", "softwareos-network",
+                    "softwareos-session", "softwareos-window")
 
 
 def install_session(tree, bindir):
@@ -107,6 +115,9 @@ def install_session(tree, bindir):
     catalog.mkdir(parents=True)
     for manifest in live_manifests():
         shutil.copyfile(manifest, catalog / manifest.name)
+    for name, source in PICTURES.items():
+        (tree / name).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(ROOT / "assets/branding" / source, tree / name)
     tools = tree / "usr/lib/softwareos"
     tools.mkdir(parents=True, exist_ok=True)
     for name in HARDWARE_TOOLS:

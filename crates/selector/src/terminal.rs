@@ -7,13 +7,18 @@ use std::io::{self, BufRead, ErrorKind, Write};
 use std::ops::Range;
 use std::process::{Command, Stdio};
 
+#[path = "logo.rs"]
+pub mod logo;
+
 /// Text stays readable in the middle of a wide screen.
 const WIDTH: usize = 100;
 /// From this height on, a page has room for more space between its parts.
 const ROOMY: usize = 30;
 /// Between two keys in a row
 const GAP: usize = 3;
-/// The only signs on a page that are not ASCII. The kernel's own console fonts have them.
+/// The spaces and the lines on both sides of a row in a frame
+const FRAME: usize = 4;
+/// The kernel's own console fonts have the arrows and the lines of a frame.
 pub const ARROWS: &str = "\u{2191} \u{2193}";
 pub const UP: &str = "\u{2191}";
 pub const DOWN: &str = "\u{2193}";
@@ -159,6 +164,13 @@ impl<R: BufRead> Keys<R> {
         }
     }
 
+    /// Let `next` return None after this many tenths of a second without a key. With 0 it waits
+    /// for a key again.
+    pub fn hurry(&self, tenths: u8) -> io::Result<()> {
+        let count = if tenths == 0 { "1" } else { "0" };
+        stty(&["min", count, "time", &tenths.to_string()]).map(drop)
+    }
+
     /// Drop the keys pressed while something else had the screen. A second Enter must not
     /// start an application again after it closes.
     pub fn forget(&mut self) -> io::Result<()> {
@@ -215,6 +227,9 @@ pub fn window(current: usize, count: usize, height: usize) -> Range<usize> {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Style {
     Plain,
+    /// The bar with the logo
+    Brand,
+    /// The name of a frame or of a part inside it
     Title,
     Faint,
     Current,
@@ -225,7 +240,8 @@ impl Style {
     fn code(self) -> &'static str {
         match self {
             Style::Plain => "",
-            Style::Title => "\x1b[1;37;44m",
+            Style::Brand => "\x1b[1;37;44m",
+            Style::Title => "\x1b[1m",
             Style::Faint => "\x1b[90m",
             Style::Current | Style::Key => "\x1b[7m",
         }
@@ -242,15 +258,21 @@ fn length(parts: &[(Style, String)]) -> usize {
 /// A key and what it does. Both are fixed texts, because they are not cleaned.
 pub type Hint = (&'static str, &'static str);
 
+fn shown((key, action): &Hint) -> Line {
+    vec![
+        (Style::Key, format!(" {key} ")),
+        (Style::Plain, format!(" {action}")),
+    ]
+}
+
 /// Some keys next to each other
-fn beside(hints: &[Hint]) -> Line {
+fn beside(hints: &[Hint], space: usize) -> Line {
     let mut line = Line::new();
-    for (key, action) in hints {
+    for hint in hints {
         if !line.is_empty() {
-            line.push(gap(GAP));
+            line.push(gap(space));
         }
-        line.push((Style::Key, format!(" {key} ")));
-        line.push((Style::Plain, format!(" {action}")));
+        line.extend(shown(hint));
     }
     line
 }
@@ -259,15 +281,22 @@ fn gap(width: usize) -> (Style, String) {
     (Style::Plain, " ".repeat(width))
 }
 
-/// Lines from top to bottom, never wider than the text column.
+/// Lines from top to bottom, never wider than their area.
 pub struct Lines {
     width: usize,
     lines: Vec<Line>,
 }
 
 impl Lines {
-    /// Some parts in one row, cut at the end of the column.
-    fn row(&mut self, mut parts: Line) {
+    fn new(width: usize) -> Self {
+        Self {
+            width,
+            lines: Vec::new(),
+        }
+    }
+
+    /// Some parts in one row, cut at the end of the area. Only `cell` and `sign` make text safe.
+    pub fn row(&mut self, mut parts: Line) {
         let mut free = self.width;
         for (_, text) in &mut parts {
             *text = text.chars().take(free).collect();
@@ -276,7 +305,7 @@ impl Lines {
         self.lines.push(parts);
     }
 
-    /// One line across the column, cut if it is too long.
+    /// One line across the area, cut if it is too long.
     pub fn line(&mut self, style: Style, text: &str) {
         self.row(vec![(style, cell(text, self.width))]);
     }
@@ -305,29 +334,60 @@ impl Lines {
         self.line(Style::Plain, &line);
     }
 
-    /// The keys that work inside this page. They stand right above the last row.
-    pub fn keys(&mut self, hints: &[Hint]) {
-        self.hints(hints);
-        self.space();
-    }
-
-    /// Keys in as many rows as they need
-    fn hints(&mut self, hints: &[Hint]) {
-        let mut first = 0;
-        for end in 1..=hints.len() {
-            if end == hints.len() || length(&beside(&hints[first..=end])) > self.width {
-                self.row(beside(&hints[first..end]));
-                first = end;
-            }
+    /// A small box in the middle to type into, with the cursor after the text. A text that is
+    /// too long shows its end.
+    pub fn field(&mut self, title: &str, text: &str, longest: usize) {
+        let inner = (longest + 1).min(self.width.saturating_sub(FRAME)).max(1);
+        let text = clean(text);
+        let text = &text[text.len().saturating_sub(inner - 1)..];
+        let mut field = Lines::new(inner);
+        field.row(vec![
+            (Style::Plain, text.to_owned()),
+            (Style::Current, " ".into()),
+        ]);
+        let left = self.width.saturating_sub(inner + FRAME) / 2;
+        for mut row in frame(title, &field, 0) {
+            row.insert(0, gap(left));
+            self.row(row);
         }
     }
 
-    /// The keys that lead away from this page. They are the last row of every screen, and each
-    /// has one place: Esc leaves on the left, Enter goes on in the middle, and the arrows turn
-    /// pages on the right.
-    pub fn steps(&mut self, leave: Option<Hint>, next: Option<Hint>, pages: &[Hint]) {
+    /// One line in the middle
+    pub fn centered(&mut self, style: Style, text: &str) {
+        let text = clean(text);
+        let left = self.width.saturating_sub(text.len()) / 2;
+        self.row(vec![gap(left), (style, text)]);
+    }
+
+    /// Keys in one row, or in columns below each other if one row is too short for them
+    fn hints(&mut self, hints: &[Hint]) {
+        for space in [GAP, GAP - 1] {
+            let row = beside(hints, space);
+            if length(&row) <= self.width {
+                return self.row(row);
+            }
+        }
+        let widest = hints.iter().map(|hint| length(&shown(hint))).max();
+        let column = widest.unwrap_or(0) + GAP;
+        let most = ((self.width + GAP) / column).max(1);
+        // Rows of about the same length, so that no key stands alone.
+        let each = hints.len().div_ceil(hints.len().div_ceil(most));
+        for hints in hints.chunks(each) {
+            let mut row = Line::new();
+            for (place, hint) in hints.iter().enumerate() {
+                if place > 0 {
+                    row.push(gap(place * column - length(&row)));
+                }
+                row.extend(shown(hint));
+            }
+            self.row(row);
+        }
+    }
+
+    /// See `Page::steps`.
+    fn steps(&mut self, leave: Option<Hint>, next: Option<Hint>, pages: &[Hint]) {
         let parts = [leave.as_slice(), next.as_slice(), pages];
-        let [left, middle, right] = parts.map(beside);
+        let [left, middle, right] = parts.map(|part| beside(part, GAP));
         let (center, edge) = (
             self.width.saturating_sub(length(&middle)) / 2,
             self.width.saturating_sub(length(&right)),
@@ -349,118 +409,225 @@ impl Lines {
     }
 }
 
-/// One screen with a title bar, a body and lines that stay at the bottom.
+/// Lines with a frame around them, its name in the upper edge, and empty rows at the end.
+fn frame(title: &str, lines: &Lines, more: usize) -> Vec<Line> {
+    let inner = lines.width + 2;
+    let title = match clean(title) {
+        title if title.is_empty() => title,
+        title => format!(
+            " {} ",
+            cell(&title, title.len().min(inner.saturating_sub(4)))
+        ),
+    };
+    let edge = |left: &str, right: &str, title: String| -> Line {
+        let line = "\u{2500}".repeat(inner.saturating_sub(title.len()));
+        vec![
+            (Style::Plain, left.into()),
+            (Style::Title, title),
+            (Style::Plain, line + right),
+        ]
+    };
+    let side = |text: &str| (Style::Plain, text.to_owned());
+    let mut rows = vec![edge("\u{250c}", "\u{2510}", title)];
+    let empty = Line::new();
+    for line in lines.lines.iter().chain(std::iter::repeat_n(&empty, more)) {
+        let mut row = vec![side("\u{2502} ")];
+        row.extend(line.iter().cloned());
+        row.push(gap(lines.width.saturating_sub(length(line))));
+        row.push(side(" \u{2502}"));
+        rows.push(row);
+    }
+    rows.push(edge("\u{2514}", "\u{2518}", String::new()));
+    rows
+}
+
+/// One screen. Every screen has the same areas in the same places, and a screen only says what
+/// belongs into each of them. From top to bottom:
+///
+/// 1. the bar with the logo
+/// 2. one or more sections with a frame and a name. The first one takes the space that is left
+/// 3. a message, which is the answer to the last key
+/// 4. the keys that work inside this page
+/// 5. the keys that lead away from it: Esc on the left, Enter in the middle, pages on the right
 pub struct Page {
     rows: usize,
     columns: usize,
-    title: Lines,
-    pub body: Lines,
-    pub foot: Lines,
+    width: usize,
+    sections: Vec<(String, Lines)>,
+    message: Lines,
+    keys: Lines,
+    steps: Lines,
 }
 
 impl Page {
+    /// A page whose first section has this name.
     pub fn new((rows, columns): (usize, usize), title: &str) -> Self {
         let width = columns.saturating_sub(4).clamp(1, WIDTH);
-        let part = || Lines {
-            width,
-            lines: Vec::new(),
-        };
         let mut page = Self {
             rows,
             columns,
-            title: part(),
-            body: part(),
-            foot: part(),
+            width,
+            sections: Vec::new(),
+            message: Lines::new(width),
+            keys: Lines::new(width),
+            steps: Lines::new(width),
         };
-        let edge = page.roomy().then_some("");
-        let title = sides("SoftwareOS", title, width);
-        for text in edge.into_iter().chain([&*title]).chain(edge) {
-            page.title.line(Style::Title, text);
-        }
-        page.title.space();
+        page.section(title);
         page
     }
 
+    /// Start another section below the last one.
+    pub fn section(&mut self, title: &str) {
+        let lines = Lines::new(self.width.saturating_sub(FRAME).max(1));
+        self.sections.push((title.to_owned(), lines));
+    }
+
+    /// The lines of the last section
+    pub fn body(&mut self) -> &mut Lines {
+        let last = self.sections.len() - 1;
+        &mut self.sections[last].1
+    }
+
+    /// What happened after the last key. Its place stays empty without one.
+    pub fn message(&mut self, text: &str) {
+        self.message.lines.clear();
+        self.message.text(text);
+    }
+
+    pub fn keys(&mut self, hints: &[Hint]) {
+        if !hints.is_empty() {
+            self.keys.hints(hints);
+        }
+    }
+
+    pub fn steps(&mut self, leave: Option<Hint>, next: Option<Hint>, pages: &[Hint]) {
+        self.steps.steps(leave, next, pages);
+    }
+
+    /// The width of the text in a section
     pub fn width(&self) -> usize {
-        self.body.width
+        self.sections[0].1.width
     }
 
     pub fn roomy(&self) -> bool {
         self.rows >= ROOMY
     }
 
-    /// Rows that neither part uses yet.
+    /// Rows that no line uses yet.
     pub fn free(&self) -> usize {
-        let used = [&self.title, &self.body, &self.foot].map(|part| part.lines.len());
+        let sections = self.sections.iter().map(|(_, lines)| lines.lines.len() + 2);
+        let above = self.brand().len() + usize::from(self.roomy());
         self.rows
-            .saturating_sub(used.iter().sum::<usize>() + usize::from(self.roomy()))
+            .saturating_sub(above + sections.sum::<usize>() + self.foot().len())
     }
 
-    /// Every row of the screen. A small console cuts the body, never the foot. A large one
-    /// leaves the last row empty, because some screens hide their edge.
-    pub fn lines(&self) -> Vec<Option<&Line>> {
-        let foot = self.foot.lines.len() + usize::from(self.roomy());
-        let above = self.rows.saturating_sub(foot);
-        let mut lines: Vec<_> = (self.title.lines.iter().chain(&self.body.lines))
-            .take(above)
-            .map(Some)
-            .collect();
-        lines.resize_with(above, || None);
-        lines.extend(self.foot.lines.iter().map(Some));
-        lines.resize_with(self.rows, || None);
-        lines
+    /// The bar with the logo in its middle, or with the name where a console has no logo.
+    fn brand(&self) -> Vec<Line> {
+        let name = vec![String::from("SoftwareOS")];
+        let rows = match logo::logo() {
+            Some(rows) if self.roomy() => rows,
+            _ if self.roomy() => [vec![String::new()], name, vec![String::new()]].concat(),
+            _ => name,
+        };
+        let middle = |text: String| {
+            let left = self.width.saturating_sub(text.chars().count()) / 2;
+            vec![(Style::Brand, " ".repeat(left) + &text)]
+        };
+        rows.into_iter().map(middle).collect()
+    }
+
+    /// The areas below the sections. A large console has space between them, keeps the place of an
+    /// empty one and leaves its last row empty, because some screens hide their edge.
+    fn foot(&self) -> Vec<Line> {
+        let empty = vec![Line::new()];
+        let mut rows = Vec::new();
+        for area in [&self.message, &self.keys, &self.steps] {
+            if area.lines.is_empty() && !self.roomy() && !std::ptr::eq(area, &self.message) {
+                continue;
+            }
+            if self.roomy() {
+                rows.push(Line::new());
+            }
+            let area = if area.lines.is_empty() {
+                &empty
+            } else {
+                &area.lines
+            };
+            rows.extend(area.iter().cloned());
+        }
+        if self.roomy() {
+            rows.push(Line::new());
+        }
+        rows
+    }
+
+    /// Every row of the screen. A small console cuts the sections, never the keys.
+    pub fn lines(&self) -> Vec<Line> {
+        let mut rows = self.brand();
+        if self.roomy() {
+            rows.push(Line::new());
+        }
+        let mut more = self.free();
+        for (title, lines) in &self.sections {
+            rows.extend(frame(title, lines, std::mem::take(&mut more)));
+        }
+        let foot = self.foot();
+        rows.truncate(self.rows.saturating_sub(foot.len()));
+        rows.extend(foot);
+        rows.resize(self.rows, Line::new());
+        rows
     }
 
     pub fn show(&self, out: &mut impl Write) -> io::Result<()> {
-        let margin = self.columns.saturating_sub(self.width()) / 2;
-        let mut current = 1;
-        for (row, line) in self.lines().into_iter().enumerate() {
+        let margin = self.columns.saturating_sub(self.width) / 2;
+        let mut cursor = (1, margin + 1);
+        for (row, line) in self.lines().iter().enumerate() {
             write!(out, "\x1b[{};1H", row + 1)?;
-            let mut left = margin;
-            for (style, text) in line.into_iter().flatten() {
+            let mut place = margin;
+            for (index, (style, text)) in line.iter().enumerate() {
+                let left = if index == 0 { margin } else { 0 };
                 match style {
                     // The color reaches both edges of the screen.
-                    Style::Title => write!(out, "{}{:left$}{text}\x1b[K", style.code(), "")?,
+                    Style::Brand => write!(out, "{}{:left$}{text}\x1b[K", style.code(), "")?,
                     _ => write!(out, "{:left$}{}{text}", "", style.code())?,
                 }
                 write!(out, "\x1b[0m")?;
                 if *style == Style::Current {
-                    current = row + 1;
+                    cursor = (row + 1, place + 1);
                 }
-                left = 0;
+                place += text.chars().count();
             }
-            if !matches!(line.and_then(|line| line.first()), Some((Style::Title, _))) {
+            if !matches!(line.first(), Some((Style::Brand, _))) {
                 write!(out, "\x1b[K")?;
             }
         }
         // Screen readers and braille displays follow the hidden cursor.
-        write!(out, "\x1b[{current};{}H", margin + 1)?;
+        write!(out, "\x1b[{};{}H", cursor.0, cursor.1)?;
         out.flush()
     }
 }
 
 #[cfg(test)]
 impl Page {
-    /// The words on the screen, as a person reads them.
+    /// The words on the screen, as a person reads them, without the lines of the frames
     pub fn plain(&self) -> String {
-        let line = |line: &Line| {
-            let text: String = line
-                .iter()
-                .map(|(style, text)| match style {
-                    Style::Key => text.trim(),
-                    _ => text,
-                })
-                .collect();
-            text.trim_end().to_owned() + "\n"
+        let line = |line: Line| {
+            let text = line.into_iter().map(|(style, text)| match style {
+                Style::Key => text.trim().to_owned(),
+                _ => text,
+            });
+            let text = text.collect::<String>();
+            let edge = |c: char| c == ' ' || ('\u{2500}'..='\u{257f}').contains(&c);
+            text.trim_matches(edge).to_owned() + "\n"
         };
-        self.lines().into_iter().flatten().map(line).collect()
+        self.lines().into_iter().map(line).collect()
     }
 
     /// The first text with this style
-    pub fn styled(&self, wanted: Style) -> Option<&str> {
-        let mut parts = self.lines().into_iter().flatten().flatten();
+    pub fn styled(&self, wanted: Style) -> Option<String> {
+        let mut parts = self.lines().into_iter().flatten();
         let part = parts.find(|(style, _)| *style == wanted);
-        part.map(|(_, text)| text.trim_end())
+        part.map(|(_, text)| text.trim_end().to_owned())
     }
 }
 
@@ -515,12 +682,16 @@ mod tests {
 
     #[test]
     fn long_messages_wrap_without_losing_a_word() {
-        let mut page = Page::new((25, 24), "Test");
+        let mut lines = Lines::new(20);
         let message = "cannot open /a/very/long/path/without/spaces now";
-        page.body.text(message);
-        let text = page.plain();
-        let lines: Vec<_> = text.lines().skip(2).collect();
-        assert!(lines.iter().all(|line| line.len() <= 20));
+        lines.text(message);
+        let lines = lines
+            .lines
+            .iter()
+            .flatten()
+            .map(|(_, text)| text.trim_end());
+        let lines: Vec<_> = lines.collect();
+        assert!(lines.len() > 2 && lines.iter().all(|line| line.len() <= 20));
         assert_eq!(lines.concat().replace(' ', ""), message.replace(' ', ""));
     }
 
@@ -538,9 +709,10 @@ mod tests {
     fn each_step_has_its_place_in_the_last_row() {
         let foot = |columns: usize, next: Option<Hint>, pages: &[Hint]| {
             let mut page = Page::new((10, columns), "Test");
-            page.foot.steps(Some(("Esc", "Exit")), next, pages);
-            assert_eq!(page.styled(Style::Key), Some(" Esc"));
-            page.plain().lines().skip(2).collect::<Vec<_>>().join("\n")
+            page.steps(Some(("Esc", "Exit")), next, pages);
+            assert_eq!(page.styled(Style::Key).as_deref(), Some(" Esc"));
+            let text = page.plain();
+            text.trim_end()[text.find("Esc").unwrap()..].to_owned()
         };
         let next = Some(("Enter", "Continue"));
         let pages = [(UP, "Previous page"), (DOWN, "Next page")];
@@ -561,11 +733,87 @@ mod tests {
         // A narrow console needs more rows.
         assert_eq!(
             foot(44, next, &pages),
-            "Esc Exit   Enter Continue\n\u{2191} Previous page   \u{2193} Next page"
+            "Esc Exit          Enter Continue\n\u{2191} Previous page   \u{2193} Next page"
         );
-        let mut page = Page::new((10, 80), "Test");
-        page.foot.steps(None, None, &[]);
-        assert_eq!(page.plain().trim_end().lines().count(), 1);
+    }
+
+    #[test]
+    fn keys_that_need_more_rows_stand_in_columns() {
+        let hints = [
+            (ARROWS, "Move"),
+            ("R", "Reload"),
+            ("G", "Graphics check"),
+            ("N", "Network"),
+            ("H", "Hardware report"),
+            ("D", "Watch displays"),
+        ];
+        let rows = |width, count| {
+            let mut lines = Lines::new(width);
+            lines.hints(&hints[..count]);
+            let rows = lines.lines.iter();
+            let text = |row: &Line| row.iter().map(|(_, text)| &**text).collect::<String>();
+            rows.map(text).collect::<Vec<_>>()
+        };
+        // All six fit into the usual width, with a little less space between them.
+        let all = rows(WIDTH, 6);
+        assert!(
+            all.len() == 1 && all[0].contains(" Move   R  Reload "),
+            "{all:?}"
+        );
+        // Elsewhere no key stands alone, and each stands below another one.
+        let two = rows(76, 6);
+        assert_eq!(two.len(), 2);
+        assert_eq!(
+            two[0].find("Reload"),
+            Some(two[1].find("Hardware").unwrap() + 4)
+        );
+        assert_eq!(rows(76, 4).len(), 1);
+        assert_eq!(rows(30, 6).len(), 6);
+    }
+
+    #[test]
+    fn sections_share_the_screen_and_the_first_one_grows() {
+        for size in [(25, 80), (48, 170), (67, 240)] {
+            let mut page = Page::new(size, "One");
+            page.body().line(Style::Plain, "first");
+            page.section("Two");
+            page.body().line(Style::Plain, "second");
+            page.message("Something happened.");
+            page.steps(Some(("Esc", "Back")), None, &[]);
+            let lines = page.lines();
+            assert_eq!(lines.len(), size.0);
+            let text = |line: &Line| line.iter().map(|(_, text)| &**text).collect::<String>();
+            let rows: Vec<_> = lines.iter().map(text).collect();
+            let at = |word: &str| rows.iter().position(|row| row.contains(word)).unwrap();
+            assert!(rows[at("One")].starts_with("\u{250c} One \u{2500}"));
+            // No empty row between the two frames, and the message right below them.
+            assert!(rows[at("Two") - 1].starts_with('\u{2514}'));
+            let space = usize::from(page.roomy());
+            assert_eq!(at("second") + 2 + space, at("Something happened."));
+            assert_eq!(at("Esc") + 1 + space, size.0);
+            for row in &rows[at("One")..=at("second") + 1] {
+                assert_eq!(row.chars().count(), page.width() + FRAME, "{row}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_field_keeps_the_end_of_a_long_text() {
+        let field = |width, text: &str| {
+            let mut lines = Lines::new(width);
+            lines.field("Password", text, 63);
+            assert!(lines.lines.iter().all(|line| length(line) <= width));
+            lines.lines[1]
+                .iter()
+                .map(|(_, text)| &**text)
+                .collect::<String>()
+        };
+        assert_eq!(
+            field(96, "abc").trim(),
+            format!("\u{2502} abc{:62}\u{2502}", "")
+        );
+        let long = field(30, &("x".repeat(60) + "end"));
+        assert!(long.contains("xend  \u{2502}"), "{long}");
     }
 
     #[test]
@@ -573,19 +821,20 @@ mod tests {
         for size in [(25, 80), (67, 240), (10, 40), (3, 5), (1, 1)] {
             let mut page = Page::new(size, "Test");
             for number in 0..80 {
-                page.body.line(Style::Plain, &format!("line {number}"));
+                page.body().line(Style::Plain, &format!("line {number}"));
             }
-            page.body.line(Style::Current, "current");
-            page.foot.text("kept at the bottom");
-            page.foot.keys(&[(ARROWS, "Move"), ("R", "Reload")]);
-            page.foot.steps(
+            page.body().line(Style::Current, "current");
+            page.message("kept at the bottom");
+            page.keys(&[(ARROWS, "Move"), ("R", "Reload")]);
+            page.steps(
                 Some(("Esc", "Back")),
                 Some(("Enter", "Continue")),
                 &[(UP, "Previous page"), (DOWN, "Next page")],
             );
             assert_eq!(page.lines().len(), size.0);
-            let mut lines = page.lines().into_iter().flatten();
-            assert!(lines.all(|line| length(line) <= page.width()), "{size:?}");
+            let lines = page.lines();
+            let fits = |line: &Line| length(line) <= page.width.max(5);
+            assert!(lines.iter().all(fits), "{size:?}");
             let mut out = Vec::new();
             page.show(&mut out).unwrap();
             let text = String::from_utf8(out).unwrap();

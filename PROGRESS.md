@@ -790,3 +790,14 @@ The automated run did not pass. Tesseract read “Wireshark” as “Uireshark�
 **Measured on 25 and 26 December 2026** on `f01/flatpak-pilot`. This is a pilot for the [first-run design](docs/proposals/first-run.md#what-the-pilot-found), so ticket F01 stays open and the release count does not change.
 
 Blender, Wireshark and GIMP from Flathub ran in a SoftwareOS guest and on the test PC. Compared with the image's own builds, a Blender render took 3.9 % longer and starts took 0.2 to 1.5 s longer. Blender needed 4 % less memory while open. Wireshark needed 54 MiB more, which is over the limit of 5 %. Files, closing, starting without a network, an interrupted download, a full disk and GIMP with fewer rights all passed. The [handoff](docs/handoffs/F01-pilot.md) has the numbers, the method and three things the session needs before it can start such applications.
+
+## N01 · Network on request · Opus
+
+**26 December 2026** on `n01/network` from `5e8e3a3`. No second person has reviewed this.
+
+- **Rule** — [ADR 0014](docs/adr/0014.md): nothing connects before a person asks, and nothing accepts connections. Key `N` on the start screen opens the page with the Wi-Fi networks and a plugged-in cable.
+- **Parts** — `iwd` joins Wi-Fi networks. systemd's own parts set addresses and names. One root helper takes six fixed requests from the live user. Five packages were added, 9.5 MB.
+- **Guests** — Image `aa0e03b0…` passed every guest test, with a cable, a simulated Wi-Fi router, a wrong password, a cancel and a PC without a card among them. A connection needs 5 to 7 MiB of memory, below the limit of 20 MiB, and nothing while the network is off. After disconnecting, no program, port, address or password is left.
+- **Test PC** — The [run](docs/hardware/h01-2026-12-26.md) with its Wi-Fi stick connected and reached the internet. It found a wrong message for a wrong password and networks that left the list. Both are fixed and checked in guests, and all text screens now share [one layout](docs/adr/0013.md).
+
+**Gaps** — The message for a wrong password has not been seen again with the real router. An installed disk has the files, but does not offer the network yet. See the [handoff](docs/handoffs/N01-network.md).

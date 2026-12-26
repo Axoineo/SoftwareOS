@@ -23,8 +23,8 @@ NO_LOGIN = {"/usr/bin/nologin", "/usr/bin/false"}
 # Units started through a *.wants or *.requires link that listen, recur or were enabled
 # under /etc. A package adding another one fails here until somebody reviews it.
 REVIEWED = {
-    "getty@tty1.service", "remote-fs.target", "softwareos-slow-start.timer",
-    "systemd-tmpfiles-clean.timer",
+    "getty@tty1.service", "remote-fs.target", "softwareos-network.socket",
+    "softwareos-slow-start.timer", "systemd-tmpfiles-clean.timer",
     "dbus.socket", "dm-event.socket", "systemd-ask-password.socket",
     "systemd-coredump.socket", "systemd-creds.socket", "systemd-hostnamed.socket",
     "systemd-journalctl.socket", "systemd-journald-dev-log.socket", "systemd-journald.socket",
@@ -312,7 +312,7 @@ def application_owners(packages, manifests):
 
 def firmware_notices(root, packages):
     """Require all notices listed by the installed firmware packages."""
-    for family in ("amdgpu", "intel", "nvidia", "radeon", "whence"):
+    for family in ("amdgpu", "intel", "nvidia", "radeon", "realtek", "whence"):
         package = f"linux-firmware-{family}"
         if package not in packages:
             yield f"missing package record for {package}"

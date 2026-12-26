@@ -47,7 +47,7 @@ class SelectorTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp)
             for label in ("hardware", "display"):
-                (folder / f"{label}.txt").write_text("H01 hardware report: PASSED\nFindings: 0")
+                (folder / f"{label}.txt").write_text("Result: PASSED\nFindings: 0")
             selector.hardware_checks(None, folder)
             self.assertEqual([call.args[2] for call in screen.call_args_list],
                              ["hardware", "hardware-end", "hardware-closed", "watch", "display",

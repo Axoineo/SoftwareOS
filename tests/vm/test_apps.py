@@ -44,7 +44,7 @@ class SelectorTests(unittest.TestCase):
             place = {"home": 0, "down": min(place + 1, len(names) - 1)}.get(key, place)
 
         def reading(args, **_):
-            return f"Ready live (UID 1000)\n{' '.join(names)}\n{names[place]} is ready to start."
+            return f"{' '.join(names)}\nDetails\n{names[place]} is ready to start."
 
         with (tempfile.TemporaryDirectory() as tmp, patch.object(apps.selector, "request"),
               patch.object(apps, "press", side_effect=press),

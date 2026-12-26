@@ -39,6 +39,7 @@ SCHEMA = 1
 SIZE_LIMIT = 4 * 2**20  # The largest fixture report, with every list at its cap, is under 1 MiB.
 WIDTH, LINES = 80, 60
 WIDTH_RANGE, LINES_RANGE = (40, 240), (5, 1000)
+LABEL = 15  # Width of the names in front of the values
 TEXT_LIMIT = 120  # Characters of one value, after escaping
 MESSAGE_LIMIT = 320
 ITEM_LINES = 4  # Wrapped lines of one entry
@@ -344,24 +345,24 @@ def verdict_of(report, findings, malformed):
 
 def finding_lines(findings, budget):
     if findings is None:
-        return [(0, "Findings: not available", 1)]
+        return [title("Findings: not available")]
     if not findings:
-        return [(0, "Findings: none", 1)]
+        return [title("Findings: none")]
     kinds = ", ".join(f"{sum(item['category'] == kind for item in findings)} {kind}"
                       for kind in CATEGORIES)
-    out = [(0, f"Findings: {kinds}", 2)]
+    out = [title(f"Findings: {kinds}")]
     ordered = sorted(findings, key=lambda item: SEVERITIES.index(item["severity"]))
     for item in ordered[:budget]:
-        out.append((2, f"{item['severity']} {item['category']} {item['code']} "
+        out.append((item["severity"], f"{item['category']} {item['code']} "
                     f"{safe(item['subject'], 40)}: {safe(item['message'], MESSAGE_LIMIT)}",
                     ITEM_LINES))
     if len(ordered) > budget:
-        out.append((2, f"{len(ordered) - budget} more findings not listed", 1))
+        out.append(("", f"{len(ordered) - budget} more findings not listed", 1))
     return out
 
 
-def evidence_lines(fields, report):
-    out = []
+def origin_lines(fields, report):
+    """Where the report comes from, for a person who compares it with others"""
     source = fields.get(report, "source", "text", "source")
     collected = fields.get(report, "collected_utc", "text", "collected_utc")
     tool = fields.get(report, "tool", "object", "tool")
@@ -374,9 +375,14 @@ def evidence_lines(fields, report):
     kind = {"host": "host report from the machine it describes",
             "fixture": "FIXTURE report from synthetic files, not from a machine"}.get(
         source, "report of unrecorded origin")
-    out.append((0, f"Evidence: {kind}; schema {SCHEMA}; collected "
-                f"{safe(collected, 40) if collected else 'at an unrecorded time'}", 3))
-    out.append((0, f"Tool SHA256 {digest or 'unknown'}", 3))  # One line at the console's width
+    return [title("Report"),
+            ("Evidence", f"{kind}; schema {SCHEMA}; collected "
+             f"{safe(collected, 40) if collected else 'at an unrecorded time'}", 3),
+            ("Tool SHA256", digest or "unknown", 3)]
+
+
+def computer_lines(fields, report):
+    out = [title("Computer")]
     system = fields.get(report, "system", "object", "system") or {}
     dmi = fields.get(system, "dmi", "object", "system.dmi") or {}
 
@@ -387,10 +393,10 @@ def evidence_lines(fields, report):
 
     machine, bios, date = named("sys_vendor", "product_name"), \
         named("bios_vendor", "bios_version"), named("bios_date")
-    out.append((0, f"Machine: {machine or 'not recorded'}" + (f", BIOS {bios}" if bios else "") +
+    out.append(("Model", (machine or "not recorded") + (f", BIOS {bios}" if bios else "") +
                 (f" ({date})" if date else ""), 3))
     cpu = fields.get(system, "cpu_model", "text", "system.cpu_model")
-    out.append((0, f"CPU: {safe(cpu) if cpu else 'not recorded'}", 2))
+    out.append(("Processor", safe(cpu) if cpu else "not recorded", 2))
     kernel = fields.get(report, "kernel", "object", "kernel") or {}
     release = fields.get(kernel, "release", "text", "kernel.release")
     efi = fields.get(kernel, "efi", "flag", "kernel.efi")
@@ -402,15 +408,14 @@ def evidence_lines(fields, report):
             False: "no hypervisor detected", None: "hypervisor not recorded"}[virtual]
     # The rest of the release names the kernel's packager. The JSON keeps all of it.
     version = safe(release.partition("-")[0], 60) if release else "not recorded"
-    out.append((0, f"Kernel {version}; {boot}; "
-                f"{host}", 2))
+    out.append(("Kernel", f"{version}; {boot}; {host}", 3))
     options = [token for token in fields.texts(kernel, "cmdline", "kernel.cmdline")
                if graphics_option(token)]
     if options:
-        out.append((0, "Boot options: " + " ".join(safe(token, 80) for token in options[:16]), 2))
+        out.append(("Boot options", " ".join(safe(token, 80) for token in options[:16]), 2))
     # Each failed service is a finding with its name. This line says that somebody looked.
     failed = fields.get(system, "failed_services", "list", "system.failed_services")
-    out.append((0, "Services: " + ("not read" if failed is None else f"{len(failed) or 'none'} failed"), 1))
+    out.append(("Services", "not read" if failed is None else f"{len(failed) or 'none'} failed", 1))
     return out
 
 
@@ -461,23 +466,23 @@ def monitor(fields, info, where):
         str(year) if year is not None else None) if part)
 
 
-def display_lines(fields, connectors, cards, indent):
+def display_lines(fields, connectors, cards):
     rows = [entry for entry in connectors if entry["card"] in cards]
     connected = [entry for entry in rows if entry["status"] == "connected"]
     out = []
     for entry in connected[:SHOWN_DISPLAYS]:
         modes = entry["modes"]
         count = entry["mode_count"]
-        out.append((indent, f"{safe(entry['name'], 32)} connected, "
+        out.append(("Display", f"{safe(entry['name'], 32)} connected, "
                     f"{safe(entry['enabled'], 12) if entry['enabled'] else 'enabled unknown'}, "
                     f"{safe(modes[0], 24) if modes else 'no modes'}, "
                     f"{plural(count, 'mode') if count is not None else 'modes unknown'}, "
                     f"{monitor(fields, entry['edid'], 'drm.connectors.edid')}", 2))
     if len(connected) > SHOWN_DISPLAYS:
-        out.append((indent, f"{len(connected) - SHOWN_DISPLAYS} more connected displays", 1))
+        out.append(("", f"{len(connected) - SHOWN_DISPLAYS} more connected displays", 1))
     idle = [entry["name"] for entry in rows if entry["status"] != "connected"]
     if idle:
-        out.append((indent, f"not connected: {joined(idle, limit=8)}", 2))
+        out.append(("Not connected", joined(idle, limit=8), 2))
     return out
 
 
@@ -494,7 +499,7 @@ def renderer_text(fields, entries, where):
     # As with the kernel, a package's own suffix says nothing to a person. The report keeps it.
     version = best["version"].partition("-")[0] if isinstance(best.get("version"), str) else None
     label = "hardware" if hardware else ("software" if name else "none")
-    return (f"renderer ({label}) {safe(name or error or 'no EGL device', 80)}" +
+    return (f"({label}) {safe(name or error or 'no EGL device', 80)}" +
             (f", {safe(version, 60)}" if version and name else ""))
 
 
@@ -512,19 +517,20 @@ def gpu_lines(fields, index, item, connectors):
     kind = get("class_name", "text")
     names = " ".join(safe(value, 60) for value in (get("vendor_name", "text"),
                                                     get("device_name", "text")) if value)
-    head = f"GPU {safe(address, 16) if address else '?'} " \
+    place = f"PCI {safe(address, 16) if address else '?'} " \
         f"[{safe(pci_id, 12) if pci_id else '????:????'}] " \
         f"subsystem {safe(subsystem, 12) if subsystem else '????:????'} " \
         f"rev {safe(revision, 4) if revision else '??'}" + \
-        (", boot VGA" if get("boot_vga", "flag") else "") + \
-        "".join(f", {part}" for part in (safe(kind, 40) if kind else None, names) if part)
-    out = [(0, head, 3)]  # Long names come last, so only they can be cut.
+        (", boot VGA" if get("boot_vga", "flag") else "")
+    model = ", ".join(part for part in (names, safe(kind, 40) if kind else None) if part)
+    out = [title(f"Graphics card {index + 1}"), ("Model", model or "not recorded", 3),
+           ("Address", place, 2)]
     driver, support = get("driver", "text"), get("support", "text")
     runtime = get("runtime_status", "text")
     kms = get("kms", "object") or {}
     cards = fields.texts(kms, "cards", f"{where}.kms.cards")
     nodes = fields.texts(kms, "render_nodes", f"{where}.kms.render_nodes")
-    out.append((2, f"driver {safe(driver, 32) if driver else 'none'} "
+    out.append(("Driver", f"{safe(driver, 32) if driver else 'none'} "
                 f"({safe(support, 16) if support else '?'}), KMS {joined(cards)}, render "
                 f"{joined(nodes)}, runtime {safe(runtime, 16) if runtime else '?'}", 2))
     firmware = get("firmware", "list") or []
@@ -536,37 +542,37 @@ def gpu_lines(fields, index, item, connectors):
         module = fields.get(entry, "module", "text", f"{place}.module")
         declared = fields.get(entry, "declared", "count", f"{place}.declared")
         present = fields.get(entry, "present", "count", f"{place}.present")
-        label = f"firmware for {safe(module, 32) if module else '?'}: "
+        label = f"{safe(module, 32) if module else '?'}: "
         if declared is None:
-            out.append((2, label + "declared files unknown", 1))
+            out.append(("Firmware", label + "declared files unknown", 1))
         elif present is None or present > declared:
             fields.problem(place, "has no valid present count")
-            out.append((2, label + f"{declared} declared files, present count invalid", 1))
+            out.append(("Firmware", label + f"{declared} declared files, present count invalid", 1))
         else:
-            out.append((2, label + f"{present} of {declared} declared files present", 1))
+            out.append(("Firmware", label + f"{present} of {declared} declared files present", 1))
     if len(firmware) > FIRMWARE_LIMIT:
-        out.append((2, f"{len(firmware) - FIRMWARE_LIMIT} more firmware modules", 1))
+        out.append(("", f"{len(firmware) - FIRMWARE_LIMIT} more firmware modules", 1))
     mesa = get("mesa", "object")
     if mesa is not None:
-        out.append((2, f"Mesa OpenGL {joined(fields.texts(mesa, 'dri', f'{where}.mesa.dri'))}, "
+        out.append(("Mesa", f"OpenGL {joined(fields.texts(mesa, 'dri', f'{where}.mesa.dri'))}, "
                     f"Vulkan {joined(fields.texts(mesa, 'vulkan', f'{where}.mesa.vulkan'))}", 2))
     entries = get("renderer", "list")
     if entries is not None:
-        out.append((2, renderer_text(fields, entries, f"{where}.renderer"), 2))
+        out.append(("Renderer", renderer_text(fields, entries, f"{where}.renderer"), 3))
     versions = get("reported_versions", "object")
     if versions:
         # A driver also lists parts that this GPU does not have. Their version is zero.
         shown = [f"{safe(name, 32).removesuffix('_fw_version')} {safe(value, 40)}"
                  for name, value in sorted(versions.items())[:VERSION_LIMIT]
                  if isinstance(value, str) and not ZERO.fullmatch(value)]
-        out.append((2, f"kernel reports {plural(len(versions), 'firmware version')}"
+        out.append(("Versions", f"{plural(len(versions), 'firmware version')}"
                     f"{': ' if shown else ''}{', '.join(shown)}", 6))
-    out += display_lines(fields, connectors, set(cards), 2)
+    out += display_lines(fields, connectors, set(cards))
     return out
 
 
 def hardware_lines(fields, report):
-    out = []
+    out = [title("Graphics")]
     pci = fields.get(report, "pci", "list", "pci")
     gpus = fields.get(report, "gpus", "list", "gpus")
     drm = fields.get(report, "drm", "object", "drm")
@@ -574,12 +580,13 @@ def hardware_lines(fields, report):
     devices = plural(len(pci), "device") if pci is not None else "devices not recorded"
     controllers = plural(len(gpus), "display controller") if gpus is not None \
         else "display controllers not recorded"
-    out.append((0, f"PCI: {devices}, {controllers}; DRM "
+    out.append(("PCI", f"{devices}, {controllers}; DRM "
                 f"{'not available' if drm is None else 'available'}", 1))
+    details = []  # Each card is a part of its own, after the overview.
     for index, item in enumerate((gpus or [])[:GPU_LIMIT]):
-        out += gpu_lines(fields, index, item, connectors)
+        details += gpu_lines(fields, index, item, connectors)
     if gpus and len(gpus) > GPU_LIMIT:
-        out.append((0, f"{len(gpus) - GPU_LIMIT} more display controllers not shown", 1))
+        out.append(("", f"{len(gpus) - GPU_LIMIT} more display controllers not shown", 1))
     cards = (fields.get(drm, "cards", "list", "drm.cards") or []) if drm is not None else []
     other = 0
     for index, card in enumerate(cards[:LIST_LIMIT]):
@@ -591,79 +598,79 @@ def hardware_lines(fields, report):
         other += 1
         values = {key: fields.get(card, key, "text", f"drm.cards[{index}].{key}")
                   for key in ("name", "device", "driver", "support")}
-        out.append((0, f"DRM {safe(values['name'], 16) if values['name'] else '?'} without PCI "
+        out.append(("DRM", f"{safe(values['name'], 16) if values['name'] else '?'} without PCI "
                     f"parent on {safe(values['device'], 40) if values['device'] else '?'}, driver "
                     f"{safe(values['driver'], 32) if values['driver'] else 'none'} "
                     f"({safe(values['support'], 16) if values['support'] else '?'})", 2))
         if values["name"]:
-            out += display_lines(fields, connectors, {values["name"]}, 2)
+            out += display_lines(fields, connectors, {values["name"]})
     framebuffers = fields.get(drm, "framebuffers", "list", "drm.framebuffers") \
         if drm is not None else None
     names = [fields.get(entry, "name", "text", "drm.framebuffers.name")
              for entry in (framebuffers or [])[:LIST_LIMIT] if isinstance(entry, dict)]
     if any(names):
-        out.append((0, f"Framebuffers: {joined([name for name in names if name])}", 2))
+        out.append(("Framebuffers", joined([name for name in names if name]), 2))
     user = fields.get(report, "userspace", "object", "userspace")
     if user is not None:
         dri = fields.texts(user, "dri", "userspace.dri")
         video = fields.texts(user, "va_api", "userspace.va_api")
         icds = fields.texts(user, "vulkan_icds", "userspace.vulkan_icds")
-        out.append((0, f"Userspace: {plural(len(dri), 'Mesa DRI driver')}, "
+        out.append(("Userspace", f"{plural(len(dri), 'Mesa DRI driver')}, "
                     f"{plural(len(video), 'VA-API driver')}, Vulkan ICDs {joined(icds, limit=8)}",
                     2))
-    return out
+    return out + details
 
 
 def probe_lines(fields, report):
-    out = []
+    out = [title("Checks")]
     rendering = fields.get(report, "renderer", "object", "renderer")
     status = fields.get(rendering, "status", "text", "renderer.status")
     if rendering is None:
-        out.append((0, "Renderer: not recorded", 1))
+        out.append(("Renderer", "not recorded", 1))
     elif status == "read":
         devices = fields.get(rendering, "devices", "list", "renderer.devices") or []
         software = [entry for entry in devices if isinstance(entry, dict)
                     and not isinstance(entry.get("render_node"), str)]
         names = [entry.get("renderer") or entry.get("error") for entry in software]
-        out.append((0, f"Renderer: {plural(len(devices), 'EGL device')}" +
+        out.append(("Renderer", f"{plural(len(devices), 'EGL device')}" +
                     "".join(f", software {safe(name, 60)}" for name in names[:4]
                             if isinstance(name, str)), 2))
     elif status == "unavailable":
         reason = fields.get(rendering, "reason", "text", "renderer.reason")
-        out.append((0, f"Renderer: unavailable, "
+        out.append(("Renderer", f"unavailable, "
                     f"{safe(reason, 160) if reason else 'no reason recorded'}", 2))
     elif status == "not requested":
-        out.append((0, "Renderer: not probed. Run the report with --renderer.", 1))
+        out.append(("Renderer", "not probed. Run the report with --renderer.", 1))
     else:
-        out.append((0, "Renderer: status not recorded", 1))
+        out.append(("Renderer", "status not recorded", 1))
     log = fields.get(report, "kernel_log", "object", "kernel_log")
     log_status = fields.get(log, "status", "text", "kernel_log.status")
     if log is None or log_status not in ("read", "unavailable"):
-        out.append((0, "Kernel log: not recorded", 1))
+        out.append(("Kernel log", "not recorded", 1))
     elif log_status == "read":
         counts = [len(fields.get(log, key, "list", f"kernel_log.{key}") or [])
                   for key in ("firmware_failures", "probe_failures", "drm_errors")]
         records = fields.get(log, "records", "count", "kernel_log.records")
-        out.append((0, f"Kernel log: {records if records is not None else '?'} records, "
+        out.append(("Kernel log", f"{records if records is not None else '?'} records, "
                     f"{plural(counts[0], 'firmware failure')}, "
                     f"{plural(counts[1], 'probe failure')}, {plural(counts[2], 'DRM error')}", 2))
     else:
         reason = fields.get(log, "reason", "text", "kernel_log.reason")
-        out.append((0, f"Kernel log: not read, "
+        out.append(("Kernel log", f"not read, "
                     f"{safe(reason, 120) if reason else 'no reason recorded'}", 2))
     hotplug = fields.get(report, "hotplug", "object", "hotplug")
     watched = fields.get(hotplug, "watched_s", "number", "hotplug.watched_s")
     if hotplug is None or watched is None:
-        out.append((0, "Hotplug: not recorded", 1))
+        out.append(("Hotplug", "not recorded", 1))
         return out
     if not watched:
-        out.append((0, "Hotplug: not watched. Run the report with --watch SECONDS.", 1))
+        out.append(("Hotplug", "not watched. Run the report with --watch SECONDS.", 1))
         return out
     uevents = fields.get(hotplug, "uevents", "text", "hotplug.uevents")
     events = fields.get(hotplug, "events", "list", "hotplug.events") or []
     changes = fields.get(hotplug, "transitions", "list", "hotplug.transitions") or []
     dropped = fields.get(hotplug, "dropped", "count", "hotplug.dropped")
-    out.append((0, f"Hotplug: watched {watched:g} s, uevents "
+    out.append(("Hotplug", f"watched {watched:g} s, uevents "
                 f"{safe(uevents, 80) if uevents else 'not recorded'}, "
                 f"{plural(len(events), 'DRM event')}, {plural(len(changes), 'connector change')}" +
                 (f", {dropped} dropped" if dropped else ""), 2))
@@ -680,11 +687,11 @@ def probe_lines(fields, report):
             old, new = ("present" if value else "none" for value in (old, new))
             new = "another monitor" if new == old == "present" and \
                 change.get("from") != change.get("to") else new
-        out.append((2, f"{'?' if stamp is None else format(stamp, '.3f')} s "
+        out.append((f"{'?' if stamp is None else format(stamp, '.3f')} s",
                     f"{safe(name, 32) if name else '?'} {safe(field, 16) if field else '?'} "
                     f"{value_text(old)} -> {value_text(new)}", 1))
     if len(changes) > TRANSITION_LIMIT:
-        out.append((2, f"{len(changes) - TRANSITION_LIMIT} more connector changes", 1))
+        out.append(("", f"{len(changes) - TRANSITION_LIMIT} more connector changes", 1))
     return out
 
 
@@ -701,11 +708,18 @@ def value_text(value):
 # Layout
 
 
-def wrap(indent, text, limit, width):
-    """Wrap one entry to width with a hanging indent, at most limit lines."""
-    pieces = textwrap.wrap(text, width=width, initial_indent=" " * indent,
-                           subsequent_indent=" " * (indent + 4), break_long_words=True,
-                           break_on_hyphens=False) or [""]
+def title(text):
+    """Start a part of the report. Its lines are indented, and an empty line is above it."""
+    return None, text, 2
+
+
+def wrap(label, text, limit, width):
+    """Wrap one value to width beside its name, or a title, at most limit lines."""
+    first, more = ("", "    ") if label is None else (f"  {label:<{LABEL}}", " " * (LABEL + 2))
+    if label and len(label) >= LABEL:
+        first = f"  {label} "
+    pieces = textwrap.wrap(text, width=width, initial_indent=first, subsequent_indent=more,
+                           break_long_words=True, break_on_hyphens=False) or [first.rstrip()]
     if len(pieces) > limit:
         pieces = pieces[:limit]
         pieces[-1] = pieces[-1][:width - 3] + "..."
@@ -714,8 +728,10 @@ def wrap(indent, text, limit, width):
 
 def layout(entries, width, lines):
     out = []
-    for indent, text, limit in entries:
-        out += wrap(indent, text, limit, width)
+    for label, text, limit in entries:
+        if label is None and out:
+            out.append("")
+        out += wrap(label, text, limit, width)
     if len(out) > lines:
         hidden = len(out) - (lines - 1)
         out = out[:lines - 1] + [f"[{hidden} more lines; see the JSON report]"[:width]]
@@ -732,9 +748,9 @@ def bounds(width, lines):
 def unreadable(reason, width=WIDTH, lines=LINES):
     bounds(width, lines)
     return "UNREADABLE", layout([
-        (0, "H01 hardware report: UNREADABLE", 1),
-        (0, f"Reason: {safe(reason, MESSAGE_LIMIT)}.", ITEM_LINES),
-        (0, "Nothing from this file is shown. Create a new report and try again.", 2),
+        title("Result: UNREADABLE"),
+        ("Reason", f"{safe(reason, MESSAGE_LIMIT)}.", ITEM_LINES),
+        ("", "Nothing from this file is shown. Create a new report and try again.", 3),
     ], width, lines)
 
 
@@ -756,23 +772,22 @@ def summarize(report, width=WIDTH, lines=LINES):
     if status not in (None, "passed", "failed"):
         fields.problem("status", "is not passed or failed")
     fields.get(report, "strict", "flag", "strict")
-    evidence = evidence_lines(fields, report)
-    body = finding_lines(findings, lines) + evidence + hardware_lines(fields, report) + \
-        probe_lines(fields, report)
+    body = finding_lines(findings, lines) + computer_lines(fields, report) + \
+        hardware_lines(fields, report) + probe_lines(fields, report) + origin_lines(fields, report)
     counts = {severity: sum(item["severity"] == severity for item in findings or [])
               for severity in SEVERITIES}
-    head = f"H01 hardware report: {verdict} - " + (
+    head = f"Result: {verdict} - " + (
         f"{plural(counts['error'], 'error')}, {plural(counts['warning'], 'warning')}, "
         f"{counts['info']} info" if findings is not None else "findings unavailable") + \
         (" (strict)" if report.get("strict") is True else "") + \
         (" (fixture report)" if report.get("source") == "fixture" else "")
-    entries = [(0, head, 2)]
+    entries = [title(head)]
     if why:
-        entries.append((0, f"Result not verified: {why}.", 3))
+        entries.append(("Not verified", f"{why}.", 3))
     if fields.count:
         shown = "; ".join(fields.problems[:SHOWN_PROBLEMS])
         more = fields.count - min(len(fields.problems), SHOWN_PROBLEMS)
-        entries.append((0, f"Report problems ({fields.count}): {shown}" +
+        entries.append(("Problems", f"{fields.count}: {shown}" +
                         (f"; and {more} more" if more else ""), 4))
     return verdict, layout(entries + body, width, lines)
 

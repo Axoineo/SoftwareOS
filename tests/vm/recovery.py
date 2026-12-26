@@ -266,7 +266,7 @@ def sign_in(proc, folder, secret, *, first=False):
     screen("password", "pass", prompt=True)
     state.type_line(proc, secret)
     # Only an installed system can pin applications.
-    screen("authenticated", "is ready to start", "sorted by", timeout=60)
+    screen("authenticated", "is ready to start", "sort by", timeout=60)
 
 
 def power_off(proc, folder, secret=None):
@@ -277,10 +277,15 @@ def power_off(proc, folder, secret=None):
         raise RuntimeError("unexpected password echo")
 
 
+def shows(text, words):
+    """Look for every word. Tesseract reads an "m" of the console font as an "n" now and then."""
+    return all(word.replace("m", "n") in text.replace("m", "n") for word in words)
+
+
 def refuses_login(proc, folder, words, timeout=180):
     """The screen must say why there is no login, and none may follow."""
     deadline = time.monotonic() + timeout
-    while not all(word in on_screen(proc, folder, "refused") for word in words):
+    while not shows(on_screen(proc, folder, "refused"), words):
         if time.monotonic() >= deadline:
             raise RuntimeError(f"the screen does not explain the refusal in {folder}")
         time.sleep(1)
@@ -324,7 +329,7 @@ def restored(run, folder):
         control(proc, "d")
         selector.screen(proc, boots, "asks-again", ("first boot", "128 printable"), 20)
         sign_in(proc, boots, secret, first=True)
-        selector.screen(proc, boots, "preferences", ("pinned", "sorted by na"), 35)
+        selector.screen(proc, boots, "preferences", ("pinned", "sort by cat"), 35)
         power_off(proc, boots, secret)
     if media.account() == run.account:
         raise RuntimeError("the old account is still in use")

@@ -1,0 +1,19 @@
+# SPDX-FileCopyrightText: Copyright © 2026 Axoineo
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+# While the network page is open, the card is on and shows whether a cable is plugged in. It gets
+# no address and sends nothing until a person chooses it. ../../softwareos/cable.network does that.
+[Match]
+Type=ether
+Kind=!*
+
+[Link]
+RequiredForOnline=no
+
+[Network]
+DHCP=no
+IPv6AcceptRA=no
+LinkLocalAddressing=no
+LLDP=no
+LLMNR=no
+MulticastDNS=no

@@ -5,7 +5,7 @@ SPDX-License-Identifier: CC-BY-4.0
 
 # H01 physical qualification
 
-H01 closes when a physical PC passes the qualified graphics and file workflows on the selected profile, with unsupported devices and GPU limitations recorded. See [the backlog](../../SoftwareOS/backlog.json) and the [H01 handoff](../handoffs/H01.md#closing-h01). This page is the procedure and a blank result sheet. Filled sheets for one PC: [24 December 2026](h01-2026-12-24.md), not qualified, and [25 December 2026](h01-2026-12-25.md), qualified. Fill in a copy only with values measured on the machine. The sheet says where to read each value.
+H01 closes when a physical PC passes the qualified graphics and file workflows on the selected profile, with unsupported devices and GPU limitations recorded. See [the backlog](../../SoftwareOS/backlog.json) and the [H01 handoff](../handoffs/H01.md#closing-h01). This page is the procedure and a blank result sheet. Filled sheets for one PC: [24 December 2026](h01-2026-12-24.md), not qualified, and [25 December 2026](h01-2026-12-25.md), qualified. A later run on the same PC tried the [network with a real Wi-Fi card](h01-2026-12-26.md). Fill in a copy only with values measured on the machine. The sheet says where to read each value.
 
 ## What counts as evidence
 
@@ -71,17 +71,17 @@ Copy this section for each machine. Leave a cell empty until measured. Write `no
 
 | Field | Where to read it | Value |
 | --- | --- | --- |
-| Vendor and model | H, line `Machine` | |
-| BIOS vendor, version and date | H, line `Machine` | |
+| Vendor and model | H, line `Model` under Computer | |
+| BIOS vendor, version and date | H, line `Model` under Computer | |
 | UEFI word size | H, line `Kernel` | |
 | Secure Boot state as found | Firmware settings. Not on the screen. | |
-| CPU model | H, line `CPU` | |
+| CPU model | H, line `Processor` | |
 | Memory | Firmware settings. Not on the screen. | |
 | USB port and media used | Your own note | |
 
 ### GPUs
 
-One row per display controller in the report. Read them from H, line `GPU` and the line `driver` below it.
+One row per display controller in the report. Read them from H, in the part `Graphics card N`: the names are in line `Model`, the IDs in line `Address`, and the driver in line `Driver`.
 
 | PCI address | [vendor:device] | Subsystem | Revision | Name | Boot VGA | Driver | Support | KMS cards | Render nodes |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -89,7 +89,7 @@ One row per display controller in the report. Read them from H, line `GPU` and t
 
 ### Firmware
 
-Read the files from H, line `firmware for`. The live user may not read the kernel log, so write `n/a` for load failures. Only some drivers publish versions. If the line `kernel reports` is missing, write `n/a`.
+Read the files from H, line `Firmware` of each graphics card. The live user may not read the kernel log, so write `n/a` for load failures. Only some drivers publish versions. If the line `Versions` is missing, write `n/a`.
 
 | PCI address | Module | Declared files | Present files | Load failures in kernel log | Versions the driver reports |
 | --- | --- | --- | --- | --- | --- |
@@ -97,7 +97,7 @@ Read the files from H, line `firmware for`. The live user may not read the kerne
 
 ### Renderer
 
-Read the report's columns from H, line `renderer` below each GPU. The last column comes from the application itself.
+Read the report's columns from H, line `Renderer` of each graphics card. The last column comes from the application itself.
 
 | PCI address | Render node | EGL renderer from the report | OpenGL ES version | Hardware or software | OpenGL renderer the creation application reports |
 | --- | --- | --- | --- | --- | --- |

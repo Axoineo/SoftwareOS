@@ -5,10 +5,12 @@
 //! the session program for a confirmed, installed catalog entry.
 #![forbid(unsafe_code)]
 
-use std::io::{self, IsTerminal, Write};
+use std::io::{self, BufRead, IsTerminal, Write};
+use std::time::{Duration, Instant};
 use std::{fs, process::Command};
 
 mod hardware;
+mod network;
 mod settings;
 use settings::Settings;
 mod supervisor;
@@ -77,39 +79,33 @@ fn release(version: &str) -> &str {
 }
 
 fn menu(supervisor: &Supervisor, notice: &str, settings: &Settings, size: (usize, usize)) -> Page {
-    let title = if settings.enabled {
-        "Installed application selector"
-    } else {
-        "Live application selector"
-    };
-    let mut page = Page::new(size, title);
-    page.foot.space();
-    page.foot.text(notice);
+    let mut page = Page::new(size, "Software");
+    page.message(notice);
     let State::Ready { entries, current } = supervisor.state() else {
         if let State::Error(message) = supervisor.state() {
-            page.body.text("Not ready - selection disabled");
-            page.body.text(message);
+            page.body().text("Not ready - selection disabled");
+            page.body().text(message);
         }
-        page.foot.space();
-        page.foot.steps(None, Some(("Enter", "Try again")), &[]);
+        page.steps(None, Some(("Enter", "Try again")), &[]);
         return page;
     };
-    let mut status = String::from("Ready   live (UID 1000)   seat0   tty1");
-    let mut keys = vec![(ARROWS, "Move"), ("R", "Reload"), ("G", "Graphics check")];
+    let mut keys = vec![(ARROWS, "Move"), ("R", "Reload")];
     if settings.enabled {
-        status += if settings.alphabetical {
-            "   sorted by name"
+        let order = if settings.alphabetical {
+            "Sort by catalog"
         } else {
-            "   sorted by catalog"
+            "Sort by name"
         };
-        keys.extend([("P", "Pin"), ("O", "Order")]);
+        keys.extend([("P", "Pin"), ("O", order)]);
     }
-    page.foot.line(Style::Plain, &status);
-    page.foot.space();
+    if network::available() {
+        keys.push(("N", "Network"));
+    }
+    keys.push(("G", "Graphics check"));
     if hardware::available() {
         keys.extend([("H", "Hardware report"), ("D", "Watch displays")]);
     }
-    page.foot.keys(&keys);
+    page.keys(&keys);
     let entry = &entries[*current];
     let (detail, next) = if entry.missing.is_empty() {
         let detail = format!("{} is ready to start.", entry.app.name);
@@ -118,16 +114,16 @@ fn menu(supervisor: &Supervisor, notice: &str, settings: &Settings, size: (usize
         let detail = format!("Missing packages: {}", entry.missing.join(", "));
         (detail, "Check again")
     };
-    page.foot.steps(None, Some(("Enter", next)), &[]);
+    page.steps(None, Some(("Enter", next)), &[]);
 
     let name = page.width().saturating_sub(34);
     let columns = |marker: &str, title: &str, version: &str, state: &str| {
         let (title, version) = (cell(title, name), cell(version, 20));
         format!("{marker} {title}  {version}  {state}")
     };
-    page.body
+    page.body()
         .line(Style::Faint, &columns(" ", "Name", "Version", ""));
-    let details = 5; // A space and a wrapped list of missing packages
+    let details = 5; // Their frame around a wrapped list of missing packages
     for index in window(*current, entries.len(), page.free().saturating_sub(details)) {
         let entry = &entries[index];
         let state = match entry {
@@ -141,11 +137,11 @@ fn menu(supervisor: &Supervisor, notice: &str, settings: &Settings, size: (usize
         } else {
             (" ", Style::Plain)
         };
-        page.body
+        page.body()
             .line(style, &columns(marker, entry.app.name, version, state));
     }
-    page.body.space();
-    page.body.text(&detail);
+    page.section("Details");
+    page.body().text(&detail);
     page
 }
 
@@ -204,22 +200,48 @@ fn app_session(app: &softwareos_catalog::Application) -> io::Result<String> {
     ))
 }
 
+/// Show a page and wait for a key. A graphics driver can still take over the console soon after
+/// the start, which calls for the page again. Later nothing wakes the PC without a key.
+fn ask(
+    keys: &mut Keys<impl BufRead>,
+    start: Instant,
+    mut show: impl FnMut() -> io::Result<()>,
+) -> io::Result<Option<Key>> {
+    terminal::logo::refresh();
+    show()?;
+    keys.hurry(10)?;
+    while start.elapsed() < Duration::from_secs(60) {
+        let key = keys.next()?;
+        if key.is_some() {
+            keys.hurry(0)?;
+            return Ok(key);
+        }
+        if terminal::logo::refresh() {
+            show()?;
+        }
+    }
+    keys.hurry(0)?;
+    keys.next()
+}
+
 fn main() -> io::Result<()> {
     let _raw = terminal::Raw::new()?;
     let mut keys = Keys::new(io::stdin().lock());
     let mut out = io::stdout().lock();
     write!(out, "{PALETTE}")?;
-    let mut page = Page::new(terminal::size(), "");
-    page.body.text("Checking session and catalog...");
+    terminal::logo::refresh();
+    let mut page = Page::new(terminal::size(), "Software");
+    page.body().text("Checking session and catalog...");
     page.show(&mut out)?;
 
     let (mut settings, mut notice) = Settings::current();
     let mut supervisor = Supervisor::new(|| load(&settings));
     // An Enter from the boot must not start the first application.
     keys.forget()?;
+    let start = Instant::now();
     loop {
-        menu(&supervisor, &notice, &settings, terminal::size()).show(&mut out)?;
-        let Some(key) = keys.next()? else {
+        let show = || menu(&supervisor, &notice, &settings, terminal::size()).show(&mut out);
+        let Some(key) = ask(&mut keys, start, show)? else {
             return Ok(());
         };
         let letter = match key {
@@ -235,7 +257,10 @@ fn main() -> io::Result<()> {
         if !wait.is_empty() {
             menu(&supervisor, &wait, &settings, terminal::size()).show(&mut out)?;
         }
-        if matches!(letter, 'h' | 'd') && hardware::available() {
+        if letter == 'n' && network::available() {
+            notice = network::show(&mut keys, &mut out)
+                .unwrap_or_else(|error| format!("Network failed - {error}"));
+        } else if matches!(letter, 'h' | 'd') && hardware::available() {
             notice = match hardware::show(&mut keys, &mut out, letter == 'd') {
                 Ok(()) => "Hardware report closed".into(),
                 Err(error) => format!("Hardware report failed - {error}"),

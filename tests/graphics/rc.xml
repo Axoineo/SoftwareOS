@@ -12,6 +12,8 @@ SPDX-License-Identifier: GPL-3.0-or-later
   <theme>
     <!-- No minimize button. Without a taskbar, a minimized window looks lost. -->
     <titlebar><layout>icon:max,close</layout></titlebar>
+    <!-- For a window without an icon of its own, in place of labwc's -->
+    <fallbackAppIcon>softwareos</fallbackAppIcon>
   </theme>
   <keyboard>
     <keybind key="A-F4"><action name="Close" /></keybind>

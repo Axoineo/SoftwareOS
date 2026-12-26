@@ -68,9 +68,9 @@ for line in sys.stdin:
 ENROLL = ["SoftwareOS first boot. Choose a password for live.\nNew password:", "Repeat password:"]
 AGAIN = ENROLL[0] + "\nUse 12 to 128 printable characters without a colon.\nNew password:"
 LOGIN = ["softwareos login:", "Password:"]
-PLAIN = "Example\nExample is ready to start.\nReady seat0 tty1 sorted by catalog"
-SAVED = PLAIN.replace("catalog", "name") + "\nPreferences saved"
-MENU = "Example Pinned\nExample is ready to start.\nReady seat0 tty1 sorted by name"
+PLAIN = "Example\nExample is ready to start.\nP Pin O Sort by name"
+SAVED = PLAIN.replace("name", "catalog") + "\nPreferences saved"
+MENU = "Example Pinned\nExample is ready to start.\nP Pin O Sort by catalog"
 FIRST = [*ENROLL, *LOGIN, "Login incorrect\nsoftwareos login:", "Password:", MENU,
          SAVED, MENU]
 MOUNTED = "[\x1b[0;32m  OK  \x1b[0m] Mounted \x1b[0;1;39m/home\x1b[0m.\r\n"
@@ -424,6 +424,13 @@ class RecoveryTests(unittest.TestCase):
                 plan = steps()
                 plan[name][0]["screens"] = [screen]
                 self.fails("does not explain", plan, name)
+
+    def test_misread_letters_do_not_hide_the_refusal(self):
+        """Tesseract gave "/hone" for "/home" on 26 December 2026."""
+        plan = steps()
+        plan["damaged-home"][0]["screens"] = [NO_HOME.replace("/home", "/hone")]
+        self.run_cases(plan, "damaged-home")
+        self.assertEqual(self.report()["recovery"], {"damaged-home": "PASS"})
 
     def test_lost_or_changed_user_files_fail_every_case(self):
         def lose(media):

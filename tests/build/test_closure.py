@@ -92,6 +92,9 @@ class ClosureTests(unittest.TestCase):
                 helper = root / "usr/lib/softwareos" / name
                 self.assertEqual(helper.read_bytes(), (image.ROOT / "tools" / name).read_bytes())
                 self.assertEqual(helper.stat().st_mode & 0o777, 0o644)
+            for name, source in image.PICTURES.items():
+                self.assertEqual((root / name).read_bytes(),
+                                 (image.ROOT / "assets/branding" / source).read_bytes())
             self.assertIn("live:x:1000:1000:SoftwareOS Live:/home/live:/usr/bin/softwareos-selector",
                           (etc / "passwd").read_text().splitlines())
             self.assertEqual((etc / "shadow").read_text().splitlines(),
@@ -108,6 +111,19 @@ class ClosureTests(unittest.TestCase):
                 self.assertEqual((root / name).stat().st_mode & 0o7777, mode, name)
             catalog = root / "usr/share/softwareos/catalog"
             self.assertEqual(sorted(p.name for p in catalog.iterdir()), [p.name for p in image.live_manifests()])
+
+    def test_the_logo_fits_into_the_free_letters_of_the_console(self):
+        # crates/selector/src/logo.rs has 102 places for 28 by 4 letters of each size.
+        for across, height in ((1, 16), (2, 32)):
+            name = f"usr/share/softwareos/console/softwareos-{8 * across}x{height}.pbm"
+            data = (image.ROOT / "assets/branding" / image.PICTURES[name]).read_bytes()
+            line = 28 * across
+            self.assertRegex(data, rb"\AP4\s%d %d\s" % (8 * line, 4 * height))
+            pixels = data[-4 * height * line:]
+            used = sum(any(pixels[(row * height + y) * line + column * across + byte]
+                           for y in range(height) for byte in range(across))
+                       for row in range(4) for column in range(28))
+            self.assertIn(used, range(40, 103), name)
 
     def test_first_start_entry_is_quiet_and_no_entry_shows_messages(self):
         menu = (resolve.PROFILE / "grub/grub.cfg").read_text()

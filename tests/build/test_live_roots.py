@@ -53,8 +53,8 @@ class LiveRootTests(unittest.TestCase):
             def notices():
                 return list(audit_live.firmware_notices(root, audit_live.package_files(database)))
 
-            self.assertEqual(len(notices()), 5)
-            for name in ("amdgpu", "intel", "nvidia", "radeon", "whence"):
+            self.assertEqual(len(notices()), 6)
+            for name in ("amdgpu", "intel", "nvidia", "radeon", "realtek", "whence"):
                 package = f"linux-firmware-{name}"
                 path = database / "local" / f"{package}-1:1.2-1/files"
                 path.parent.mkdir(parents=True)

@@ -204,7 +204,7 @@ class PlaceTests(unittest.TestCase):
     def test_the_installed_menu_has_the_text_the_drivers_wait_for(self):
         """Both menus come from one line each in the selector's source."""
         source = (ROOT / "crates/selector/src/main.rs").read_text()
-        for text in (" is ready to start.", "UID 1000", "   sorted by name"):
+        for text in (" is ready to start.", "Sort by name", "Sort by catalog"):
             self.assertIn(text, source)
 
 

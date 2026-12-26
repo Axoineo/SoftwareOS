@@ -22,6 +22,9 @@
     "linux-firmware-intel",
     "linux-firmware-nvidia",
     "linux-firmware-radeon",
+    "linux-firmware-realtek",
+    "iwd",
+    "wireless-regdb",
     "vulkan-intel",
     "vulkan-nouveau",
     "vulkan-radeon",
@@ -962,6 +965,22 @@
       ],
       "live": true,
       "tool": true
+    },
+    {
+      "name": "ell",
+      "version": "0.83-1",
+      "base": "ell",
+      "arch": "x86_64",
+      "repo": "extra",
+      "filename": "ell-0.83-1-x86_64.pkg.tar.zst",
+      "sha256": "3b2508c14b2b1bdbe33d5f0eabc690dad93923c791721ea17654805ded16cb67",
+      "signer": "ADC8A1FCC15E01D45310419E94657AB20F2A092B",
+      "signature_sha256": "b9f90fa4ab08499712d605312c4d016a9caaf4923b66b20f79afa339d5f11257",
+      "licenses": [
+        "LGPL-2.1-or-later"
+      ],
+      "live": true,
+      "tool": false
     },
     {
       "name": "embree",
@@ -2219,6 +2238,38 @@
       "signature_sha256": "94193b4f9f0321f41ca8673919d0b04c5c1060916a7cdad4ed2b0c50e1e1c6f4",
       "licenses": [
         "LGPL-2.1-only"
+      ],
+      "live": true,
+      "tool": false
+    },
+    {
+      "name": "iw",
+      "version": "6.17-1",
+      "base": "iw",
+      "arch": "x86_64",
+      "repo": "core",
+      "filename": "iw-6.17-1-x86_64.pkg.tar.zst",
+      "sha256": "8e1e2220b93c0bded37652e6332a64a7b3987e12022f300fae37eb5cd4eb9a27",
+      "signer": "0429897DE5F3BDAC537A30696D42BDD116E0068F",
+      "signature_sha256": "52d092c6c43991e11c9bf90730f21e9a7682e9fc37742305ffc80320bc1d58d6",
+      "licenses": [
+        "GPL"
+      ],
+      "live": true,
+      "tool": false
+    },
+    {
+      "name": "iwd",
+      "version": "3.12-2",
+      "base": "iwd",
+      "arch": "x86_64",
+      "repo": "extra",
+      "filename": "iwd-3.12-2-x86_64.pkg.tar.zst",
+      "sha256": "934f8f861bad145def3429a25f913882f6054d6f50c63484204cd2bba2f4f8be",
+      "signer": "ADC8A1FCC15E01D45310419E94657AB20F2A092B",
+      "signature_sha256": "9a63cace94f69a4323dd47aa9add7ac7965887f07233c0fbe57ea3bb4adf973d",
+      "licenses": [
+        "LGPL-2.1-or-later"
       ],
       "live": true,
       "tool": false
@@ -5060,6 +5111,23 @@
       "tool": false
     },
     {
+      "name": "linux-firmware-realtek",
+      "version": "20261124-1",
+      "base": "linux-firmware",
+      "arch": "any",
+      "repo": "core",
+      "filename": "linux-firmware-realtek-20261124-1-any.pkg.tar.zst",
+      "sha256": "5dd395140fe96c825cbcb8ceed00a0d84bd6ce2ff7305563b059960c619272c7",
+      "signer": "83BC8889351B5DEBBB68416EB8AC08600F108CDF",
+      "signature_sha256": "a4847fc9f9d74add6c64aeeab8b75c508922bce9147ab1448fa1713e17e158ea",
+      "licenses": [
+        "LicenseRef-WHENCE",
+        "LicenseRef-realtek"
+      ],
+      "live": true,
+      "tool": false
+    },
+    {
       "name": "linux-firmware-whence",
       "version": "20261124-1",
       "base": "linux-firmware",
@@ -7500,6 +7568,22 @@
       "signature_sha256": "14140b0368fa042e0dee4cba5ec57e11defd58a0a2a1ac18a13128ad27dfd7d0",
       "licenses": [
         "MIT"
+      ],
+      "live": true,
+      "tool": false
+    },
+    {
+      "name": "wireless-regdb",
+      "version": "2026.09.03-1",
+      "base": "wireless-regdb",
+      "arch": "any",
+      "repo": "core",
+      "filename": "wireless-regdb-2026.09.03-1-any.pkg.tar.zst",
+      "sha256": "e2649b989481da296a5a1793c3375d136ea27ed3faa4025b898a7119b213f823",
+      "signer": "5B7E3FB71B7F10329A1C03AB771DF6627EDF681F",
+      "signature_sha256": "843f30b826d6d9a1ec5731583d4c510b64475c6ffbb4079c7c3aa879395f0927",
+      "licenses": [
+        "LicenseRef-custom"
       ],
       "live": true,
       "tool": false

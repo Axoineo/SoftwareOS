@@ -15,6 +15,12 @@ linux-firmware-amdgpu
 linux-firmware-intel
 linux-firmware-nvidia
 linux-firmware-radeon
+# Wi-Fi: Intel's firmware is in the package above. The test PC's stick needs Realtek's.
+linux-firmware-realtek
+# Joins a Wi-Fi network when a person asks for it. systemd does the rest of the network.
+iwd
+# The radio rules of each country, read by the kernel
+wireless-regdb
 
 # Vulkan drivers of the locked Mesa. On NVIDIA cards from 2018 on, OpenGL needs one too.
 vulkan-intel

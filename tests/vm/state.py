@@ -71,14 +71,14 @@ def login(folder, target, pair, accel, machine, secret, first, *, rehearsal=Fals
             screen("password", "pass", prompt=True)
             type_line(proc, secret)
             # Only an installed system can pin applications.
-            screen("authenticated", "is ready to start", "sorted by", timeout=60)
+            screen("authenticated", "is ready to start", "sort by", timeout=60)
             if first:
                 selector.keys(proc, "o")
                 screen("ordered", "preferences saved")
                 selector.keys(proc, "p")
-            # OCR can read "name" as "nane". The maintenance guest separately
+            # The key offers the other order. The maintenance guest separately
             # asserts the exact saved value and pin on each side of the reboot.
-            screen("preferences", "pinned", "sorted by na")
+            screen("preferences", "pinned", "sort by cat")
             selector.request(proc, "system_powerdown")
             if proc.wait(timeout=60) or b"reboot: Power down" not in (folder / "serial.log").read_bytes():
                 raise RuntimeError("guest shutdown failed")

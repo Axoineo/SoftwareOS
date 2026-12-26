@@ -1,0 +1,27 @@
+# SPDX-FileCopyrightText: Copyright © 2026 Axoineo
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+# iwd joins the network that a person chose. Only then is there anything to set up here.
+[Match]
+Type=wlan
+WLANInterfaceType=station
+
+[Link]
+RequiredForOnline=no
+
+[Network]
+DHCP=yes
+IPv6PrivacyExtensions=yes
+LLMNR=no
+MulticastDNS=no
+
+# The router learns no name of this PC and sets nothing but the address and the DNS server.
+[DHCPv4]
+SendHostname=no
+UseHostname=no
+UseNTP=no
+
+[DHCPv6]
+SendHostname=no
+UseHostname=no
+UseNTP=no

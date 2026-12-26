@@ -237,11 +237,8 @@ impl Chooser {
         format!("Download {download}, {disk} on disk")
     }
 
-    /// The answer to the last key if there is one, else what was chosen
+    /// What was chosen
     fn status(&self, width: usize) -> String {
-        if !self.notice.is_empty() {
-            return self.notice.clone();
-        }
         let mut names = self.chosen.iter().map(|i| &*self.software[*i].name);
         let Some(primary) = names.next() else {
             return "Nothing chosen yet. Enter continues with the highlighted application.".into();
@@ -265,43 +262,39 @@ impl Chooser {
     fn list(&mut self, size: (usize, usize)) -> Page {
         let mut page = Page::new(size, "Choose your software");
         let width = page.width();
-        page.body
-            .text("The first one you choose is your primary application. More are optional.");
-        page.body.space();
+        page.body()
+            .text("Your first choice is the primary application. More are optional.");
+        if page.roomy() {
+            page.body().space();
+        }
         let place = match self.found.len() {
             0 => "None found".into(),
             count => format!("{} of {count}", self.current + 1),
         };
         let search = format!("Type to search: {}_", self.search);
-        page.body.line(Style::Plain, &sides(&search, &place, width));
+        page.body()
+            .line(Style::Plain, &sides(&search, &place, width));
         if page.roomy() {
-            page.body.space();
+            page.body().space();
         }
-        page.body.line(Style::Faint, &heading(width));
+        page.body().line(Style::Faint, &heading(width));
 
         let here = self.found.get(self.current).copied();
-        page.foot.space();
-        let summary = here.map_or("", |index| &self.software[index].summary);
-        page.foot.line(Style::Plain, summary);
-        let detail = here.map_or(String::new(), |index| self.detail(index));
-        page.foot.line(Style::Plain, &detail);
-        page.foot.space();
-        page.foot.line(Style::Plain, &self.status(width));
-        page.foot.space();
+        page.message(&self.notice);
         let space = match here {
             Some(index) if self.chosen.contains(&index) => "Remove",
             _ => "Choose",
         };
-        page.foot.keys(&[(ARROWS, "Move"), ("Space", space)]);
+        page.keys(&[(ARROWS, "Move"), ("Space", space)]);
         let escape = match &*self.search {
             "" => "Back",
             _ => "Clear search",
         };
-        page.foot
-            .steps(Some(("Esc", escape)), Some(("Enter", "Continue")), &[]);
+        page.steps(Some(("Esc", escape)), Some(("Enter", "Continue")), &[]);
 
-        self.height = page.free().max(1);
-        for place in window(self.current, self.found.len(), page.free()) {
+        let below = 7; // Two frames, with two lines and one line
+        self.height = page.free().saturating_sub(below).max(1);
+        for place in window(self.current, self.found.len(), self.height) {
             let index = self.found[place];
             let item = &self.software[index];
             let blocked = matches!(item.check, Check::Blocked(_));
@@ -316,11 +309,18 @@ impl Chooser {
                 false => (" ", Style::Plain),
             };
             let mark = format!("{marker} {}", self.mark(index));
-            page.body.line(
+            page.body().line(
                 style,
                 &columns(width, &mark, &item.name, &item.version, &size),
             );
         }
+        page.section("Details");
+        let summary = here.map_or("", |index| &self.software[index].summary);
+        page.body().line(Style::Plain, summary);
+        let detail = here.map_or(String::new(), |index| self.detail(index));
+        page.body().line(Style::Plain, &detail);
+        page.section("Your choice");
+        page.body().line(Style::Plain, &self.status(width));
         page
     }
 
@@ -328,29 +328,28 @@ impl Chooser {
     fn check(&self, size: (usize, usize)) -> Page {
         let mut page = Page::new(size, "Check your software");
         let width = page.width();
-        page.body
+        page.body()
             .text("Nothing is downloaded before you confirm. [P] is your primary application.");
-        page.body.space();
-        page.body.line(Style::Faint, &heading(width));
-        page.foot.space();
+        page.body().space();
+        page.body().line(Style::Faint, &heading(width));
         let count = match self.chosen.len() {
             1 => "1 application".into(),
             count => format!("{count} applications"),
         };
-        page.foot
-            .line(Style::Plain, &sides(&count, &self.total(), width));
-        page.foot.space();
-        page.foot
-            .steps(Some(("Esc", "Back")), Some(("Enter", "Install")), &[]);
-        for place in window(0, self.chosen.len(), page.free()) {
+        page.steps(Some(("Esc", "Back")), Some(("Enter", "Install")), &[]);
+        let below = 3; // A frame with one line
+        for place in window(0, self.chosen.len(), page.free().saturating_sub(below)) {
             let (index, before) = (self.chosen[place], &self.chosen[..place]);
             // Each one adds to those above it, so that the column sums up to the total.
             let size = |items: &[usize]| self.size(items.iter().copied()).download;
             let adds = bytes(size(&self.chosen[..=place]) - size(before));
             let (item, mark) = (&self.software[index], format!("  {}", self.mark(index)));
             let line = columns(width, &mark, &item.name, &item.version, &adds);
-            page.body.line(Style::Plain, &line);
+            page.body().line(Style::Plain, &line);
         }
+        page.section("Total");
+        page.body()
+            .line(Style::Plain, &sides(&count, &self.total(), width));
         page
     }
 }
@@ -421,7 +420,7 @@ mod tests {
 
     /// The highlighted row
     fn current(page: &Page) -> String {
-        page.styled(Style::Current).unwrap().to_owned()
+        page.styled(Style::Current).unwrap()
     }
 
     fn type_text(chooser: &mut Chooser, text: &str) {
@@ -539,7 +538,7 @@ mod tests {
         assert!(text.contains("Space Remove"));
         press(&mut chooser, &[Key::Home, SPACE, Key::Down]);
         let text = screen(&mut chooser);
-        assert!(text.contains("  [x] Album") && text.contains("Primary: Viewer   Also: Album"));
+        assert!(text.contains("\n[x] Album") && text.contains("Primary: Viewer   Also: Album"));
         let continued = |chooser: &mut Chooser| {
             press(chooser, &[Key::Enter]);
             chooser.press(Key::Enter)
@@ -627,7 +626,7 @@ mod tests {
         // On the second page the column sums up to the total.
         press(&mut chooser, &[Key::Enter]);
         let text = screen(&mut chooser);
-        let rows = text.lines().filter(|line| line.starts_with("  ["));
+        let rows = text.lines().filter(|line| line.starts_with('['));
         let rows: Vec<_> = rows
             .map(|row| row.split_whitespace().collect::<Vec<_>>())
             .collect();
@@ -640,7 +639,7 @@ mod tests {
     fn a_long_list_moves_by_page_on_every_console() {
         let all = (0..500).map(|n| item(&format!("App {n:03}"), n + 1, &[], Check::Expected));
         let mut chooser = Chooser::new(all.collect(), Vec::new());
-        for (size, rows) in [((25, 80), 10), ((67, 240), 48), ((24, 80), 9)] {
+        for (size, rows) in [((25, 80), 9), ((67, 240), 42), ((24, 80), 8)] {
             press(&mut chooser, &[Key::Home]);
             assert_eq!(chooser.page(size).plain().matches("[ ] App").count(), rows);
             press(&mut chooser, &[Key::PageDown]);

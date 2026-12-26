@@ -24,7 +24,7 @@ import wireshark
 
 LABEL = "SOSSTART"
 CHANGES = f" {apps.CHANGES}={LABEL}"
-READY = ["ready", "uid 1000"]
+READY = ["details", "ready to start"]
 # Where the theme in profiles/live puts each picture: its size and its place from 0 to 1. Plymouth
 # places the logo inside the free space, and the circle by its center.
 LOGO, CIRCLE = ((256, 56), (0.5, 0.96)), ((32, 32), (0.5, 0.7))

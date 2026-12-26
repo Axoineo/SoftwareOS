@@ -2,8 +2,10 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 
 # Every live boot is a first boot, when systemd enables units from the vendor presets.
-# Those include networking, name resolution and home management. The first match wins.
+# Those include networking, name resolution and home management. The first match wins. The network
+# socket only waits for the start screen. Everything behind it starts when a person asks.
 enable getty@.service
 enable remote-fs.target
+enable softwareos-network.socket
 enable systemd-userdbd.socket
 disable *

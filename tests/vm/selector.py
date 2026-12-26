@@ -89,7 +89,7 @@ def exercise(proc, folder, graphics=False):
     catalog = reviewed()
     ids = [p.stem for p in selected(ROOT / "profiles/live/applications.toml")]
     names = [catalog[key]["name"].lower() for key in ids]
-    screen(proc, folder, "ready", ["ready", "live", "uid 1000", *names], 540 if graphics else 360)
+    screen(proc, folder, "ready", ["details", "ready to start", *names], 540 if graphics else 360)
     lock = json.loads((ROOT / "locks/arch-x86_64.json").read_text())
     installed = {p["name"] for p in lock["packages"] if p["live"]}
     missing = set(catalog[ids[-1]]["packages"]) - installed
@@ -107,7 +107,7 @@ def exercise(proc, folder, graphics=False):
         (["r"], "reload", "reload requested"),
     ]:
         keys(proc, *command)
-        screen(proc, folder, label, ["ready", expected], 15)
+        screen(proc, folder, label, ["details", expected], 15)
 
     if graphics:
         keys(proc, "g")
