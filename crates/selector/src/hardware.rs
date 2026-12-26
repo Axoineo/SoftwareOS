@@ -24,7 +24,7 @@ pub fn show(keys: &mut Keys<impl BufRead>, out: &mut impl Write, watch: bool) ->
         ("report", "Checking graphics hardware...")
     };
     let mut page = Page::new(terminal::size(), "Hardware report");
-    page.body.text(message);
+    page.body().text(message);
     page.show(out)?;
     let result = in_scope(&[
         "--unit=softwareos-hardware.scope",
@@ -66,29 +66,34 @@ fn display(
         return Err(io::Error::other("Invalid hardware report"));
     }
     let lines: Vec<_> = std::str::from_utf8(bytes).unwrap().lines().collect();
-    if lines.len() > 145 || lines.iter().any(|line| line.len() > 76) {
+    if lines.len() > 145 || lines.iter().any(|line| line.len() > 72) {
         return Err(io::Error::other("Hardware report exceeds display limits"));
     }
-    let foot = 2; // The keys with a space above them
-    let height = Page::new(size, "").free().saturating_sub(foot).max(1);
-    let last = lines.len().div_ceil(height) - 1;
+    let mut empty = Page::new(size, "");
+    empty.steps(Some(("Esc", "Exit")), None, &[]);
+    let pages = split(&lines, empty.free().max(1));
+    let last = pages.len() - 1;
     let mut index = 0;
     loop {
         let title = format!("Hardware report, page {} of {}", index + 1, last + 1);
         let mut page = Page::new(size, &title);
-        for line in lines.iter().skip(index * height).take(height) {
-            page.body.line(Style::Plain, line);
+        for line in pages[index] {
+            let style = if is_title(line) {
+                Style::Title
+            } else {
+                Style::Plain
+            };
+            page.body().line(style, line);
         }
         // Only the pages that exist. A single page has neither key.
-        let mut pages = Vec::new();
+        let mut turn = Vec::new();
         if index > 0 {
-            pages.push((UP, "Previous page"));
+            turn.push((UP, "Previous page"));
         }
         if index < last {
-            pages.push((DOWN, "Next page"));
+            turn.push((DOWN, "Next page"));
         }
-        page.foot.space();
-        page.foot.steps(Some(("Esc", "Exit")), None, &pages);
+        page.steps(Some(("Esc", "Exit")), None, &turn);
         page.show(out)?;
         match keys.next()? {
             Some(Key::Down | Key::PageDown) => index = (index + 1).min(last),
@@ -102,9 +107,52 @@ fn display(
     Ok(())
 }
 
+/// The report indents what belongs to a title.
+fn is_title(line: &str) -> bool {
+    !line.is_empty() && !line.starts_with(' ')
+}
+
+/// Pages of at most this many lines. A part of the report moves to the next page as a whole if it
+/// fits there.
+fn split<'a>(lines: &'a [&'a str], height: usize) -> Vec<&'a [&'a str]> {
+    let mut pages = Vec::new();
+    let mut rest = lines;
+    while rest.len() > height {
+        let title = (1..=height).rev().find(|line| is_title(rest[*line]));
+        // Without the empty line above the title, which would end the page.
+        let end = title.unwrap_or(height);
+        let (page, more) = rest.split_at(end);
+        pages.push(page);
+        rest = more;
+    }
+    pages.push(rest);
+    pages
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_part_of_the_report_stays_together() {
+        let text = "One\n  a\n  b\n\nTwo\n  c\n  d\n  e\n  f\n  g\n  h\n\nThree\n  i";
+        let lines: Vec<_> = text.lines().collect();
+        let firsts = |height| -> Vec<_> {
+            let pages = split(&lines, height);
+            assert!(
+                pages
+                    .iter()
+                    .all(|page| page.len() <= height && !page.is_empty())
+            );
+            assert_eq!(pages.concat(), lines);
+            pages.iter().map(|page| page[0].trim()).collect()
+        };
+        assert_eq!(firsts(14), ["One"]);
+        assert_eq!(firsts(9), ["One", "Two", "Three"]);
+        // Too long for one page, so it goes on over the next one.
+        assert_eq!(firsts(5), ["One", "Two", "g"]);
+        assert_eq!(firsts(1).len(), 14);
+    }
 
     #[test]
     fn a_failed_helper_names_its_cause() {
@@ -136,7 +184,7 @@ mod tests {
     #[test]
     fn report_is_paged_and_quit_does_not_feed_a_launch() {
         let small = (25, 80);
-        let report = "summary\n".repeat(43) + "last line\n";
+        let report = "  summary\n".repeat(43) + "  last line\n";
         let (shown, left) = pages(b"\x1b", &report, small);
         assert_eq!((shown.len(), left), (1, None));
         assert!(shown[0].contains("page 1 of 3") && !shown[0].contains("last line"));
@@ -169,7 +217,7 @@ mod tests {
             b"normal\n\x1b[2J".to_vec(),
             b"card\rspoof".to_vec(),
             vec![0xff],
-            vec![b'a'; 77],
+            vec![b'a'; 73],
             vec![b'\n'; 146],
             vec![b'a'; 16385],
         ] {

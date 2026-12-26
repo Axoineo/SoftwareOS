@@ -1,29 +1,19 @@
 # SPDX-FileCopyrightText: Copyright © 2026 Axoineo
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-# Used only while systemd-networkd runs, which the start screen decides.
+# While the network page is open, the card is on and shows whether a cable is plugged in. It gets
+# no address and sends nothing until a person chooses it. ../../softwareos/cable.network does that.
 [Match]
 Type=ether
 Kind=!*
 
-# A plugged-in cable alone does nothing. The network helper switches the card on.
 [Link]
-ActivationPolicy=manual
 RequiredForOnline=no
 
 [Network]
-DHCP=yes
-IPv6PrivacyExtensions=yes
+DHCP=no
+IPv6AcceptRA=no
+LinkLocalAddressing=no
+LLDP=no
 LLMNR=no
 MulticastDNS=no
-
-# The router learns no name of this PC and sets nothing but the address and the DNS server.
-[DHCPv4]
-SendHostname=no
-UseHostname=no
-UseNTP=no
-
-[DHCPv6]
-SendHostname=no
-UseHostname=no
-UseNTP=no

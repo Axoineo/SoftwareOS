@@ -79,18 +79,32 @@ class Guest:
     def sees(self, label, *texts, timeout=60, reject=()):
         apps.screen(self.monitor, self.folder, label, texts, timeout, reject)
 
+    def loses(self, label, word, *texts):
+        """Wait until a word has left the screen, which still shows the others."""
+        for _ in range(15):
+            self.sees(label, *texts)
+            if word not in (self.folder / f"{label}.txt").read_text().lower():
+                return
+            time.sleep(1)
+        raise TimeoutError(f"{word} never left {label}.png")
+
     def plug(self, connected):
         selector.request(self.monitor, "set_link", name="cable", up=connected)
 
 
-def problems(state, place=None):
-    """Every difference between the guest and the network policy of ADR 0014."""
+def problems(state, place=None, page=False):
+    """Every difference between the guest and the network policy of ADR 0014.
+
+    While the network page is open, two services look for networks and for a plugged-in cable.
+    """
     wanted = {None: (), CABLE: router.UNITS[1:], WIFI: router.UNITS}[place]
+    if page:
+        wanted = {*wanted, *router.UNITS[:2]}
     found = [f"{unit} is {now}" for unit, now in state["units"].items()
              if (now == "active") != (unit in wanted)]
     if state["places"] != ([place] if place else []):
         found.append(f"addresses in {state['places']}")
-    if not place:
+    if not (place or page):
         found += [f"still on: {line}" for line in state["sockets"]]
     if place != WIFI:
         found += [f"stored: {name}" for name in state["passwords"]]
@@ -104,10 +118,21 @@ def problems(state, place=None):
     return found
 
 
-def check(state, label, place=None):
-    if found := problems(state, place):
+def check(state, label, place=None, page=False):
+    if found := problems(state, place, page):
         raise RuntimeError(f"{label}: {', '.join(found)}")
     print(f"Passed {label}", flush=True)
+
+
+def settled(guest, label, text, place=None):
+    """Check the guest after the page has closed, which stops its services in the background."""
+    for _ in range(20):
+        state = guest.look(label)
+        if not problems(state, place):
+            break
+        time.sleep(0.5)
+    check(state, text, place)
+    return state
 
 
 def memory(before, state):
@@ -123,11 +148,12 @@ def observed(steps):
         guest = Guest(monitor, folder)
         apps.handshake(monitor)
         try:
-            guest.sees("ready", "ready", "uid 1000", timeout=timeout)
+            guest.sees("ready", "details", "ready to start", timeout=timeout)
             before = guest.until_router("before", "ready")
             check(before, "nothing runs before a person asks")
             guest.press("n")
-            guest.sees("list", "you choose it", "cable", router.NAME)
+            guest.sees("list", "not connected", "ethernet", router.NAME, "secured", "strong")
+            check(guest.look("list"), "the page alone connects nothing", page=True)
             return steps(guest, before)
         except (RuntimeError, TimeoutError):
             guest.look("failed")
@@ -137,22 +163,25 @@ def observed(steps):
 
 def by_cable(guest, before):
     guest.plug(False)
-    guest.press("home", "ret")
-    guest.sees("unplugged", "no cable is plugged in")
+    guest.loses("unplugged", "ethernet", "not connected", router.NAME)
     # A cable that is plugged in later must not connect by itself.
     guest.plug(True)
-    time.sleep(3)
-    if places := guest.look("plugged")["places"]:
-        raise RuntimeError(f"connected without being asked: {places}")
-    guest.press("ret")
-    guest.sees("cable", "connected by cable", "the internet works")
-    state = guest.look("cable")
-    check(state, "the cable alone is in use", CABLE)
-    guest.press("ret")
-    guest.sees("disconnected", "not connected", "disconnected")
-    check(guest.look("disconnected"), "nothing is left of the cable")
+    guest.sees("plugged", "not connected", "ethernet", router.NAME)
+    check(guest.look("plugged"), "a cable alone connects nothing", page=True)
+    guest.press("home", "ret")
+    guest.sees("cable", "connected to ethernet", "the internet works")
+    check(guest.look("cable"), "the cable is in use", CABLE, page=True)
     guest.press("esc")
-    guest.sees("end", "ready", "network off")
+    guest.sees("menu", "ready to start", "connected to ethernet")
+    state = settled(guest, "menu", "the cable alone is in use", CABLE)
+    # The Wi-Fi networks are there again as well.
+    guest.press("n")
+    guest.sees("back", "connected to ethernet", "disconnect", router.NAME)
+    guest.press("ret")
+    guest.sees("disconnected", "not connected", "disconnected", "ethernet", router.NAME)
+    guest.press("esc")
+    guest.sees("end", "ready to start", "network off")
+    settled(guest, "end", "nothing is left of the cable")
     return {"memory_mib": memory(before, state)}
 
 
@@ -163,69 +192,78 @@ def canceled(guest, _before):
     guest.press("ret")
     time.sleep(1)
     guest.press("esc")
-    guest.sees("wifi", "canceled", "nothing is connected")
-    check(guest.look("wifi"), "nothing is left of a canceled Wi-Fi connection")
-    guest.plug(False)
+    guest.sees("wifi", "canceled", "not connected", "ethernet", router.NAME)
+    # Without the other end of the cable no address can arrive.
     guest.press("home", "ret")
+    guest.plug(False)
     time.sleep(1)
     guest.press("esc")
-    guest.sees("cable", "canceled", "nothing is connected")
+    guest.sees("cable", "canceled", "not connected", router.NAME)
     guest.plug(True)
-    time.sleep(3)
-    check(guest.look("cable"), "nothing is left of a canceled cable connection")
+    guest.sees("plugged", "not connected", "ethernet", router.NAME)
+    check(guest.look("plugged"), "a canceled connection does not come back", page=True)
+    guest.press("esc")
+    guest.sees("end", "ready to start", "network off")
+    settled(guest, "end", "nothing is left of both canceled connections")
     return {}
 
 
 def by_wifi(guest, before):
     wrong = "wrong horse 77"
     guest.press("end", "ret")
-    guest.sees("password", f"password for {router.NAME}")
+    guest.sees("password", f"connect to {router.NAME}", "password", "delete")
     apps.type_text(guest.monitor, wrong)
     guest.press("ret")
-    guest.sees("wrong", "refused the password")
+    guest.sees("connecting", f"connecting to {router.NAME}")
+    guest.sees("wrong", f"incorrect password for {router.NAME}")
     # iwd also notes the radio channels that it has used, until the network is off.
     if any(name.endswith(".psk") for name in guest.look("wrong")["passwords"]):
         raise RuntimeError("the wrong password is still stored")
+    # The network stays in the list after a failure.
+    guest.press("esc")
+    guest.sees("still-there", "not connected", router.NAME, "secured")
+    guest.press("ret")
+    apps.type_text(guest.monitor, wrong)
     guest.press(*["backspace"] * len(wrong))
     apps.type_text(guest.monitor, router.PASSWORD)
     guest.press("tab")
-    # OCR does not read the highlighted line. The connection proves what is in it.
-    guest.sees("shown", f"password for {router.NAME}")
+    guest.sees("shown", f"connect to {router.NAME}", router.PASSWORD)
     guest.press("ret")
-    guest.sees("without-internet", f"connected to {router.NAME}", "no internet behind it")
+    guest.sees("without-internet", f"connected to {router.NAME}", "there is no internet")
     state = guest.look("wifi")
     check(state, "Wi-Fi alone is in use", WIFI)
     guest.press("ret")
-    guest.sees("disconnected", "not connected", "disconnected")
-    check(guest.look("disconnected", "internet"), "nothing is left of Wi-Fi")
+    # It is there again without a key, also right after the connection has ended.
+    guest.sees("disconnected", "not connected", "disconnected", router.NAME)
+    guest.look("internet", "internet")
     guest.until_router("internet", "internet")
     guest.press("r")
-    guest.sees("again", "you choose it", router.NAME)
+    guest.sees("again", "not connected", router.NAME, "strong")
     guest.press("end", "ret")
     apps.type_text(guest.monitor, router.PASSWORD)
     guest.press("ret")
     guest.sees("connected", f"connected to {router.NAME}", "the internet works")
     # The connection stays when the person leaves the screen, and ends when they say so.
     guest.press("esc")
-    guest.sees("menu", "ready", f"connected to {router.NAME}")
-    check(guest.look("menu"), "the connection stays", WIFI)
+    guest.sees("menu", "ready to start", f"connected to {router.NAME}")
+    settled(guest, "menu", "the connection stays", WIFI)
     guest.press("n")
     guest.sees("back", f"connected to {router.NAME}", "disconnect")
     guest.press("ret")
     guest.sees("off", "not connected", "disconnected")
     guest.press("esc")
-    guest.sees("end", "ready", "network off")
-    check(guest.look("after"), "nothing is left at the end")
+    guest.sees("end", "ready to start", "network off")
+    settled(guest, "after", "nothing is left at the end")
     return {"memory_mib": memory(before, state)}
 
 
 def without_card(monitor, folder, _disk, timeout):
     apps.handshake(monitor)
-    apps.screen(monitor, folder, "ready", ["ready", "uid 1000"], timeout)
+    apps.screen(monitor, folder, "ready", ["details", "ready to start"], timeout)
     apps.press(monitor, "n")
-    apps.screen(monitor, folder, "no-card", ["no network card"], 60)
+    apps.screen(monitor, folder, "no-card", ["plug in a network cable"], 60)
     apps.press(monitor, "esc")
-    apps.screen(monitor, folder, "end", ["ready", "network off"], 60)
+    apps.screen(monitor, folder, "end", ["ready to start", "network off"], 60)
     return {}
 
 

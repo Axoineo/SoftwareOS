@@ -221,7 +221,7 @@ def handshake(monitor):
 
 def select(monitor, folder, name, ready_timeout=360):
     """Start a catalog entry from an already connected guest at the selector."""
-    screen(monitor, folder, "ready", ["ready", "uid 1000", name], ready_timeout)
+    screen(monitor, folder, "ready", ["details", "ready to start", name], ready_timeout)
     press(monitor, "home")
     for _ in range(LONGEST_MENU):
         try:

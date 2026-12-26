@@ -68,9 +68,9 @@ for line in sys.stdin:
 ENROLL = ["SoftwareOS first boot. Choose a password for live.\nNew password:", "Repeat password:"]
 AGAIN = ENROLL[0] + "\nUse 12 to 128 printable characters without a colon.\nNew password:"
 LOGIN = ["softwareos login:", "Password:"]
-PLAIN = "Example\nExample is ready to start.\nReady seat0 tty1 sorted by catalog"
-SAVED = PLAIN.replace("catalog", "name") + "\nPreferences saved"
-MENU = "Example Pinned\nExample is ready to start.\nReady seat0 tty1 sorted by name"
+PLAIN = "Example\nExample is ready to start.\nP Pin O Sort by name"
+SAVED = PLAIN.replace("name", "catalog") + "\nPreferences saved"
+MENU = "Example Pinned\nExample is ready to start.\nP Pin O Sort by catalog"
 FIRST = [*ENROLL, *LOGIN, "Login incorrect\nsoftwareos login:", "Password:", MENU,
          SAVED, MENU]
 MOUNTED = "[\x1b[0;32m  OK  \x1b[0m] Mounted \x1b[0;1;39m/home\x1b[0m.\r\n"

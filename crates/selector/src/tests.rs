@@ -76,7 +76,7 @@ fn a_long_notice_stays_readable_on_the_smallest_console() {
     let text = screen(&Supervisor::new(catalog), &notice);
     assert!(text.contains("the cause\n"));
     assert_eq!(text.matches('x').count(), 240);
-    for label in ["Editor", "Viewer", "Ready", "R Reload"] {
+    for label in ["Editor", "Viewer", "R Reload", "Enter Start"] {
         assert!(text.contains(label), "{label}");
     }
 }
@@ -104,11 +104,10 @@ fn preferences_reorder_available_choices_without_changing_their_launch_state() {
     )
     .plain();
     for term in [
-        "Installed application selector",
+        "Software",
         "Pinned",
         "P Pin",
-        "O Order",
-        "sorted by name",
+        "O Sort by catalog",
         "Storage full",
     ] {
         assert!(text.contains(term), "{term}");
@@ -160,11 +159,11 @@ fn console_shows_versions_missing_dependencies_and_keys() {
     let text = screen(&supervisor, "");
     for label in [
         "SoftwareOS",
-        "Live application selector",
-        "Ready",
+        "Software",
+        "Details",
         "> Editor",
-        "  4.5",
-        "  Viewer",
+        " 4.5",
+        "\nViewer",
         "Missing",
         "Editor is ready to start.",
         "\u{2191} \u{2193} Move",

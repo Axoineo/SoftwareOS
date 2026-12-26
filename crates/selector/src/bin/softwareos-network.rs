@@ -4,15 +4,15 @@
 //! Answers the start screen's network requests as root. systemd starts one of these for each
 //! connection to a socket that only the live user can open.
 //!
-//! A request is one line: `state`, `search`, `cable`, `join NETWORK` or `off`. The password of
-//! a protected network follows on a second line. Everything else is refused, and no part of a
+//! A request is one line: `state`, `search`, `cable`, `join NETWORK`, `off` or `close`. The password
+//! of a protected network follows on a second line. Everything else is refused, and no part of a
 //! request becomes a command, an option or a path that has not been checked.
 #![forbid(unsafe_code)]
 
 use std::fs::{self, File, OpenOptions, Permissions};
 use std::io::{self, BufRead, Read, Write};
 use std::os::fd::AsFd;
-use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
+use std::os::unix::fs::{OpenOptionsExt, PermissionsExt, symlink};
 use std::os::unix::net::UnixStream;
 use std::path::Path;
 use std::process::{Command, Output, Stdio};
@@ -22,6 +22,12 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 const CARDS: &str = "/sys/class/net";
 /// iwd's folder with a file for each network. Only root can read it.
 const PASSWORDS: &str = "/var/lib/iwd";
+/// The settings that give a cable an address, and the place where they replace those that only show
+/// whether one is plugged in. The link exists only while a person uses the cable.
+const CABLE: [&str; 2] = [
+    "/usr/lib/softwareos/cable.network",
+    "/run/systemd/network/50-softwareos-cable.network",
+];
 const IWD: &str = "net.connman.iwd";
 const ADDRESSES: [&str; 2] = ["systemd-networkd.service", "systemd-resolved.service"];
 /// Everything that a connection starts. The sockets would start their service again.
@@ -46,7 +52,10 @@ enum Request {
     Search,
     Cable,
     Join(Network, String),
+    /// End the connection.
     Off,
+    /// The person leaves the page: stop whatever the connection does not need.
+    Close,
 }
 
 /// A Wi-Fi network as iwd names it: the bytes of its name and the kind of protection.
@@ -107,6 +116,7 @@ fn request(input: impl Read) -> Result<Request, Reason> {
         None if first == "search" => Request::Search,
         None if first == "cable" => Request::Cable,
         None if first == "off" => Request::Off,
+        None if first == "close" => Request::Close,
         Some(("join", id)) => {
             let network = Network::parse(id).ok_or("request")?;
             let password = match &*network.kind {
@@ -129,6 +139,7 @@ struct Card {
     name: String,
     /// The numbers of the radio and of the card, which make up iwd's object path
     radio: Option<String>,
+    /// Whether something answers at the other end of the cable. A card that is off cannot tell.
     signal: bool,
     blocked: bool,
 }
@@ -152,7 +163,6 @@ fn cards(folder: &Path) -> Vec<Card> {
                     let (radio, card) = (read("phy80211/index"), read("ifindex"));
                     format!("/net/connman/iwd/{}/{}", radio.trim(), card.trim())
                 }),
-                // A card that is off does not tell whether a cable is plugged in.
                 signal: read("carrier").trim() == "1",
                 blocked: switches
                     .filter(|entry| entry.file_name().as_encoded_bytes().starts_with(b"rfkill"))
@@ -270,15 +280,25 @@ fn say(line: &str) {
     let _ = writeln!(out, "{line}").and_then(|()| out.flush());
 }
 
+/// The cards for a cable
+fn sockets() -> impl Iterator<Item = Card> {
+    let cards = cards(Path::new(CARDS)).into_iter();
+    cards.filter(|card| card.radio.is_none())
+}
+
+fn cable_connected() -> bool {
+    sockets().any(|card| card.signal && has_address(&card.name)) && active(ADDRESSES[0])
+}
+
 fn state() {
     let (served, wireless) = (active(ADDRESSES[0]), active(RUNNING[0]));
     for card in cards(Path::new(CARDS)) {
         let connected = served && card.signal && has_address(&card.name);
         let Some(path) = &card.radio else {
-            say(&format!(
-                "cable {}",
-                if connected { "connected" } else { "off" }
-            ));
+            if card.signal {
+                let state = if connected { "connected" } else { "ready" };
+                say(&format!("cable {state}"));
+            }
             continue;
         };
         if card.blocked {
@@ -335,44 +355,44 @@ fn wireless() -> Result<String, Reason> {
 }
 
 fn search() -> Result<(), Reason> {
-    let path = wireless()?;
-    // An error means that iwd searches already.
-    let _ = iwd("call", &path, &["net.connman.iwd.Station", "Scan"]);
-    wait(15, || station(&path, "Scanning") == "false");
+    // systemd-networkd switches the cards on. Such a card gets no address and sends nothing, but
+    // it shows whether a cable is plugged in.
+    let woken = !active(ADDRESSES[0]);
+    systemctl("start", &ADDRESSES[..1])?;
+    let start = Instant::now();
+    if radio().is_ok() {
+        let path = wireless()?;
+        // An error means that iwd searches already.
+        let _ = iwd("call", &path, &["net.connman.iwd.Station", "Scan"]);
+        wait(15, || station(&path, "Scanning") == "false");
+    }
+    if woken {
+        // A card and the other end of its cable need up to four seconds to find each other.
+        let rest = 5_u64.saturating_sub(start.elapsed().as_secs());
+        wait(rest, || sockets().all(|card| card.signal));
+    }
     Ok(())
 }
 
-/// Without this a cable that is plugged in later would connect by itself.
+/// End the use of the cable. The card stays on.
 fn unplug() {
-    for card in cards(Path::new(CARDS)) {
-        if card.radio.is_none() {
-            networkctl(&["down", &card.name]);
-        }
+    if fs::remove_file(CABLE[1]).is_ok() {
+        networkctl(&["reload"]);
     }
 }
 
 fn cable() -> Result<(), Reason> {
-    let cards = || {
-        cards(Path::new(CARDS))
-            .into_iter()
-            .filter(|card| card.radio.is_none())
-    };
-    let names: Vec<_> = cards().map(|card| card.name).collect();
-    if names.is_empty() {
+    if sockets().next().is_none() {
         return Err("no-card");
     }
     systemctl("start", &ADDRESSES)?;
-    for name in &names {
-        networkctl(&["up", name]);
-    }
-    say("step cable");
-    if !wait(8, || cards().any(|card| card.signal)) {
+    if !wait(5, || sockets().any(|card| card.signal)) {
         return Err("no-cable");
     }
-    say("step address");
-    if !wait(20, || {
-        cards().any(|card| card.signal && has_address(&card.name))
-    }) {
+    let _ = fs::remove_file(CABLE[1]);
+    symlink(CABLE[0], CABLE[1]).map_err(|_| "service")?;
+    networkctl(&["reload"]);
+    if !wait(20, cable_connected) {
         return Err("no-address");
     }
     // One connection at a time, so nobody has to guess which one is in use.
@@ -407,20 +427,23 @@ fn forget() {
     }
 }
 
-/// Why iwd could not join. D-Bus only says "Operation failed", so read the event that iwd logs:
-/// `event: connect-failed, reason: 15` or `event: connect-timeout, reason: 1`.
+/// Why iwd could not join. D-Bus only says "Operation failed", so read the events that iwd logs:
+/// `event: connect-failed, reason: 15` if iwd gave up, or `event: disconnect-info, reason: 2` if
+/// the router hung up.
 fn refusal(log: &str) -> Reason {
-    let event = |line: &&str| line.starts_with("event: connect-");
-    let Some(line) = log
-        .lines()
-        .rev()
-        .find(|line| event(line) && !line.contains("-info"))
-    else {
-        return "refused";
-    };
     // IEEE 802.11 gives these numbers to a key exchange that failed. With WPA3 it is a status.
-    let wrong = ["reason: 2", "reason: 14", "reason: 15", "status: 15"];
-    if line.starts_with("event: connect-failed") && wrong.iter().any(|end| line.ends_with(end)) {
+    let wrong = [
+        "reason: 2",
+        "reason: 14",
+        "reason: 15",
+        "reason: 23",
+        "status: 15",
+    ];
+    let events = ["event: connect-failed, ", "event: disconnect-info, "];
+    let mut ends = log
+        .lines()
+        .filter_map(|line| events.iter().find_map(|event| line.strip_prefix(event)));
+    if ends.any(|end| wrong.contains(&end)) {
         "password"
     } else {
         "refused"
@@ -435,7 +458,6 @@ fn join(network: &Network, password: &str) -> Result<(), Reason> {
     if network.kind == "psk" && remember(Path::new(PASSWORDS), network, password).is_err() {
         return Err("service");
     }
-    say("step join");
     let since = SystemTime::now().duration_since(UNIX_EPOCH);
     let since = format!("--since=@{}", since.map_or(0, |time| time.as_secs()));
     let target = format!("{path}/{}", network.id());
@@ -454,12 +476,11 @@ fn join(network: &Network, password: &str) -> Result<(), Reason> {
         let log = ["--quiet", "--unit=iwd", "--output=cat", &since];
         return Err(refusal(&text(Command::new("/usr/bin/journalctl"), &log)));
     }
-    say("step address");
     let name = radio()?.name;
     if !wait(20, || has_address(&name)) {
         return Err("no-address");
     }
-    unplug();
+    unplug(); // One connection at a time
     Ok(())
 }
 
@@ -473,9 +494,22 @@ fn leave() {
 
 fn off() -> Result<(), Reason> {
     unplug();
+    for card in sockets() {
+        networkctl(&["down", &card.name]);
+    }
     let stopped = systemctl("stop", &RUNNING);
     forget();
     stopped
+}
+
+fn close() -> Result<(), Reason> {
+    if cable_connected() {
+        systemctl("stop", &RUNNING[..1])
+    } else if radio().is_ok_and(|card| active(ADDRESSES[0]) && has_address(&card.name)) {
+        Ok(())
+    } else {
+        off()
+    }
 }
 
 /// Do what the person asked for, then describe what is true now, also after a failure.
@@ -488,13 +522,15 @@ fn answer(request: Request) -> Result<(), Reason> {
     let folder = File::open(PASSWORDS).map_err(|_| "service")?;
     folder.lock().map_err(|_| "service")?;
     let connects = matches!(request, Request::Cable | Request::Join(..));
+    let stops = matches!(request, Request::Off | Request::Close);
     let result = match request {
-        _ if canceled() => Err("canceled"),
+        _ if !stops && canceled() => Err("canceled"),
         Request::State => Ok(()),
         Request::Search => search(),
         Request::Cable => cable().inspect_err(|_| unplug()),
         Request::Join(network, password) => join(&network, &password).inspect_err(|_| leave()),
         Request::Off => off(),
+        Request::Close => close(),
     };
     if connects && canceled() {
         return off();
@@ -526,6 +562,7 @@ mod tests {
     fn takes_only_the_fixed_requests() {
         assert_eq!(read("state\n"), Ok(Request::State));
         assert_eq!(read("off\nstate\n"), Ok(Request::Off));
+        assert_eq!(read("close\n"), Ok(Request::Close));
         let lab = network("4c6162_psk");
         assert_eq!(
             read("join 4c6162_psk\n two  words \n"),
@@ -618,6 +655,12 @@ mod tests {
         };
         assert_eq!(log("event: connect-failed, reason: 15"), "password");
         assert_eq!(log("event: connect-failed, status: 15"), "password");
+        // Many routers hang up themselves, and iwd may add another event.
+        assert_eq!(log("event: disconnect-info, reason: 2"), "password");
+        let both = "event: disconnect-info, reason: 15\nevent: connect-timeout, reason: 1";
+        assert_eq!(log(both), "password");
+        assert_eq!(log("event: disconnect-info, reason: 3"), "refused");
+        assert_eq!(log("event: connect-failed, reason: 25"), "refused");
         assert_eq!(log("event: connect-failed, status: 17"), "refused");
         assert_eq!(log("event: connect-timeout, reason: 2"), "refused");
         assert_eq!(log(""), "refused");

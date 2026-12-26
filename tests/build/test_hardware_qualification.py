@@ -123,11 +123,11 @@ class Checklist(unittest.TestCase):
         self.addCleanup(case.doCleanups)
         report = case.reference()
         report["gpus"][0]["reported_versions"] = {"me_fw_version": "0x1"}
-        _, lines = hardware_summary.summarize(report, 76, 144)
+        _, lines = hardware_summary.summarize(report, 72, 144)
         sheet = section(self.text, "Result sheet")
         named = re.findall(r"\b[Ll]ines? `([^`]+)`", sheet)
-        self.assertEqual(set(named), {"Tool SHA256", "Machine", "Kernel", "CPU", "GPU", "driver",
-                                      "firmware for", "kernel reports", "renderer", "Hotplug"})
+        self.assertEqual(set(named), {"Tool SHA256", "Model", "Kernel", "Processor", "Address",
+                                      "Driver", "Firmware", "Versions", "Renderer", "Hotplug"})
         for name in named:
             self.assertTrue(any(line.strip().startswith(name) for line in lines), name)
         self.assertTrue(any(" connected, " in line for line in lines))

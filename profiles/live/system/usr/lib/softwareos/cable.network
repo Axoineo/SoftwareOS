@@ -1,0 +1,28 @@
+# SPDX-FileCopyrightText: Copyright © 2026 Axoineo
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+# The network helper links this file into /run/systemd/network after a person has chosen the
+# cable, where it replaces the one of the same name in /usr/lib. The link goes with the connection.
+[Match]
+Type=ether
+Kind=!*
+
+[Link]
+RequiredForOnline=no
+
+[Network]
+DHCP=yes
+IPv6PrivacyExtensions=yes
+LLMNR=no
+MulticastDNS=no
+
+# The router learns no name of this PC and sets nothing but the address and the DNS server.
+[DHCPv4]
+SendHostname=no
+UseHostname=no
+UseNTP=no
+
+[DHCPv6]
+SendHostname=no
+UseHostname=no
+UseNTP=no

@@ -9,6 +9,7 @@ import sys
 import tempfile
 
 RUNTIME = Path("/run/user/1000")
+WIDTH = 72  # The selector shows no longer lines.
 
 
 def save(report, directory, watch):
@@ -49,14 +50,15 @@ def main():
 
     watch = sys.argv[1] == "watch"
     report = collect(hardware, watch)
-    _, lines = hardware_summary.summarize(report, width=76, lines=144)
+    _, lines = hardware_summary.summarize(report, WIDTH, lines=144)
     print(*lines, sep="\n")
     try:
         name = save(report, RUNTIME, watch)
     except (OSError, ValueError):
-        print("Could not save the temporary report. Photograph this screen.")
+        copy = "not saved. Photograph this screen."
     else:
-        print(f"Session copy: {RUNTIME / name}")
+        copy = str(RUNTIME / name)
+    print(*hardware_summary.layout([("Session copy", copy, 1)], WIDTH, 1))
 
 
 if __name__ == "__main__":

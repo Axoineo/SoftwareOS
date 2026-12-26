@@ -244,7 +244,7 @@ On the live tty1 selector, press a letter. It acts at once.
 | Key | Action |
 | --- | --- |
 | H | Show the hardware report and per-device renderer probes. Photograph the report pages for the test record. |
-| N | Open the network page. It lists the cable and the Wi-Fi networks, and connects only what a person chooses. |
+| N | Open the network page. It lists the Wi-Fi networks and a plugged-in cable, and connects only what a person chooses. |
 | D | Watch displays for 60 seconds. Disconnect and reconnect an external display once during that interval, allowing time for detection between changes. Wait for the report. |
 | G | Check the compositor and test window. Returning to the selector tests cleanup. This alone cannot verify GPU acceleration. |
 

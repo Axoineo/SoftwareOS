@@ -11,7 +11,7 @@ SPDX-License-Identifier: CC-BY-4.0
 
 | Part | What it does |
 | --- | --- |
-| [Decision](../adr/0014.md) | Nothing connects by itself, nothing listens, one helper with five fixed requests |
+| [Decision](../adr/0014.md) | Nothing connects by itself, nothing listens, one helper with six fixed requests |
 | [Network page](../../crates/selector/src/network.rs) | Key `N` on the start screen. Lists the cable and the Wi-Fi networks, asks for a password, names each step and says why a connection failed. Follows [the rule for the keys](../adr/0013.md). |
 | [Helper](../../crates/selector/src/bin/softwareos-network.rs) with its [socket](../../profiles/live/system/usr/lib/systemd/system/softwareos-network.socket) | Runs as root for one request, only for the live user. Starts and stops `iwd`, `systemd-networkd` and `systemd-resolved`. |
 | Settings for [iwd](../../profiles/live/system/etc/iwd/main.conf), [cards](../../profiles/live/system/usr/lib/systemd/network/50-softwareos-cable.network) and [names](../../profiles/live/system/usr/lib/systemd/resolved.conf.d/softwareos.conf) | A plugged-in cable alone does nothing. No local name service and no other DNS server. |

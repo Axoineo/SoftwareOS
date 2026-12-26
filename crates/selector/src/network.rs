@@ -4,19 +4,22 @@
 //! The network screen: a cable or one Wi-Fi network, and only when a person chooses it.
 //! `softwareos-network` does the work as root, behind a socket that takes a few fixed requests.
 
-use super::terminal::{self, ARROWS, Key, Keys, Page, Style, cell, window};
+use super::terminal::logo::{Sign, sign};
+use super::terminal::{self, ARROWS, Key, Keys, Page, Style, cell, sides, window};
 use std::io::{self, BufRead, BufReader, Write};
 use std::net::{Shutdown, TcpStream, ToSocketAddrs};
 use std::os::unix::net::UnixStream;
 use std::path::Path;
-use std::sync::mpsc::{Receiver, RecvTimeoutError, channel};
+use std::sync::mpsc::{Receiver, RecvTimeoutError, TryRecvError, channel};
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 const SOCKET: &str = "/run/softwareos/network";
 /// Where the software comes from. A connection that does not reach it is of no use here, so no
 /// other server is asked whether the internet works. Nothing is sent to it.
 const SERVER: &str = "dl.flathub.org:443";
+/// The list renews itself after this time, so that nobody has to ask for it.
+const RENEW: Duration = Duration::from_secs(10);
 const DAMAGED: &str = "The network service gave no answer. Restart the PC and try again.";
 
 pub fn available() -> bool {
@@ -26,7 +29,7 @@ pub fn available() -> bool {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Lock {
     Open,
-    Password,
+    Secured,
     /// A company network with a user name, or protection that was broken long ago
     Unsupported(&'static str),
 }
@@ -38,6 +41,8 @@ struct Wifi {
     name: String,
     lock: Lock,
     signal: i32,
+    /// One search can miss a network that is there, so it stays until the next one.
+    missed: bool,
 }
 
 impl Wifi {
@@ -51,36 +56,45 @@ impl Wifi {
             name: String::from_utf8_lossy(&bytes?).into_owned(),
             lock: match kind {
                 "open" => Lock::Open,
-                "psk" => Lock::Password,
+                "psk" => Lock::Secured,
                 "8021x" => Lock::Unsupported("Needs a user name"),
-                _ => Lock::Unsupported("Unsafe protection"),
+                _ => Lock::Unsupported("Unsafe (WEP)"),
             },
             signal: signal.parse().ok()?,
+            missed: false,
         })
     }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 enum Place {
-    Cable,
+    /// A cable that is plugged in
+    Ethernet,
     Wifi(Wifi),
 }
 
 impl Place {
     fn name(&self) -> &str {
         match self {
-            Place::Cable => "Cable",
+            Place::Ethernet => "Ethernet",
             Place::Wifi(wifi) => &wifi.name,
         }
     }
 
     fn same(&self, other: &Place) -> bool {
         match (self, other) {
-            (Place::Cable, Place::Cable) => true,
+            (Place::Ethernet, Place::Ethernet) => true,
             (Place::Wifi(one), Place::Wifi(two)) => one.id == two.id,
             _ => false,
         }
     }
+}
+
+/// How far the connection is that a person has asked for
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum Work {
+    Connecting(Place),
+    Disconnecting,
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -92,6 +106,7 @@ enum Act {
 }
 
 struct Password {
+    place: Place,
     text: String,
     shown: bool,
 }
@@ -104,6 +119,9 @@ struct Screen {
     /// None without a Wi-Fi card, false if a switch has turned it off
     radio: Option<bool>,
     password: Option<Password>,
+    work: Option<Work>,
+    /// Whether a search has ended since the page was opened
+    searched: bool,
     notice: String,
     height: usize,
 }
@@ -112,12 +130,17 @@ impl Screen {
     /// Take over the helper's description of every card and network.
     fn update(&mut self, lines: &[String]) {
         let before = self.places.get(self.current).cloned();
-        (self.places, self.connected, self.radio) = (Vec::new(), None, None);
+        let old = std::mem::take(&mut self.places);
+        (self.connected, self.radio) = (None, None);
+        let mut listed = false;
         for line in lines {
             let (place, connected) = match line.split(' ').collect::<Vec<_>>()[..] {
-                ["cable", state] => (Place::Cable, state == "connected"),
+                ["cable", state @ ("ready" | "connected")] => {
+                    (Place::Ethernet, state == "connected")
+                }
                 ["wifi", state] => {
                     self.radio = Some(state != "blocked");
+                    listed = state == "on";
                     continue;
                 }
                 ["network", id, signal, ref mark @ ..] => match Wifi::parse(id, signal) {
@@ -131,6 +154,20 @@ impl Screen {
             }
             // A PC with two cable sockets has one entry for them.
             if !self.places.iter().any(|known| known.same(&place)) {
+                self.places.push(place);
+            }
+        }
+        // Without its service the card knows no networks, but they are still there.
+        for mut place in old {
+            if let Place::Wifi(wifi) = &mut place
+                && self.radio == Some(true)
+                && !(listed && wifi.missed)
+                && !self
+                    .places
+                    .iter()
+                    .any(|known| matches!(known, Place::Wifi(now) if now.id == wifi.id))
+            {
+                wifi.missed = listed;
                 self.places.push(place);
             }
         }
@@ -166,15 +203,15 @@ impl Screen {
             Key::Home => self.current = 0,
             Key::End => self.current = last,
             Key::Escape => return Some(Act::Back),
-            Key::Char('r' | 'R') if self.radio == Some(true) => return Some(Act::Search),
+            Key::Char('r' | 'R') => return Some(Act::Search),
             Key::Enter => {
                 self.next()?;
                 let place = self.places[self.current].clone();
                 if self.is_connected(&place) {
                     return Some(Act::Disconnect);
                 }
-                if matches!(&place, Place::Wifi(wifi) if wifi.lock == Lock::Password) {
-                    self.ask_password(String::new());
+                if matches!(&place, Place::Wifi(wifi) if wifi.lock == Lock::Secured) {
+                    self.ask_password(place, String::new());
                     return None;
                 }
                 return Some(Act::Connect(place, String::new()));
@@ -184,9 +221,9 @@ impl Screen {
         None
     }
 
-    fn ask_password(&mut self, text: String) {
+    fn ask_password(&mut self, place: Place, text: String) {
         let shown = false;
-        self.password = Some(Password { text, shown });
+        self.password = Some(Password { place, text, shown });
     }
 
     fn type_password(&mut self, key: Key) -> Option<Act> {
@@ -200,8 +237,8 @@ impl Screen {
             }
             Key::Char(letter) if password.text.len() < 63 => password.text.push(letter),
             Key::Enter if password.text.len() >= 8 => {
-                let text = self.password.take()?.text;
-                return Some(Act::Connect(self.places[self.current].clone(), text));
+                let password = self.password.take()?;
+                return Some(Act::Connect(password.place, password.text));
             }
             _ => {}
         }
@@ -209,136 +246,158 @@ impl Screen {
     }
 
     fn page(&mut self, size: (usize, usize)) -> Page {
+        if self.password.is_some() {
+            return self.password_page(size);
+        }
         let mut page = Page::new(size, "Network");
-        page.foot.space();
-        page.foot.text(&self.notice);
-        page.foot.space();
-        if let Some(password) = &self.password {
-            let show = if password.shown { "Hide" } else { "Show" };
-            page.foot.keys(&[("Tab", show), ("Backspace", "Delete")]);
-            let ready = password.text.len() >= 8;
-            page.foot.steps(
-                Some(("Esc", "Back")),
-                ready.then_some(("Enter", "Connect")),
-                &[],
-            );
-            let name = self.places.get(self.current).map_or("", Place::name);
-            page.body.text(&format!("Password for {name}"));
-            page.body.space();
-            let text = if password.shown {
-                password.text.clone()
-            } else {
-                "*".repeat(password.text.len())
-            };
-            page.body.line(Style::Current, &format!(" {text}_"));
-            page.body.space();
-            let hint = "A Wi-Fi password has 8 to 63 characters.";
-            page.body.line(Style::Faint, hint);
-            return page;
+        if let Some(work) = &self.work {
+            page.message(&match work {
+                Work::Connecting(place) => format!("Connecting to {}...", place.name()),
+                Work::Disconnecting => "Disconnecting...".into(),
+            });
+            let cancel = matches!(work, Work::Connecting(_)).then_some(("Esc", "Cancel"));
+            page.steps(cancel, None, &[]);
+        } else {
+            page.message(&self.notice);
+            let mut keys = Vec::new();
+            if self.places.len() > 1 {
+                keys.push((ARROWS, "Move"));
+            }
+            keys.push(("R", "Refresh"));
+            page.keys(&keys);
+            let next = self.next().map(|word| ("Enter", word));
+            page.steps(Some(("Esc", "Back")), next, &[]);
         }
-        let mut keys = Vec::new();
-        if self.places.len() > 1 {
-            keys.push((ARROWS, "Move"));
-        }
-        if self.radio == Some(true) {
-            keys.push(("R", "Search again"));
-        }
-        if !keys.is_empty() {
-            page.foot.keys(&keys);
-        }
-        let next = self.next().map(|word| ("Enter", word));
-        page.foot.steps(Some(("Esc", "Back")), next, &[]);
 
-        page.body.text(&self.status());
-        page.body.space();
+        let search = if self.searched { "" } else { "Searching..." };
+        let status = sides(&self.status(), search, page.width());
+        page.body().line(Style::Plain, &status);
+        page.body().space();
+        if self.radio == Some(false) {
+            page.body()
+                .text("Wi-Fi is turned off by a key or a switch on this PC.");
+        }
         if self.places.is_empty() {
-            page.body
-                .text("This PC has no network card that SoftwareOS can use.");
+            page.body().text(match self.radio {
+                _ if !self.searched => "Searching for networks...",
+                Some(true) => "No network found.",
+                _ => "Plug in a network cable, or a Wi-Fi stick that SoftwareOS can use.",
+            });
             return page;
         }
-        let name = page.width().saturating_sub(42);
-        let columns = |marker: &str, title: &str, lock: &str, signal: &str| {
-            let (title, lock) = (cell(title, name), cell(lock, 18));
-            format!("{marker} {title}  {lock}  {signal}")
+        let name = page.width().saturating_sub(43);
+        let columns = |marker: &str, kind: String, title: &str, lock: String, end: &str| {
+            let (title, end) = (cell(title, name), cell(end, 14));
+            format!("{marker} {kind} {title}  {lock}  {end}")
         };
-        page.body
-            .line(Style::Faint, &columns(" ", "Name", "Protection", "Signal"));
-        self.height = page.free().saturating_sub(2).max(1);
+        let words = |lock: String, word: &str| format!("{lock} {}", cell(word, 17));
+        let blank = || "  ".to_owned();
+        let heading = columns(" ", blank(), "Name", words(blank(), "Security"), "Signal");
+        page.body().line(Style::Faint, &heading);
+        self.height = page.free().max(1);
         for index in window(self.current, self.places.len(), self.height) {
             let place = &self.places[index];
-            let (lock, signal) = match place {
-                Place::Cable => ("", ""),
-                Place::Wifi(wifi) => (
-                    match wifi.lock {
-                        Lock::Open => "None",
-                        Lock::Password => "Password",
-                        Lock::Unsupported(reason) => reason,
-                    },
-                    match wifi.signal {
-                        -60.. => "Strong",
-                        -75..-60 => "Good",
-                        _ => "Weak",
-                    },
-                ),
+            let (kind, lock, signal) = match place {
+                Place::Ethernet => (sign(Sign::Ethernet), words(blank(), ""), ""),
+                Place::Wifi(wifi) => {
+                    let (bars, signal) = match wifi.signal {
+                        -60.. => (Sign::Strong, "Strong"),
+                        -75..-60 => (Sign::Good, "Good"),
+                        _ => (Sign::Weak, "Weak"),
+                    };
+                    let lock = match wifi.lock {
+                        Lock::Open => words(blank(), "Open"),
+                        Lock::Secured => words(sign(Sign::Lock), "Secured"),
+                        Lock::Unsupported(reason) => words(sign(Sign::Lock), reason),
+                    };
+                    (sign(bars), lock, signal)
+                }
             };
-            let state = if self.is_connected(place) {
-                "Connected"
-            } else {
-                signal
+            let state = match &self.work {
+                Some(Work::Connecting(target)) if target.same(place) => "Connecting...",
+                _ if self.is_connected(place) => "Connected",
+                _ => signal,
             };
             let (marker, style) = if index == self.current {
                 (">", Style::Current)
             } else {
                 (" ", Style::Plain)
             };
-            page.body
-                .line(style, &columns(marker, place.name(), lock, state));
+            let line = columns(marker, kind, place.name(), lock, state);
+            // Every part has gone through `cell` or `sign`.
+            page.body().row(vec![(style, line)]);
         }
-        if self.radio == Some(false) {
-            page.body.space();
-            page.body
-                .text("Wi-Fi is turned off by a key or a switch on this PC.");
+        page
+    }
+
+    /// The question for a password, in the middle of the screen
+    fn password_page(&self, size: (usize, usize)) -> Page {
+        let mut page = Page::new(size, "Network");
+        let Some(password) = &self.password else {
+            return page;
+        };
+        page.message(&self.notice);
+        let show = if password.shown { "Hide" } else { "Show" };
+        page.keys(&[("Tab", show), ("Backspace", "Delete")]);
+        let ready = password.text.len() >= 8;
+        page.steps(
+            Some(("Esc", "Back")),
+            ready.then_some(("Enter", "Connect")),
+            &[],
+        );
+        let text = if password.shown {
+            password.text.clone()
+        } else {
+            "*".repeat(password.text.len())
+        };
+        let question = 7; // Its rows, a third of the way down
+        for _ in 0..page.free().saturating_sub(question) / 3 {
+            page.body().space();
         }
+        let body = page.body();
+        body.centered(
+            Style::Title,
+            &format!("Connect to {}", password.place.name()),
+        );
+        body.space();
+        body.field("Password", &text, 63);
+        body.space();
+        body.centered(Style::Faint, "8 to 63 characters");
         page
     }
 
     fn status(&self) -> String {
         match &self.connected {
-            Some(Place::Cable) => "Connected by cable.".into(),
             Some(place) => format!("Connected to {}.", place.name()),
-            None => "Not connected. Nothing connects before you choose it.".into(),
+            None => "Not connected.".into(),
         }
     }
 }
 
 /// A sentence for each word with which the helper refuses a request
-fn reason(word: &str, place: &str) -> String {
-    match word {
-        "no-card" => "This PC has no card for that.".into(),
-        "blocked" => "Wi-Fi is turned off by a key or a switch on this PC.".into(),
-        "no-cable" => "No cable is plugged in, or the other end is switched off.".into(),
-        "no-address" => {
-            format!("{place} answers, but gives this PC no address. Restart the router.")
+fn reason(word: &str, place: &Place) -> String {
+    let name = place.name();
+    match (word, place) {
+        ("blocked", _) => "Wi-Fi is turned off by a key or a switch on this PC.".into(),
+        ("no-card", _) => "The network card is gone. Plug it in again.".into(),
+        ("no-cable", _) => "The network cable is unplugged.".into(),
+        ("no-address", _) => {
+            format!("{name} gave this PC no IP address. Try again or restart the router.")
         }
-        "password" => format!("{place} refused the password. Check it and try again."),
-        "refused" => format!("{place} does not answer. Move closer or try again."),
+        ("password", _) => format!("Incorrect password for {name}. Try again."),
+        // Many routers only hang up after a wrong password, so this says what a person can check.
+        ("refused", Place::Wifi(wifi)) if wifi.lock == Lock::Secured => {
+            format!("Could not connect to {name}. Check the password and try again.")
+        }
+        ("refused", _) => format!("Could not connect to {name}. Try again."),
         _ => DAMAGED.into(),
-    }
-}
-
-/// What the helper does at the moment
-fn step(word: &str, place: &str) -> String {
-    match word {
-        "cable" => "Looking for a cable...".into(),
-        "join" => format!("Joining {place}..."),
-        _ => format!("Waiting for an address from {place}..."),
     }
 }
 
 /// Send one request and pass on each line of the answer.
 fn ask(request: &str) -> io::Result<(UnixStream, Receiver<String>)> {
     let mut stream = UnixStream::connect(SOCKET)?;
-    stream.write_all(request.as_bytes())?;
+    stream.write_all(format!("{request}\n").as_bytes())?;
     let (sender, receiver) = channel();
     let lines = BufReader::new(stream.try_clone()?).lines();
     thread::spawn(move || {
@@ -368,131 +427,39 @@ fn internet() -> Receiver<String> {
     receiver
 }
 
-struct Session<'a, R, W> {
-    keys: &'a mut Keys<R>,
-    out: &'a mut W,
+/// A search that runs while the person moves in the list
+struct Search {
+    stream: UnixStream,
+    answer: Receiver<String>,
+    lines: Vec<String>,
 }
 
-impl<R: BufRead, W: Write> Session<'_, R, W> {
-    fn working(&mut self, message: &str, cancel: bool) -> io::Result<()> {
-        let mut page = Page::new(terminal::size(), "Network");
-        page.body.text(message);
-        page.foot
-            .steps(cancel.then_some(("Esc", "Cancel")), None, &[]);
-        page.show(self.out)
-    }
-
-    /// Show each step until the answer is complete. None means that the person canceled it.
-    fn finish(
-        &mut self,
-        answer: &Receiver<String>,
-        message: &str,
-        place: &str,
-        cancel: bool,
-    ) -> io::Result<Option<Vec<String>>> {
-        self.working(message, cancel)?;
-        self.keys.hurry(true)?;
-        let mut lines = Vec::new();
-        let result = loop {
-            match answer.recv_timeout(Duration::from_millis(50)) {
-                Ok(line) => {
-                    if let Some(word) = line.strip_prefix("step ") {
-                        self.working(&step(word, place), cancel)?;
-                        continue;
-                    }
-                    let last = line == "done" || line.starts_with("failed");
-                    lines.push(line);
-                    if last {
-                        break Some(lines);
-                    }
-                }
-                Err(RecvTimeoutError::Timeout) => {
-                    if self.keys.next()? == Some(Key::Escape) && cancel {
-                        break None;
-                    }
-                }
-                Err(RecvTimeoutError::Disconnected) => break Some(lines),
-            }
-        };
-        self.keys.hurry(false)?;
-        Ok(result)
-    }
-
-    fn request(&mut self, line: &str, message: &str, place: &str) -> io::Result<Outcome> {
-        let Ok((stream, answer)) = ask(&format!("{line}\n")) else {
-            return Ok(Outcome::Failed("service".into(), Vec::new()));
-        };
-        // Switching off always goes on to its end.
-        Ok(match self.finish(&answer, message, place, line != "off")? {
-            None => {
-                // The helper sees this and stops what it does.
-                let _ = stream.shutdown(Shutdown::Both);
-                Outcome::Canceled
-            }
-            Some(lines) => match lines.last().and_then(|last| last.strip_prefix("failed ")) {
-                Some(word) => Outcome::Failed(word.to_owned(), lines),
-                None if lines.last().is_some_and(|last| last == "done") => Outcome::Done(lines),
-                None => Outcome::Failed("service".into(), lines),
-            },
+impl Search {
+    fn start(request: &str) -> Option<Self> {
+        let (stream, answer) = ask(request).ok()?;
+        Some(Self {
+            stream,
+            answer,
+            lines: Vec::new(),
         })
     }
 
-    fn connect(&mut self, screen: &mut Screen, place: Place, password: String) -> io::Result<()> {
-        let name = match &place {
-            Place::Cable => "the cable",
-            Place::Wifi(wifi) => &wifi.name,
-        };
-        let line = match &place {
-            Place::Cable => "cable".to_owned(),
-            Place::Wifi(wifi) => format!("join {}\n{password}", wifi.id),
-        };
-        match self.request(&line, "Starting the network...", name)? {
-            Outcome::Done(lines) => {
-                screen.update(&lines);
-                let message = "Checking the internet...";
-                let works = self.finish(&internet(), message, name, true)?;
-                screen.notice = match works.as_deref() {
-                    Some([word]) if word == "done" => "The internet works.",
-                    None => "",
-                    _ => "The connection works, but there is no internet behind it.",
-                }
-                .into();
+    /// Whether the answer is complete
+    fn ended(&mut self) -> bool {
+        loop {
+            match self.answer.try_recv() {
+                Ok(line) => self.lines.push(line),
+                Err(TryRecvError::Empty) => return false,
+                Err(TryRecvError::Disconnected) => return true,
             }
-            Outcome::Failed(word, lines) => {
-                screen.update(&lines);
-                screen.notice = reason(&word, name);
-                let current = screen.places.get(screen.current);
-                if word == "password" && current.is_some_and(|now| now.same(&place)) {
-                    screen.ask_password(password);
-                }
-            }
-            Outcome::Canceled => self.disconnect(screen, "Canceled. Nothing is connected.")?,
         }
-        Ok(())
     }
+}
 
-    fn disconnect(&mut self, screen: &mut Screen, done: &str) -> io::Result<()> {
-        let result = self.request("off", "Disconnecting...", "")?;
-        screen.notice = match result {
-            Outcome::Done(lines) => {
-                screen.update(&lines);
-                done.into()
-            }
-            _ => DAMAGED.into(),
-        };
-        Ok(())
-    }
-
-    fn search(&mut self, screen: &mut Screen) -> io::Result<()> {
-        match self.request("search", "Searching for Wi-Fi networks...", "")? {
-            Outcome::Done(lines) => screen.update(&lines),
-            Outcome::Failed(word, lines) => {
-                screen.update(&lines);
-                screen.notice = reason(&word, "");
-            }
-            Outcome::Canceled => {}
-        }
-        Ok(())
+impl Drop for Search {
+    /// The helper sees this and stops, so that the next request does not have to wait.
+    fn drop(&mut self) {
+        let _ = self.stream.shutdown(Shutdown::Both);
     }
 }
 
@@ -503,38 +470,173 @@ enum Outcome {
     Canceled,
 }
 
+struct Session<'a, R, W> {
+    keys: &'a mut Keys<R>,
+    out: &'a mut W,
+}
+
+impl<R: BufRead, W: Write> Session<'_, R, W> {
+    fn draw(&mut self, screen: &mut Screen) -> io::Result<()> {
+        screen.page(terminal::size()).show(self.out)
+    }
+
+    /// Collect an answer. None means that the person canceled it with Esc.
+    fn wait(&mut self, answer: &Receiver<String>, cancel: bool) -> io::Result<Option<Vec<String>>> {
+        let mut lines = Vec::new();
+        loop {
+            match answer.recv_timeout(Duration::from_millis(50)) {
+                Ok(line) => lines.push(line),
+                Err(RecvTimeoutError::Timeout) => {
+                    if self.keys.next()? == Some(Key::Escape) && cancel {
+                        return Ok(None);
+                    }
+                }
+                Err(RecvTimeoutError::Disconnected) => return Ok(Some(lines)),
+            }
+        }
+    }
+
+    fn request(&mut self, line: &str) -> io::Result<Outcome> {
+        let Ok((stream, answer)) = ask(line) else {
+            return Ok(Outcome::Failed("service".into(), Vec::new()));
+        };
+        // Switching off always goes on to its end.
+        Ok(match self.wait(&answer, line != "off")? {
+            None => {
+                // The helper sees this and stops what it does.
+                let _ = stream.shutdown(Shutdown::Both);
+                Outcome::Canceled
+            }
+            Some(lines) => match lines.last().map(|last| last.split_once(' ')) {
+                Some(Some(("failed", word))) => Outcome::Failed(word.to_owned(), lines),
+                Some(None) if lines.last().is_some_and(|last| last == "done") => {
+                    Outcome::Done(lines)
+                }
+                _ => Outcome::Failed("service".into(), lines),
+            },
+        })
+    }
+
+    fn connect(&mut self, screen: &mut Screen, place: Place, password: String) -> io::Result<()> {
+        screen.work = Some(Work::Connecting(place.clone()));
+        self.draw(screen)?;
+        let line = match &place {
+            Place::Ethernet => "cable".to_owned(),
+            Place::Wifi(wifi) => format!("join {}\n{password}", wifi.id),
+        };
+        let outcome = self.request(&line)?;
+        match outcome {
+            Outcome::Done(lines) => {
+                screen.update(&lines);
+                // The connection stays, also when nobody waits for this answer.
+                let works = self.wait(&internet(), true)?;
+                screen.notice = match works.as_deref() {
+                    Some([word]) if word == "done" => "The internet works.",
+                    None => "",
+                    _ => "Connected, but there is no internet.",
+                }
+                .into();
+            }
+            Outcome::Failed(word, lines) => {
+                screen.update(&lines);
+                screen.notice = reason(&word, &place);
+                if matches!(&*word, "password" | "refused") && !password.is_empty() {
+                    screen.ask_password(place, password);
+                }
+            }
+            Outcome::Canceled => return self.disconnect(screen, "Canceled."),
+        }
+        screen.work = None;
+        Ok(())
+    }
+
+    fn disconnect(&mut self, screen: &mut Screen, done: &str) -> io::Result<()> {
+        screen.work = Some(Work::Disconnecting);
+        self.draw(screen)?;
+        screen.notice = match self.request("off")? {
+            Outcome::Done(lines) => {
+                screen.update(&lines);
+                done.into()
+            }
+            _ => DAMAGED.into(),
+        };
+        screen.work = None;
+        Ok(())
+    }
+
+    /// Show the networks and do what the person asks for until they go back.
+    fn run(&mut self, screen: &mut Screen) -> io::Result<()> {
+        let mut search: Option<Search> = None;
+        let mut next = Instant::now();
+        let (mut asked, mut changed) = (false, true);
+        loop {
+            if search.is_none() && Instant::now() >= next {
+                // A search interrupts a Wi-Fi connection for a moment, so only a person starts it.
+                let wifi = matches!(screen.connected, Some(Place::Wifi(_)));
+                search = Search::start(if wifi && !asked { "state" } else { "search" });
+                (asked, next) = (false, Instant::now() + RENEW);
+            }
+            if let Some(ended) = search.take_if(|search| search.ended()) {
+                match ended.lines.last().map(String::as_str) {
+                    None | Some("failed service") => screen.notice = DAMAGED.into(),
+                    _ => screen.update(&ended.lines),
+                }
+                screen.searched = true;
+                next = Instant::now() + RENEW;
+                changed = true;
+            }
+            if changed {
+                self.draw(screen)?;
+            }
+            let act = match self.keys.next()? {
+                Some(key) => screen.press(key),
+                None => {
+                    changed = false;
+                    continue;
+                }
+            };
+            changed = true;
+            let Some(act) = act else {
+                continue;
+            };
+            // One request at a time, and the person comes first.
+            search = None;
+            next = Instant::now();
+            match act {
+                Act::Search => (asked, screen.searched) = (true, false),
+                Act::Connect(place, password) => {
+                    self.connect(screen, place, password)?;
+                }
+                Act::Disconnect => self.disconnect(screen, "Disconnected.")?,
+                Act::Back => return Ok(()),
+            }
+        }
+    }
+}
+
 /// Show the networks until the person goes back, and return what to say in the menu.
 pub fn show(keys: &mut Keys<impl BufRead>, out: &mut impl Write) -> io::Result<String> {
     let mut session = Session { keys, out };
     let mut screen = Screen::default();
-    match session.request("state", "Checking the network cards...", "")? {
-        Outcome::Done(lines) => screen.update(&lines),
-        Outcome::Failed(word, _) => return Err(io::Error::other(reason(&word, ""))),
-        Outcome::Canceled => return Ok(String::new()),
+    match ask("state") {
+        Ok((_stream, answer)) => screen.update(&answer.iter().collect::<Vec<_>>()),
+        Err(_) => return Err(io::Error::other(DAMAGED)),
     }
-    if screen.radio == Some(true) && screen.connected.is_none() {
-        session.search(&mut screen)?;
-    }
-    loop {
-        screen.page(terminal::size()).show(session.out)?;
-        let act = match session.keys.next()? {
-            Some(key) => screen.press(key),
-            None => Some(Act::Back),
-        };
-        match act {
-            None => {}
-            Some(Act::Search) => session.search(&mut screen)?,
-            Some(Act::Connect(place, password)) => session.connect(&mut screen, place, password)?,
-            Some(Act::Disconnect) => session.disconnect(&mut screen, "Disconnected.")?,
-            Some(Act::Back) => break,
-        }
-    }
-    if screen.connected.is_none() {
-        // The search has started the Wi-Fi service. Without a connection nothing stays on.
-        session.disconnect(&mut screen, "")?;
-        return Ok("Network off".into());
-    }
-    Ok(screen.status())
+    session.keys.hurry(1)?;
+    let result = session.run(&mut screen);
+    session.keys.hurry(0)?;
+    // The page has started services to search. Only those of the connection stay on, and nobody
+    // has to wait until the others have stopped.
+    let (stream, answer) = ask("close")?;
+    thread::spawn(move || {
+        answer.iter().for_each(drop);
+        drop(stream);
+    });
+    result?;
+    Ok(match screen.connected {
+        None => "Network off".into(),
+        Some(_) => screen.status(),
+    })
 }
 
 #[cfg(test)]
@@ -546,7 +648,7 @@ mod tests {
     }
 
     /// "Lab Guest", "Cafe" without protection, a company network and a name that is not ASCII
-    const FOUND: &str = "cable off\nwifi on\nnetwork 4c6162204775657374_psk -48\n\
+    const FOUND: &str = "cable ready\nwifi on\nnetwork 4c6162204775657374_psk -48\n\
         network 43616665_open -70\nnetwork 436f7270_8021x -71\nnetwork e0a498_psk -88\ndone";
 
     fn screen(text: &str) -> Screen {
@@ -557,12 +659,8 @@ mod tests {
 
     fn shown(screen: &mut Screen) -> String {
         let page = screen.page((30, 100));
-        let rows = page.lines().into_iter().map(|line| {
-            let parts = line.into_iter().flatten();
-            parts.map(|(_, text)| &**text).collect::<String>()
-        });
-        let text = rows.collect::<Vec<_>>().join("\n");
-        text.lines()
+        page.plain()
+            .lines()
             .map(|line| line.split_whitespace().collect::<Vec<_>>().join(" "))
             .collect::<Vec<_>>()
             .join("\n")
@@ -586,23 +684,27 @@ mod tests {
     }
 
     #[test]
-    fn lists_the_cable_and_each_network_with_its_protection() {
+    fn lists_every_network_with_its_protection() {
         let mut screen = screen(FOUND);
         let text = shown(&mut screen);
         for row in [
-            "Not connected. Nothing connects before you choose it.",
-            "> Cable",
-            "Lab Guest Password Strong",
-            "Cafe None Good",
+            "Not connected. Searching...",
+            "Name Security Signal",
+            "> Ethernet",
+            "Lab Guest Secured Strong",
+            "Cafe Open Good",
             "Corp Needs a user name Good",
-            "Password Weak",
-            "Move R Search again",
+            "Secured Weak",
+            "Move R Refresh",
         ] {
             assert!(text.contains(row), "{row} in {text}");
         }
+        // Without a cable in its socket there is nothing to choose.
+        screen.update(&lines(&FOUND.replace("cable ready\n", "")));
+        assert!(!shown(&mut screen).contains("Ethernet"));
         assert!(text.contains("Esc Back") && text.contains("Enter Connect"));
         // A key that does nothing here is not shown.
-        assert_eq!(press(&mut screen, "vvv"), None);
+        assert_eq!(press(&mut screen, "vv"), None);
         assert!(!shown(&mut screen).contains("Enter"));
         assert_eq!(press(&mut screen, "\n"), None);
     }
@@ -612,12 +714,15 @@ mod tests {
         let mut screen = screen(FOUND);
         assert_eq!(press(&mut screen, "v\nshort"), None);
         let text = shown(&mut screen);
-        assert!(text.contains("Password for Lab Guest") && text.contains("*****_"));
+        assert!(text.contains("Connect to Lab Guest") && text.contains("*****"));
+        assert!(text.contains("\nPassword\n") && text.contains("8 to 63 characters"));
         assert!(!text.contains("short") && !text.contains("Enter"), "{text}");
         assert_eq!(press(&mut screen, "\n\x08\x08er one\t"), None);
         let text = shown(&mut screen);
-        assert!(text.contains("shoer one_") && text.contains("Tab Hide"));
+        assert!(text.contains("shoer one") && text.contains("Tab Hide"));
         assert!(text.contains("Enter Connect"));
+        // The answer belongs to its network, also when that has left the list meanwhile.
+        screen.update(&lines("wifi blocked\ndone"));
         let Some(Act::Connect(Place::Wifi(wifi), password)) = press(&mut screen, "\n") else {
             panic!("no connection");
         };
@@ -625,9 +730,10 @@ mod tests {
             (&*wifi.id, &*password),
             ("4c6162204775657374_psk", "shoer one")
         );
-        // Esc leads back to the list, and the next Esc leaves the screen.
-        assert_eq!(press(&mut screen, "\nsecret 1\x1b"), None);
-        assert!(shown(&mut screen).contains("Nothing connects before"));
+        // Esc leads back to the list, and the next Esc leaves the page.
+        screen.update(&lines(FOUND));
+        assert_eq!(press(&mut screen, "v\nsecret 1\x1b"), None);
+        assert!(shown(&mut screen).contains("Not connected."));
         assert_eq!(press(&mut screen, "\x1b"), Some(Act::Back));
     }
 
@@ -645,30 +751,92 @@ mod tests {
         // The screen opens on the connection in use.
         let mut screen = screen(&connected);
         let text = shown(&mut screen);
-        assert!(text.contains("Connected to Cafe.") && text.contains("> Cafe None Connected"));
+        assert!(text.contains("Connected to Cafe.") && text.contains("> Cafe Open Connected"));
         assert!(text.contains("Enter Disconnect"));
         assert_eq!(press(&mut screen, "\n"), Some(Act::Disconnect));
         // A new list keeps the current line on the same network.
-        screen.update(&lines(
-            "cable off\nwifi on\nnetwork 43616665_open -50\ndone",
-        ));
+        screen.update(&lines("wifi on\nnetwork 43616665_open -50\ndone"));
         assert_eq!(screen.places[screen.current].name(), "Cafe");
-        screen.update(&lines("cable connected\ncable off\nwifi off\ndone"));
+        // Two sockets share one entry.
+        screen.update(&lines("cable connected\ncable ready\ndone"));
         let text = shown(&mut screen);
-        assert!(text.contains("Connected by cable.") && screen.places.len() == 1);
-        assert!(!text.contains("Move"));
+        assert!(text.contains("Connected to Ethernet.") && screen.places.len() == 1);
+        assert!(text.contains("> Ethernet Connected") && !text.contains("Move"));
+    }
+
+    #[test]
+    fn a_network_leaves_the_list_only_after_two_searches() {
+        let mut screen = screen(FOUND);
+        press(&mut screen, "vv");
+        let names = |screen: &Screen| {
+            screen
+                .places
+                .iter()
+                .map(|now| now.name().to_owned())
+                .collect::<Vec<_>>()
+        };
+        let all = names(&screen);
+        // Between two connections the Wi-Fi service is off for a moment.
+        for _ in 0..3 {
+            screen.update(&lines("cable ready\nwifi off\ndone"));
+            assert_eq!(names(&screen), all);
+        }
+        let without = FOUND.replace("network 43616665_open -70\n", "");
+        assert!(!without.contains("43616665"));
+        screen.update(&lines(&without));
+        assert_eq!(
+            (names(&screen).len(), screen.places[screen.current].name()),
+            (5, "Cafe")
+        );
+        // It counts from the start when the network has answered in between.
+        screen.update(&lines(FOUND));
+        screen.update(&lines(&without));
+        assert!(names(&screen).contains(&"Cafe".into()));
+        screen.update(&lines(&without));
+        assert!(!names(&screen).contains(&"Cafe".into()));
+        // Without a card or with its switch off there are none.
+        screen.update(&lines("cable ready\nwifi blocked\ndone"));
+        assert_eq!(names(&screen), ["Ethernet"]);
+    }
+
+    #[test]
+    fn the_list_stays_while_a_connection_is_made() {
+        let mut screen = screen(FOUND);
+        screen.work = Some(Work::Connecting(screen.places[1].clone()));
+        let text = shown(&mut screen);
+        for row in [
+            "Connecting to Lab Guest...",
+            "Lab Guest Secured Connecting...",
+            "Cafe Open Good",
+            "Esc Cancel",
+        ] {
+            assert!(text.contains(row), "{row} in {text}");
+        }
+        assert!(!text.contains("Enter") && !text.contains("Refresh"));
+        screen.work = Some(Work::Disconnecting);
+        assert!(
+            !shown(&mut screen).contains("Esc"),
+            "this always ends by itself"
+        );
     }
 
     #[test]
     fn says_what_is_missing() {
         let mut none = screen("done");
+        assert!(shown(&mut none).contains("Searching for networks..."));
+        none.searched = true;
         let text = shown(&mut none);
-        assert!(text.contains("no network card") && !text.contains("Enter"));
+        assert!(
+            text.contains("Plug in a network cable, or a Wi-Fi stick") && !text.contains("Enter")
+        );
         assert_eq!(press(&mut none, "\n"), None);
-        assert_eq!(press(&mut none, "r"), None);
-        let mut blocked = screen("cable off\nwifi blocked\ndone");
+        assert_eq!(press(&mut none, "r"), Some(Act::Search));
+        let mut blocked = screen("cable ready\nwifi blocked\ndone");
         let text = shown(&mut blocked);
-        assert!(text.contains("turned off by a key") && !text.contains("Search"));
+        assert!(text.contains("turned off by a key") && text.contains("> Ethernet"));
+        let mut empty = screen("wifi on\ndone");
+        empty.searched = true;
+        assert!(shown(&mut empty).contains("No network found."));
         // Damaged lines of an answer are left out.
         let odd = "network zz_psk -40\nnetwork 41_psk x\nnetwork\n\u{1b}[2J\nnetwork 41 -4";
         assert!(screen(odd).places.is_empty());
@@ -680,9 +848,17 @@ mod tests {
             "password",
             "refused",
         ];
+        let places = screen(FOUND).places;
         for word in words {
-            assert_ne!(reason(word, "Cafe"), DAMAGED);
+            assert_ne!(reason(word, &places[0]), DAMAGED);
         }
-        assert_eq!(reason("anything", "Cafe"), DAMAGED);
+        assert_eq!(reason("anything", &places[0]), DAMAGED);
+        // Only a network with a password can have a wrong one.
+        assert!(reason("password", &places[1]).starts_with("Incorrect password for Lab Guest"));
+        assert!(reason("refused", &places[1]).contains("Check the password"));
+        assert_eq!(
+            reason("refused", &places[2]),
+            "Could not connect to Cafe. Try again."
+        );
     }
 }

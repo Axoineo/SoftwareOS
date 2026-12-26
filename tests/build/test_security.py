@@ -413,9 +413,9 @@ class CommandTests(unittest.TestCase):
                    for name in ("busctl", "journalctl", "networkctl", "systemctl")}
         self.assertEqual(commands, {
             '"/usr/bin/kill"', '"/usr/bin/labwc"', '"/usr/bin/loginctl"',
-            '"/usr/bin/softwareos-window"', '"/usr/bin/stty"', '"/usr/bin/systemd-run"',
-            '"/usr/bin/python3"', "app.executable", *network})
-        # Only the network helper controls services and cards. It takes five fixed requests.
+            '"/usr/bin/setfont"', '"/usr/bin/softwareos-window"', '"/usr/bin/stty"',
+            '"/usr/bin/systemd-run"', '"/usr/bin/python3"', "app.executable", *network})
+        # Only the network helper controls services and cards. It takes six fixed requests.
         for command in network:
             self.assertEqual([name for name, args in found.items() if command in args],
                              ["softwareos-network.rs"])

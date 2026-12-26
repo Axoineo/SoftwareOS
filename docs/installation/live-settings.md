@@ -31,6 +31,7 @@ Every file in [`profiles/live/system`](../../profiles/live/system). "Kept" means
 | `/etc/systemd/system/getty@tty1.service.d/selector.conf` | Removed | Right. It holds the automatic login. `login.conf` below repeats its restart policy. |
 | `/etc/systemd/system/rescue.service.d/recovery.conf` | Kept | As for emergency mode. |
 | `/etc/tmpfiles.d/systemd-resolve.conf` | Kept | Right. `/etc/resolv.conf` names the servers of the connection, or none. |
+| `/usr/lib/softwareos/cable.network` | Kept | As for `/etc/iwd/main.conf`. |
 | `/usr/lib/softwareos/recovery` | Kept | Right. Its text is true on both systems. |
 | `/usr/lib/systemd/network/50-softwareos-cable.network` | Kept | As for `/etc/iwd/main.conf`. |
 | `/usr/lib/systemd/network/50-softwareos-wifi.network` | Kept | As above. |

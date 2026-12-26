@@ -71,6 +71,11 @@ def nodes(value, path=()):
             yield from nodes(item, path + (index,))
 
 
+def fact(name, value):
+    """A line of the report as it starts on the screen"""
+    return f"  {name:<{summary.LABEL}}{value}"
+
+
 def replaced(report, path, value=None, delete=False):
     result = copy.deepcopy(report)
     if not path:
@@ -170,31 +175,38 @@ class Synthetic(Reports):
         self.assertEqual(status, 0)
         self.assertBounded(out.splitlines())
         lines = out.splitlines()
-        self.assertEqual(lines[0], "H01 hardware report: PASSED - 0 errors, 0 warnings, 1 info "
+        self.assertEqual(lines[0], "Result: PASSED - 0 errors, 0 warnings, 1 info "
                                    "(fixture report)")
         for expected in (
-                "Evidence: FIXTURE report from synthetic files, not from a machine",
-                "Machine: Example Vendor Example Desktop, BIOS 1.02",
-                "Kernel 7.3.8; UEFI 64-bit; no hypervisor detected",
                 "Findings: 0 unsupported, 0 problem, 1 missing-evidence, 0 note",
-                "  info missing-evidence kernel-log-unavailable kernel: Kernel log not read",
-                "PCI: 1 device, 1 display controller; DRM available",
-                "CPU: Example CPU",
-                "GPU 0000:00:02.0 [8086:1912] subsystem 1d05:1100 rev 06, boot VGA, VGA",
-                "  driver i915 (native), KMS card1, render renderD129, runtime active",
-                "  firmware for i915: 1 of 2 declared files present",
-                "  Mesa OpenGL iris, crocus, Vulkan none",
-                "  renderer (hardware) Mesa Intel(R) HD Graphics 530 (SKL GT2), OpenGL ES 3.2",
-                "  HDMI-A-1 connected, enabled, 1920x1080, 3 modes, EDID EXA 1234",
-                "  not connected: DP-1",
-                "Renderer: 2 EGL devices, software llvmpipe (LLVM 23.1.5, 256 bits)",
-                "Hotplug: watched 3 s, uevents listening, 2 DRM events, 10 connector changes",
-                "  1.000 s card1-DP-1 status disconnected -> connected",
-                "  2.000 s card1-DP-1 status connected -> disconnected"):
+                fact("info", "missing-evidence kernel-log-unavailable kernel: Kernel log not"),
+                fact("Model", "Example Vendor Example Desktop, BIOS 1.02"),
+                fact("Processor", "Example CPU"),
+                fact("Kernel", "7.3.8; UEFI 64-bit; no hypervisor detected"),
+                fact("PCI", "1 device, 1 display controller; DRM available"),
+                fact("Model", "VGA compatible controller"),
+                fact("Address", "PCI 0000:00:02.0 [8086:1912] subsystem 1d05:1100 rev 06, boot"),
+                fact("Driver", "i915 (native), KMS card1, render renderD129, runtime active"),
+                fact("Firmware", "i915: 1 of 2 declared files present"),
+                fact("Mesa", "OpenGL iris, crocus, Vulkan none"),
+                fact("Renderer", "(hardware) Mesa Intel(R) HD Graphics 530 (SKL GT2), OpenGL ES"),
+                fact("Display", "HDMI-A-1 connected, enabled, 1920x1080, 3 modes, EDID EXA 1234"),
+                fact("Not connected", "DP-1"),
+                fact("Renderer", "2 EGL devices, software llvmpipe (LLVM 23.1.5, 256 bits)"),
+                fact("Hotplug", "watched 3 s, uevents listening, 2 DRM events, 10 connector"),
+                fact("1.000 s", "card1-DP-1 status disconnected -> connected"),
+                fact("2.000 s", "card1-DP-1 status connected -> disconnected"),
+                fact("Evidence", "FIXTURE report from synthetic files, not from a machine")):
             self.assertIn(expected, out)
-        for absent in ("Report problems", "more lines", "arch1"):
+        for absent in ("Problems", "more lines", "arch1"):
             self.assertNotIn(absent, out)
-        self.assertIn(f"Tool SHA256 {report['tool']['sha256']}", lines)
+        self.assertIn(report["tool"]["sha256"], "".join(out.split()))
+        # Every part has its title at the edge and an empty line above it.
+        titles = [index for index, line in enumerate(lines) if line and line[0] != " "]
+        self.assertEqual([lines[index].partition(":")[0] for index in titles],
+                         ["Result", "Findings", "Computer", "Graphics", "Graphics card 1",
+                          "Checks", "Report"])
+        self.assertEqual([lines[index - 1] for index in titles[1:]], [""] * 6)
 
     def test_result_sheet_values_survive_the_console_width(self):
         report = self.reference()
@@ -204,43 +216,45 @@ class Synthetic(Reports):
         gpu["reported_versions"] = {
             "vbios_version": "113-D4300100-100", "ce_fw_version": "0x00000000",
             **{f"part{number:02d}_fw_version": f"0x{number:08x}" for number in range(1, 13)}}
-        _, out = self.summarize(report, 76, 144)  # As hardware_console.py asks
-        self.assertIn(f"Tool SHA256 {report['tool']['sha256']}", out.splitlines())
+        _, out = self.summarize(report, 72, 144)  # As hardware_console.py asks
+        self.assertIn(report["tool"]["sha256"], "".join(out.split()))
         text = " ".join(out.split())
-        for expected in ("BIOS Example BIOS 1.02 (01/02/2026)", "CPU: Example CPU",
-                         "[8086:1912] subsystem 1d05:1100 rev 06, boot VGA, VGA compatible",
-                         "kernel reports 14 firmware versions: part01 0x00000001, part02",
+        for expected in ("BIOS Example BIOS 1.02 (01/02/2026)", "Processor Example CPU",
+                         "[8086:1912] subsystem 1d05:1100 rev 06, boot VGA",
+                         ", VGA compatible controller Address PCI 0000:00:02.0",
+                         "Versions 14 firmware versions: part01 0x00000001, part02",
                          "part12 0x0000000c, vbios_version 113-D4300100-100"):
             self.assertIn(expected, text)
         self.assertNotIn("ce 0x", text)
         gpu["reported_versions"] = {f"{number:02d}" * 20: "9" * 80 for number in range(64)}
-        self.assertIn("...", self.summarize(report, 76, 144)[1])
+        self.assertIn("...", self.summarize(report, 72, 144)[1])
         gpu["reported_versions"] = {"ce_fw_version": "0x0", "me_fw_version": 7}
-        self.assertIn("  kernel reports 2 firmware versions\n",
-                      self.summarize(report, 76, 144)[1])
+        self.assertIn(fact("Versions", "2 firmware versions\n"),
+                      self.summarize(report, 72, 144)[1])
 
     def test_failing_report_orders_errors_before_warnings_and_info(self):
         report = self.failing()
         report["findings"].reverse()  # The summary sorts them again.
         verdict, out = self.summarize(report, 240)
         self.assertEqual(verdict, "FAILED")
-        self.assertTrue(out.startswith("H01 hardware report: FAILED - 3 errors, 2 warnings, "
+        self.assertTrue(out.startswith("Result: FAILED - 3 errors, 2 warnings, "
                                        "1 info (fixture report)"))
         severities = [line.split()[0] for line in out.splitlines()
                       if re.match(r"  (error|warning|info) ", line)]
         self.assertEqual(severities, ["error"] * 3 + ["warning"] * 2 + ["info"])
+        out = " ".join(out.split())
         for expected in ("error problem gpu-no-driver 0000:03:00.0: No kernel driver is bound",
                          "warning unsupported not-uefi", "warning unsupported virtual-machine",
                          "Kernel 7.3.8; not booted through UEFI; virtual machine, so "
                          "functional evidence only",
-                         "driver none (none), KMS none, render none",
+                         "Driver none (none), KMS none, render none",
                          "DRM card0 without PCI parent on simple-framebuffer.0, driver "
                          "simple-framebuffer (firmware)",
-                         "Unknown-1 connected", "Framebuffers: simpledrmdrmfb",
-                         "Renderer: not probed. Run the report with --renderer.",
-                         "Hotplug: not watched. Run the report with --watch SECONDS."):
-            self.assertIn(expected, out.replace("\n      ", " "))
-        self.assertNotIn("Report problems", out)
+                         "Unknown-1 connected", "Framebuffers simpledrmdrmfb",
+                         "Renderer not probed. Run the report with --renderer.",
+                         "Hotplug not watched. Run the report with --watch SECONDS."):
+            self.assertIn(expected, out)
+        self.assertNotIn("Problems", out)
 
     def test_verdict_and_exit_status_match_the_report_tool(self):
         def intel(machine):
@@ -279,8 +293,8 @@ class Synthetic(Reports):
                     status, out = self.run_main("-", stdin=io.BytesIO(data))
                     self.assertEqual(status, expected)
                     verdict = json.loads(data)["status"].upper()
-                    self.assertTrue(out.startswith(f"H01 hardware report: {verdict} - "), out)
-                    self.assertNotIn("Report problems", out)
+                    self.assertTrue(out.startswith(f"Result: {verdict} - "), out)
+                    self.assertNotIn("Problems", out)
                     self.assertBounded(out.splitlines())
                     seen.add(status)
         self.assertEqual(seen, {0, 1})
@@ -293,7 +307,7 @@ class Synthetic(Reports):
         verdict, out = self.summarize(self.collect(strict=True), 240)
         self.assertEqual(verdict, "FAILED")
         self.assertIn("1 warning, 1 info (strict) (fixture report)", out)
-        self.assertIn("warning unsupported virtual-gpu", out)
+        self.assertIn(fact("warning", "unsupported virtual-gpu"), out)
 
     def test_origin_of_the_evidence_is_explicit(self):
         report = self.reference()
@@ -301,7 +315,7 @@ class Synthetic(Reports):
         _, host = self.summarize(dict(report, source="host"))
         _, other = self.summarize(dict(report, source="laptop"))
         self.assertIn("FIXTURE report from synthetic files", fixture)
-        self.assertIn("Evidence: host report from the machine it describes", host)
+        self.assertIn(fact("Evidence", "host report from the machine it describes"), host)
         self.assertNotIn("FIXTURE", host)
         self.assertIn("report of unrecorded origin", other)
         self.assertIn("source is not host or fixture", other)
@@ -315,25 +329,25 @@ class Synthetic(Reports):
                                 "probe_failures": []}
         report["hotplug"]["uevents"] = "unavailable: Permission denied"
         _, out = self.summarize(report)
-        self.assertIn("Renderer: unavailable, probe timed out after 30 s", out)
-        self.assertNotIn("renderer (", out)
-        self.assertIn("Kernel log: 812 records, 1 firmware failure, 0 probe failures, "
-                      "1 DRM error", out)
+        self.assertIn(fact("Renderer", "unavailable, probe timed out after 30 s"), out)
+        self.assertEqual(out.count("Renderer "), 1)
+        self.assertIn(fact("Kernel log", "812 records, 1 firmware failure, 0 probe failures, 1"),
+                      out)
         self.assertIn("uevents unavailable: Permission denied", out)
         report["gpus"][0]["renderer"] = [machines.LLVMPIPE]
         _, out = self.summarize(report)
-        self.assertIn("renderer (software) llvmpipe", out)
+        self.assertIn(fact("Renderer", "(software) llvmpipe"), out)
         report["gpus"][0]["renderer"] = [{"software": False, "render_node": "renderD129",
                                           "error": "EGL_NOT_INITIALIZED"}]
         _, out = self.summarize(report)
-        self.assertIn("renderer (none) EGL_NOT_INITIALIZED", out)
+        self.assertIn(fact("Renderer", "(none) EGL_NOT_INITIALIZED"), out)
 
     def test_failed_services_are_counted_and_named(self):
-        for failed, line in (([], "Services: none failed"), (None, "Services: not read"),
-                             (["example.service"], "Services: 1 failed")):
+        for failed, line in (([], "none failed"), (None, "not read"),
+                             (["example.service"], "1 failed")):
             _, lines = summary.summarize(self.collect(failed=failed))
-            self.assertIn(line, lines)
-        self.assertIn("  warning problem service-failed example.service: This part of the system",
+            self.assertIn(fact("Services", line), lines)
+        self.assertIn(fact("warning", "problem service-failed example.service: This part of the"),
                       "\n".join(lines))
 
     def test_edid_states_are_described(self):
@@ -354,8 +368,8 @@ class Missing(Reports):
         path = self.tmp / "home" / USER / "reports" / "none.json"
         status, out = self.run_main(path)
         self.assertEqual(status, 3)
-        self.assertEqual(out.splitlines()[:2], ["H01 hardware report: UNREADABLE",
-                                                "Reason: no report file at the given path."])
+        self.assertEqual(out.splitlines()[:2], ["Result: UNREADABLE",
+                                                fact("Reason", "no report file at the given path.")])
         self.assertPrivate(out)
         self.assertNotIn(str(self.tmp), out)
 
@@ -376,7 +390,7 @@ class Missing(Reports):
                 finally:
                     signal.alarm(0)
                 self.assertEqual(status, 3)
-                self.assertIn(f"Reason: {reason}.", out)
+                self.assertIn(fact("Reason", f"{reason}."), out)
                 self.assertBounded(out.splitlines())
 
     def test_each_missing_section(self):
@@ -390,7 +404,7 @@ class Missing(Reports):
                 self.assertEqual(verdict, "UNVERIFIED" if key in ("status", "strict", "findings")
                                  else "PASSED")
                 self.assertIn(f"{key} is missing", out)
-                self.assertIn("Report problems (", out)
+                self.assertIn("Problems ", out)
 
     def test_null_sections_are_problems_except_drm(self):
         report = self.reference()
@@ -402,7 +416,7 @@ class Missing(Reports):
                 if key == "drm":
                     self.assertEqual(verdict, "PASSED")
                     self.assertIn("DRM not available", out)
-                    self.assertNotIn("Report problems", out)
+                    self.assertNotIn("Problems", out)
                 else:
                     self.assertIn(f"{key} is null", out)
 
@@ -419,7 +433,7 @@ class Missing(Reports):
         verdict, out = self.summarize(dict(report, findings=None))
         self.assertEqual(verdict, "UNVERIFIED")
         self.assertIn("findings unavailable", out)
-        self.assertIn("Result not verified: the findings are missing.", out)
+        self.assertIn(fact("Not verified", "the findings are missing."), out)
         verdict, out = self.summarize(dict(report, findings=[]))
         self.assertEqual(verdict, "PASSED")
         self.assertIn("Findings: none", out)
@@ -453,7 +467,7 @@ class Malformed(Reports):
                 status, out = self.run_main("-", stdin=io.BytesIO(data))
                 self.assertEqual(status, 3)
                 self.assertIn(reason, out)
-                self.assertTrue(out.startswith("H01 hardware report: UNREADABLE\nReason: "))
+                self.assertTrue(out.startswith("Result: UNREADABLE\n  Reason  "))
                 self.assertBounded(out.splitlines())
 
     def test_truncated_report_is_unreadable(self):
@@ -477,7 +491,7 @@ class Malformed(Reports):
                 verdict, out = self.summarize(report, 240)
                 self.assertEqual(verdict, "UNVERIFIED")
                 self.assertEqual(summary.EXIT[verdict], 1)
-                self.assertRegex(out.splitlines()[1], f"^Result not verified: .*{reason}")
+                self.assertRegex(out.splitlines()[1], f"^  Not verified  .*{reason}")
 
     def test_severity_must_match_the_fixed_code_table(self):
         report = self.failing()
@@ -497,7 +511,7 @@ class Malformed(Reports):
                                    "message": "A later schema 1 check."})
         verdict, out = self.summarize(report)
         self.assertEqual(verdict, "PASSED")
-        self.assertIn("warning problem future-check card1: A later schema 1 check.", out)
+        self.assertIn(fact("warning", "problem future-check card1: A later schema 1 check."), out)
         report["strict"] = True
         self.assertEqual(self.summarize(report)[0], "UNVERIFIED")
         report["status"] = "failed"
@@ -568,7 +582,7 @@ class Oversized(Reports):
         document = json.dumps(self.reference()).encode()
         exact = document + b" " * (summary.SIZE_LIMIT - len(document))
         status, out = self.run_main(self.write("exact.json", exact))
-        self.assertEqual((status, out.split(" - ")[0]), (0, "H01 hardware report: PASSED"))
+        self.assertEqual((status, out.split(" - ")[0]), (0, "Result: PASSED"))
         status, out = self.run_main(self.write("over.json", exact + b" "))
         self.assertEqual(status, 3)
         status, out = self.run_main("-", stdin=io.BytesIO(exact + b" "))
@@ -606,7 +620,7 @@ class Oversized(Reports):
                 verdict, out = self.summarize(report, width, lines)
                 self.assertEqual(verdict, "FAILED")
                 self.assertTrue(out.replace("\n    ", " ").startswith(
-                    "H01 hardware report: FAILED - 20000 errors"), out)
+                    "Result: FAILED - 20000 errors"), out)
                 self.assertRegex(out.splitlines()[-1], r"\[\d+ more lines; see the JSON report\]")
         self.assertLess(time.monotonic() - started, 20)
         _, out = self.summarize(report, 240, 1000)
@@ -615,7 +629,7 @@ class Oversized(Reports):
         report["status"] = "passed"
         _, out = self.summarize(report, 240, 1000)
         self.assertIn("992 more display controllers not shown", out)
-        self.assertEqual(sum(line.startswith("GPU ") for line in out.splitlines()),
+        self.assertEqual(sum(line.startswith("Graphics card ") for line in out.splitlines()),
                          summary.GPU_LIMIT)
         self.assertIn("46 more firmware modules", out)
         self.assertIn("49990 more connector changes", out)
@@ -625,7 +639,7 @@ class Oversized(Reports):
         report["drm"]["connectors"] = ["junk"] * 10000
         report["gpus"] += ["junk"] * 10000
         _, out = self.summarize(report, 240, 1000)
-        self.assertIn(f"Report problems ({summary.CONNECTOR_LIMIT + summary.GPU_LIMIT}):", out)
+        self.assertIn(fact("Problems", f"{summary.CONNECTOR_LIMIT + summary.GPU_LIMIT}:"), out)
         self.assertIn("drm.connectors has 10000 entries; the first 64 are shown", out)
 
     def test_one_entry_wraps_to_a_bounded_number_of_lines(self):
@@ -635,7 +649,7 @@ class Oversized(Reports):
         lines = out.splitlines()
         first = next(i for i, line in enumerate(lines) if line.startswith("  info "))
         self.assertTrue(lines[first + summary.ITEM_LINES - 1].endswith("..."))
-        self.assertTrue(lines[first + summary.ITEM_LINES].startswith("Evidence:"))
+        self.assertEqual(lines[first + summary.ITEM_LINES:][:2], ["", "Computer"])
 
     def test_width_and_line_options_are_bounded(self):
         report, path = self.failing(), None
@@ -660,8 +674,8 @@ class Oversized(Reports):
         _, out = self.summarize(self.failing(), 80, 8)
         lines = out.splitlines()
         self.assertEqual(len(lines), 8)
-        self.assertTrue(lines[0].startswith("H01 hardware report: FAILED"))
-        self.assertTrue(any(line.startswith("  error problem gpu-no-driver") for line in lines))
+        self.assertTrue(lines[0].startswith("Result: FAILED"))
+        self.assertTrue(any(line.startswith(fact("error", "problem gpu-no-driver")) for line in lines))
         self.assertRegex(lines[-1], r"^\[\d+ more lines; see the JSON report\]$")
 
 
@@ -680,7 +694,7 @@ class TerminalControl(Reports):
         self.assertEqual(verdict, "PASSED")
         self.assertIn("\\x1b]0;owned\\x07\\x1b[2J\\x9b31m\\x0d\\x08\\x00\\u202e\\u200b\\ufeff"
                       "\\U0001f600\\x7f", out)
-        self.assertIn("boot VGA, VGA compatible controller, Soci\\xe9t\\xe9", out)
+        self.assertIn(fact("Model", "Soci\\xe9t\\xe9, VGA compatible controller"), out)
 
     def test_control_characters_in_keys_never_reach_output(self):
         report = self.reference()
@@ -734,7 +748,7 @@ class Privacy(Reports):
         verdict, out = self.summarize(report, 240, 1000)
         self.assertEqual(verdict, "PASSED")
         self.assertPrivate(out, MAC.upper(), MAC.replace(":", "-"), digest[:12])
-        self.assertIn("Boot options: i915.enable_psr=0 nomodeset video=HDMI-A-1:<email> "
+        self.assertIn("Boot options   i915.enable_psr=0 nomodeset video=HDMI-A-1:<email> "
                       "video=DP-1:1920x1080@59.94", out)
         for placeholder in ("serial: <redacted>", "S/N=<redacted>", "Serial Number <redacted>",
                             "asset tag #<redacted>", "<uuid>", "MAC <mac> or <mac>",
@@ -828,12 +842,12 @@ class Boundary(Reports):
                                 capture_output=True, timeout=60, check=False)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(result.stderr, b"")
-        self.assertTrue(result.stdout.startswith(b"H01 hardware report: PASSED"))
+        self.assertTrue(result.stdout.startswith(b"Result: PASSED"))
         self.assertBounded(result.stdout.decode("ascii").splitlines(), 60)
         result = subprocess.run(command + ["-"], input=b"[]", cwd=self.tmp, env=env,
                                 capture_output=True, timeout=60, check=False)
         self.assertEqual(result.returncode, 3)
-        self.assertIn(b"Reason: the report is not a JSON object.", result.stdout)
+        self.assertIn(b"the report is not a JSON object.", result.stdout)
         result = subprocess.run(command + ["--lines", "2", str(path)], cwd=self.tmp, env=env,
                                 capture_output=True, timeout=60, check=False)
         self.assertEqual(result.returncode, 2)

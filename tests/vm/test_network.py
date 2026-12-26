@@ -55,6 +55,14 @@ class NetworkPolicyTests(unittest.TestCase):
                 changed["units"][unit] = now
                 self.assertIn(f"{unit} is {now}", network.problems(changed, place))
 
+    def test_an_open_page_may_only_search(self):
+        searching = state()
+        searching["units"] |= {"iwd": "active", "systemd-networkd": "active"}
+        self.assertEqual(network.problems(searching, page=True), [])
+        self.assertEqual(network.problems(searching), ["iwd is active", "systemd-networkd is active"])
+        searching["places"] = [network.CABLE]
+        self.assertRegex(network.problems(searching, page=True)[0], "addresses")
+
     def test_memory_has_the_limit_of_the_decision(self):
         before = {"available_kib": 100 * 1024}
         self.assertEqual(network.memory(before, {"available_kib": 90 * 1024}), 10.0)
