@@ -797,6 +797,6 @@ Blender, Wireshark and GIMP from Flathub ran in a SoftwareOS guest and on the te
 
 - **Rule** — [ADR 0014](docs/adr/0014.md): nothing connects before a person asks, and nothing accepts connections. Key `N` on the start screen opens the page with the cable and the Wi-Fi networks.
 - **Parts** — `iwd` joins Wi-Fi networks. systemd's own parts set addresses and names. One root helper takes five fixed requests from the live user. Five packages were added, 9.5 MB.
-- **Guests** — On the last image, with the new files added through a disk for changes, a cable, a simulated Wi-Fi router, a wrong password, a cancel and a PC without a card passed. The network needs 2.9 MiB of memory by cable and 5.4 MiB by Wi-Fi, below the limit of 20 MiB. After disconnecting, no program, port, address or password is left.
+- **Guests** — Image `21024418…` passed every guest test, with a cable, a simulated Wi-Fi router, a wrong password, a cancel and a PC without a card among them. A connection needs about 6 MiB of memory, below the limit of 20 MiB, and nothing while the network is off. After disconnecting, no program, port, address or password is left.
 
-**Gaps** — An image with these parts has not been built yet. The test PC's Wi-Fi stick needs a run on the PC. See the [handoff](docs/handoffs/N01-network.md).
+**Gaps** — The test PC's Wi-Fi stick needs a run on the PC. An installed disk has the files, but does not offer the network yet. See the [handoff](docs/handoffs/N01-network.md).

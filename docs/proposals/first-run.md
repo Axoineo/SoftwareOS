@@ -287,7 +287,7 @@ Until then every new part has to pay for itself. Network, Flatpak and the start 
 | --- | --- | --- | --- |
 | 1 | New, B03 | Fast and quiet start, built. The second run on the test PC showed it and closed H01. | Done |
 | 2 | F01's pilot, moved forward | [Measured](#what-the-pilot-found). Updates and going back to an older version stay with F01. | Done. Flatpak adds 30 packages, 16 MB to load and 75 MB on disk. The three applications with their libraries take 5.1 GB. |
-| 3 | New, N01 | Network on request | H01's PC and its Wi-Fi stick |
+| 3 | New, N01 | Network on request, [built](../handoffs/N01-network.md) | A run on the test PC with its Wi-Fi stick |
 | 4 | New, C02 | A source for the software list, the first start and the ISO without applications | 2 and 3 |
 | 5 | I02, then the first real disk | Daily use becomes possible | H01 and the maintainer's approval |
 | 6 | R01 to R05, I03 | Signed system updates | 3 and 5 |

@@ -20,19 +20,30 @@ SPDX-License-Identifier: CC-BY-4.0
 
 ## Evidence
 
-**The image itself has not been built yet**, because the Storage disk was closed. These guests ran the image `softwareos-hardware-test-2026.12.16` of 25 December, with the new programs, settings and the four packages for Wi-Fi added through a disk for changes. All used KVM.
+The image is `21024418…` of 26 December, built from commit `28b7280` with the four Vulkan drivers. Later commits change only documents. All guests used KVM. Logs are in the worktree's private `out/n01/logs/` and `out/choose/pc/`, and in the folder of each runner.
 
 | Check | Result |
 | --- | --- |
+| Checksums and inspection | Passed |
 | Before a person asks | No network program, address, open port or stored password |
-| Cable | Passed, `run-9oativn5`. Without a cable the page says so. Plugging it in later connects nothing. Enter connects, and Enter again leaves nothing behind. 2.9 MiB of memory. |
-| Wi-Fi | Passed. A wrong password is refused by name and not stored. The right one connects, with and without internet behind the router. The connection stays when the page is closed and ends on request. 5.4 MiB of memory. |
-| Cancel | Passed, `run-yzphy61z`. Esc during either connection leaves nothing running, also when the cable is plugged in afterwards. |
-| No network card | Passed. The page says so. |
-| Real internet | Passed once with a private script, `run-ahk9xh0h`. The guest found the address of Flathub's server and reached it. |
-| Hardening probe | Passed, `run-kp3gh2e6` |
+| Cable | Passed, `run-y3a08r1s`. Without a cable the page says so. Plugging it in later connects nothing. Enter connects, and Enter again leaves nothing behind. 6.3 MiB of memory. |
+| Wi-Fi | Passed, `run-x2khpp4m`. A wrong password is refused by name and not stored. The right one connects, with and without internet behind the router. The connection stays when the page is closed and ends on request. 6.0 MiB of memory. |
+| Cancel | Passed, `run-czre6lzb`. Esc during either connection leaves nothing running, also when the cable is plugged in afterwards. |
+| No network card | Passed, `run-i34bhnuu`. The page says so. |
+| `make vm-start` | Passed all eight cases, `run-8zkt0wx4` |
+| `make vm-hardware`, `make vm-hardening` and `make vm` | Passed, `run-pbe2josk`, `run-hpa1h13n` and `run-y5zkh1d7`. The firmware stopped once before it loaded the ISO, and the runner started that guest again. |
+| `make vm-windows` | Passed in Blender and Wireshark, `run-adfozny5` |
+| `make smoke` | Passed, `run-77qt3n40`: 20 switches, an interrupted start, the saved files and the return to the start screen |
+| `make login-image` and `make vm-state` | Passed, `build-_pyciq3x` and `run-o7opsziq`: two independent installations |
+| `make vm-recovery` | Passed all nine cases, `recovery-kbls9yoh` |
+| A start through Ventoy | Passed three times without a key and once with Esc, on a virtual USB stick |
+| Names | 315 files name Arch, as many as in the two images before |
 
-**Tests** — All parts of `make check`, the independent checks and REUSE lint passed.
+**Weight** — The ISO grew by 11 MB to 3,197 MB. While the network is off it costs no memory: after closing an application, a median of 271 MiB was in use in 22 samples, and 272 MiB with the image before.
+
+**Real internet** — Passed once with a private script, `run-ahk9xh0h`, on the image of 25 December with the new files added through a disk for changes. The guest found the address of Flathub's server and reached it.
+
+**Tests** — All parts of `make check` passed, with 818 Python tests, 1 opt-in skip and 89 Rust tests. The independent checks and REUSE lint passed.
 
 ## What the guests found
 
@@ -50,8 +61,7 @@ SPDX-License-Identifier: CC-BY-4.0
 
 ## Next safe action
 
-1. The maintainer opens the Storage disk. Build the image there, inspect it, and run `make vm-network` and the other guest tests on it.
-2. The maintainer decides about the push of `n01/network`.
-3. A short run on the PC with the real stick. The image on the USB stick may only be replaced after a yes.
+1. The maintainer decides about the push of `n01/network`.
+2. A short run on the PC with the real stick. The image on the USB stick may only be replaced after a yes.
 
 **Reviewer** · None yet. **Released** · The guest slot is free.
