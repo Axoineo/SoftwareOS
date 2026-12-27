@@ -77,6 +77,7 @@ touch --date="@$1" "$system/usr/lib/clock-epoch"
 install -d -m 0750 -o 1000 -g 1000 "$system/home/live"
 # Only a first start applies the presets by itself. An installed system has none.
 systemctl --root "$system" preset-all
+systemctl --root "$system" --global preset-all
 # The image already has the library cache and the log catalog. Without these two marks of
 # systemd-update-done(8), newer than /usr, every start builds both again from the slow stick.
 touch "$system"/{etc,var}/.updated

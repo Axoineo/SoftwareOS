@@ -10,5 +10,6 @@ pub mod graphics;
 pub mod logo;
 pub mod secret;
 pub mod setup;
+pub mod sound;
 pub mod terminal;
 mod wayland;

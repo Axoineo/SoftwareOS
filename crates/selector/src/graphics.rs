@@ -453,6 +453,8 @@ fn session_in(
             include_str!("../../../tests/graphics/rc.xml"),
         )?;
         labwc.arg("-C").arg(&dir);
+        // Its volume keys talk to the sound service of the person's account.
+        labwc.env("PIPEWIRE_RUNTIME_DIR", runtime);
         let (mut compositor, software) = start_labwc(&mut labwc, &dir, drm)?;
         // This ends with labwc.
         if let Ok(stream) = UnixStream::connect(dir.join("wayland-0")) {
@@ -472,6 +474,11 @@ fn session_in(
             .env("NO_AT_BRIDGE", "1")
             // Electron from before 2026 looks for X11 first without it.
             .env("ELECTRON_OZONE_PLATFORM_HINT", "wayland")
+            .env(
+                "PULSE_SERVER",
+                format!("unix:{}/pulse/native", runtime.display()),
+            )
+            .env("PIPEWIRE_RUNTIME_DIR", runtime)
             .env("PATH", "/usr/bin")
             .env("LANG", "C.UTF-8")
             // No application reaches the bus of the system. This is the bus that a sandbox gets

@@ -29,6 +29,14 @@
     "flatpak",
     "ca-certificates",
     "dbus",
+    "pipewire-audio",
+    "pipewire-pulse",
+    "wireplumber",
+    "sof-firmware",
+    "foot",
+    "diffutils",
+    "gawk",
+    "grep",
     "vulkan-intel",
     "vulkan-nouveau",
     "vulkan-radeon",
@@ -60,6 +68,23 @@
     "python"
   ],
   "packages": [
+    {
+      "name": "abseil-cpp",
+      "version": "20260817.0-2",
+      "base": "abseil-cpp",
+      "arch": "x86_64",
+      "repo": "extra",
+      "filename": "abseil-cpp-20260817.0-2-x86_64.pkg.tar.zst",
+      "sha256": "4ecd2e4e2cf7096edfad8522df68d0d9adbe41ce7a6689c1915905342ae6a016",
+      "signer": "1519D5ABA65BF6FC2B73C7567A4E76095D8A52E4",
+      "signature_sha256": "6cf0aad1de31846919c67372f116087279d8c921ad3aa49903982af12420fa8c",
+      "licenses": [
+        "Apache-2.0"
+      ],
+      "live": true,
+      "test": false,
+      "tool": false
+    },
     {
       "name": "accountsservice",
       "version": "26.27.3-1",
@@ -180,6 +205,23 @@
       "tool": false
     },
     {
+      "name": "alsa-card-profiles",
+      "version": "1:1.6.12-1",
+      "base": "pipewire",
+      "arch": "x86_64",
+      "repo": "extra",
+      "filename": "alsa-card-profiles-1:1.6.12-1-x86_64.pkg.tar.zst",
+      "sha256": "eee9adbaccc516a82f650ee92bfe4184224d99ba4f4097e907b66a8d866e83b6",
+      "signer": "83BC8889351B5DEBBB68416EB8AC08600F108CDF",
+      "signature_sha256": "14c86e2481c02a1f5c164ae8497c8536254b4d2394a1d673637a2e39011994ac",
+      "licenses": [
+        "LGPL-2.1-or-later"
+      ],
+      "live": true,
+      "test": false,
+      "tool": false
+    },
+    {
       "name": "alsa-lib",
       "version": "1.2.16.1-1",
       "base": "alsa-lib",
@@ -192,8 +234,8 @@
       "licenses": [
         "LGPL-2.1-or-later"
       ],
-      "live": false,
-      "test": true,
+      "live": true,
+      "test": false,
       "tool": false
     },
     {
@@ -209,8 +251,8 @@
       "licenses": [
         "BSD"
       ],
-      "live": false,
-      "test": true,
+      "live": true,
+      "test": false,
       "tool": false
     },
     {
@@ -226,8 +268,8 @@
       "licenses": [
         "BSD-3-Clause"
       ],
-      "live": false,
-      "test": true,
+      "live": true,
+      "test": false,
       "tool": false
     },
     {
@@ -463,6 +505,23 @@
       ],
       "live": false,
       "test": true,
+      "tool": false
+    },
+    {
+      "name": "bluez-libs",
+      "version": "5.88-1",
+      "base": "bluez",
+      "arch": "x86_64",
+      "repo": "extra",
+      "filename": "bluez-libs-5.88-1-x86_64.pkg.tar.zst",
+      "sha256": "1d2815b9e414048ce8d054a6570b512228d3e3035183902ef549048a29de16a6",
+      "signer": "ADC8A1FCC15E01D45310419E94657AB20F2A092B",
+      "signature_sha256": "ca1520da414295576dcc877627349953268ae127117a2e29376315eabbc44d3f",
+      "licenses": [
+        "LGPL-2.1-only"
+      ],
+      "live": true,
+      "test": false,
       "tool": false
     },
     {
@@ -993,7 +1052,7 @@
       "licenses": [
         "GPL-3.0-or-later"
       ],
-      "live": false,
+      "live": true,
       "test": false,
       "tool": true
     },
@@ -1171,6 +1230,23 @@
       "tool": true
     },
     {
+      "name": "fcft",
+      "version": "3.3.3-1",
+      "base": "fcft",
+      "arch": "x86_64",
+      "repo": "extra",
+      "filename": "fcft-3.3.3-1-x86_64.pkg.tar.zst",
+      "sha256": "f23defaa07fe84d717e9187b0a04b05075c17d767928abb1b21413db19f9b3c2",
+      "signer": "B0D65295476606B71F0C6F82A85E811EB4CA2E08",
+      "signature_sha256": "ef1f9a97affcbd926e2e39c00197ef4744299bf1274ace697e496532857c05b1",
+      "licenses": [
+        "MIT"
+      ],
+      "live": true,
+      "test": false,
+      "tool": false
+    },
+    {
       "name": "ffmpeg",
       "version": "2:9.1-3",
       "base": "ffmpeg",
@@ -1269,8 +1345,8 @@
         "BSD-3-Clause",
         "GPL-2.0-or-later"
       ],
-      "live": false,
-      "test": true,
+      "live": true,
+      "test": false,
       "tool": false
     },
     {
@@ -1323,6 +1399,23 @@
       "live": true,
       "test": false,
       "tool": true
+    },
+    {
+      "name": "foot",
+      "version": "1.28.0-2",
+      "base": "foot",
+      "arch": "x86_64",
+      "repo": "extra",
+      "filename": "foot-1.28.0-2-x86_64.pkg.tar.zst",
+      "sha256": "49f91c8dceeb1d3fe7eb31b44a4f26aeadd9cf4ab52f4f5655372dec6a004c6c",
+      "signer": "B0D65295476606B71F0C6F82A85E811EB4CA2E08",
+      "signature_sha256": "4a554c483f30c6ca9c68581fa93add415872dc51ef1ae3ba6db6b0931b8818e7",
+      "licenses": [
+        "MIT"
+      ],
+      "live": true,
+      "test": false,
+      "tool": false
     },
     {
       "name": "freeglut",
@@ -1423,7 +1516,7 @@
       "licenses": [
         "GPL-3.0-or-later"
       ],
-      "live": false,
+      "live": true,
       "test": false,
       "tool": true
     },
@@ -1886,7 +1979,7 @@
       "licenses": [
         "GPL3"
       ],
-      "live": false,
+      "live": true,
       "test": false,
       "tool": true
     },
@@ -2762,8 +2855,8 @@
       "licenses": [
         "LGPL-2.0-only"
       ],
-      "live": false,
-      "test": true,
+      "live": true,
+      "test": false,
       "tool": false
     },
     {
@@ -2956,8 +3049,8 @@
       "licenses": [
         "LGPL"
       ],
-      "live": false,
-      "test": true,
+      "live": true,
+      "test": false,
       "tool": false
     },
     {
@@ -3388,6 +3481,23 @@
       "tool": false
     },
     {
+      "name": "libebur128",
+      "version": "1.2.6-2",
+      "base": "libebur128",
+      "arch": "x86_64",
+      "repo": "extra",
+      "filename": "libebur128-1.2.6-2-x86_64.pkg.tar.zst",
+      "sha256": "95ea3382b10f3891f8d4527035eca3c3bca95c602bb3d2a7e26ce260e40cf7ee",
+      "signer": "1519D5ABA65BF6FC2B73C7567A4E76095D8A52E4",
+      "signature_sha256": "466e463706ad9d74f0ca67d3bdb6eabe18406a47935587a42d70b7702a9c4e3c",
+      "licenses": [
+        "MIT"
+      ],
+      "live": true,
+      "test": false,
+      "tool": false
+    },
+    {
       "name": "libedit",
       "version": "20260512_3.1-1",
       "base": "libedit",
@@ -3490,6 +3600,23 @@
       "tool": false
     },
     {
+      "name": "libfdk-aac",
+      "version": "3.0.0-1",
+      "base": "libfdk-aac",
+      "arch": "x86_64",
+      "repo": "extra",
+      "filename": "libfdk-aac-3.0.0-1-x86_64.pkg.tar.zst",
+      "sha256": "fad493b38fdfa190e0fea9c0521d273bddaf2e9fe70c5e3bb859b42e62071da3",
+      "signer": "95220BE99CE6FF778AE0DC670F65C7D881506130",
+      "signature_sha256": "1765b19c2b7742e2d015dc7669f0ec6811c8d72a3a1f1cd5371137be066550d8",
+      "licenses": [
+        "LicenseRef-Fraunhofer"
+      ],
+      "live": true,
+      "test": false,
+      "tool": false
+    },
+    {
       "name": "libffi",
       "version": "3.8.3-1",
       "base": "libffi",
@@ -3505,6 +3632,23 @@
       "live": true,
       "test": false,
       "tool": true
+    },
+    {
+      "name": "libfreeaptx",
+      "version": "0.2.2-1",
+      "base": "libfreeaptx",
+      "arch": "x86_64",
+      "repo": "extra",
+      "filename": "libfreeaptx-0.2.2-1-x86_64.pkg.tar.zst",
+      "sha256": "bd6c02fce728512a27e6ef3a06cc42ecdd12ec3915d29b80a41ea14f247c13ff",
+      "signer": "83BC8889351B5DEBBB68416EB8AC08600F108CDF",
+      "signature_sha256": "588092714503658eb28cfdda4f3986b8405f8d6d7e1b3225c818e0e2cb36954e",
+      "licenses": [
+        "LGPL-2.1-or-later"
+      ],
+      "live": true,
+      "test": false,
+      "tool": false
     },
     {
       "name": "libfyaml",
@@ -3919,6 +4063,40 @@
       "tool": true
     },
     {
+      "name": "liblc3",
+      "version": "1.1.3-2",
+      "base": "liblc3",
+      "arch": "x86_64",
+      "repo": "extra",
+      "filename": "liblc3-1.1.3-2-x86_64.pkg.tar.zst",
+      "sha256": "8c5039ae39f823830941ed4d52a781758041c0289b918bce5cba67eb9ee89579",
+      "signer": "E499C79F53C96A54E572FEE1C06086337C50773E",
+      "signature_sha256": "1cb667d80c7577d93375d93998a1559a3ae86f0dfc32dc232eb289cd903de84e",
+      "licenses": [
+        "Apache-2.0"
+      ],
+      "live": true,
+      "test": false,
+      "tool": false
+    },
+    {
+      "name": "libldac",
+      "version": "2.0.2.6-1",
+      "base": "libldac",
+      "arch": "x86_64",
+      "repo": "extra",
+      "filename": "libldac-2.0.2.6-1-x86_64.pkg.tar.zst",
+      "sha256": "aa163544d10dd2e8ebfb3011894660aa9334566aad731899b274de8c0171c1ba",
+      "signer": "83BC8889351B5DEBBB68416EB8AC08600F108CDF",
+      "signature_sha256": "a130c1dda625f2c33264e1f07f085bf0d57f08ce68fe8b489300de7ec180cb84",
+      "licenses": [
+        "Apache-2.0"
+      ],
+      "live": true,
+      "test": false,
+      "tool": false
+    },
+    {
       "name": "libldap",
       "version": "2.7.2-3",
       "base": "openldap",
@@ -4107,6 +4285,23 @@
       "tool": false
     },
     {
+      "name": "libmysofa",
+      "version": "1.3.5-1",
+      "base": "libmysofa",
+      "arch": "x86_64",
+      "repo": "extra",
+      "filename": "libmysofa-1.3.5-1-x86_64.pkg.tar.zst",
+      "sha256": "4ebe0c6f3da8a11193a8dc6ad1a1905edcb13ffae99c4ada945f9794846674c4",
+      "signer": "80247D99EABD3A4D1E3A1836E85B8683EB48BC95",
+      "signature_sha256": "abe796237ee30d203c36e9d2d257355c2b4d9b0a263ca6da4551cfa398c11e94",
+      "licenses": [
+        "BSD-3-Clause"
+      ],
+      "live": true,
+      "test": false,
+      "tool": false
+    },
+    {
       "name": "libnghttp2",
       "version": "1.71.0-1",
       "base": "libnghttp2",
@@ -4239,8 +4434,8 @@
       "licenses": [
         "BSD"
       ],
-      "live": false,
-      "test": true,
+      "live": true,
+      "test": false,
       "tool": false
     },
     {
@@ -4426,8 +4621,8 @@
       "licenses": [
         "LGPL-2.1-or-later"
       ],
-      "live": false,
-      "test": true,
+      "live": true,
+      "test": false,
       "tool": false
     },
     {
@@ -4633,8 +4828,8 @@
       "licenses": [
         "LGPL-2.1-or-later"
       ],
-      "live": false,
-      "test": true,
+      "live": true,
+      "test": false,
       "tool": false
     },
     {
@@ -5005,6 +5200,24 @@
       "tool": true
     },
     {
+      "name": "libutf8proc",
+      "version": "2.12.0-1",
+      "base": "libutf8proc",
+      "arch": "x86_64",
+      "repo": "extra",
+      "filename": "libutf8proc-2.12.0-1-x86_64.pkg.tar.zst",
+      "sha256": "297205aba0d093921dbfbc70b9ecf7359838f0c3418b6265af960aed12bfd072",
+      "signer": "8A9BC5819C54FEB3DC2A9B48C32217F6F13FF192",
+      "signature_sha256": "8b90432728299cf9629bec8782161a340992909603ff5d749cfc159085c15b6f",
+      "licenses": [
+        "MIT",
+        "custom"
+      ],
+      "live": true,
+      "test": false,
+      "tool": false
+    },
+    {
       "name": "libva",
       "version": "2.24.1-1",
       "base": "libva",
@@ -5085,8 +5298,8 @@
       "licenses": [
         "BSD-3-Clause"
       ],
-      "live": false,
-      "test": true,
+      "live": true,
+      "test": false,
       "tool": false
     },
     {
@@ -5152,6 +5365,23 @@
       "signature_sha256": "2a7b66b3a3034a1a0350adeb22d6ccc930bc12eaaa1f26165bf987336473175a",
       "licenses": [
         "BSD-3-Clause"
+      ],
+      "live": true,
+      "test": false,
+      "tool": false
+    },
+    {
+      "name": "libwireplumber",
+      "version": "0.5.21-1",
+      "base": "wireplumber",
+      "arch": "x86_64",
+      "repo": "extra",
+      "filename": "libwireplumber-0.5.21-1-x86_64.pkg.tar.zst",
+      "sha256": "5811aa6742de0eb9e709794e1cff1ef18b50620ac3f7d04d9804a48348e0913a",
+      "signer": "83BC8889351B5DEBBB68416EB8AC08600F108CDF",
+      "signature_sha256": "52c47fec222872ee6e7c0a2b7321266f6a28896c9993d7513f5cc283ea39ba89",
+      "licenses": [
+        "MIT"
       ],
       "live": true,
       "test": false,
@@ -5598,6 +5828,24 @@
       "tool": false
     },
     {
+      "name": "lilv",
+      "version": "0.28.0-1",
+      "base": "lilv",
+      "arch": "x86_64",
+      "repo": "extra",
+      "filename": "lilv-0.28.0-1-x86_64.pkg.tar.zst",
+      "sha256": "d8b6e7aea382261114d383eb0ea93249a1172e28a1bc25613c5cd2a737511c7c",
+      "signer": "62CC73F884E52957B2FDD8839B7A287D9A2EC608",
+      "signature_sha256": "c4c519f1cc8dff588a5ea10f4f60af59fb22bfb060d64da80299bb01d45bfa56",
+      "licenses": [
+        "0BSD OR ISC",
+        "ISC"
+      ],
+      "live": true,
+      "test": false,
+      "tool": false
+    },
+    {
       "name": "linux",
       "version": "7.3.8.arch1-1",
       "base": "linux",
@@ -5878,6 +6126,23 @@
       "tool": false
     },
     {
+      "name": "lv2",
+      "version": "1.18.10-2",
+      "base": "lv2",
+      "arch": "x86_64",
+      "repo": "extra",
+      "filename": "lv2-1.18.10-2-x86_64.pkg.tar.zst",
+      "sha256": "82ad14877273ea4b06289e9bdb9a8241646c511eb9b1747e79413b6b24a9a3c5",
+      "signer": "14E46FE5FD69F2E287E244DB632C3CC0D1C9CAF6",
+      "signature_sha256": "8b20a9eaef37768d970e1277f8625ef705a61c091257c0bac87af6b6ef533d1d",
+      "licenses": [
+        "ISC"
+      ],
+      "live": true,
+      "test": false,
+      "tool": false
+    },
+    {
       "name": "lz4",
       "version": "1:1.11.1-1",
       "base": "lz4",
@@ -6112,8 +6377,8 @@
         "GPL-3.0-or-later",
         "LGPL-3.0-or-later"
       ],
-      "live": false,
-      "test": true,
+      "live": true,
+      "test": false,
       "tool": true
     },
     {
@@ -6129,8 +6394,8 @@
       "licenses": [
         "LGPL-2.1-only"
       ],
-      "live": false,
-      "test": true,
+      "live": true,
+      "test": false,
       "tool": false
     },
     {
@@ -6590,8 +6855,8 @@
       "licenses": [
         "BSD-3-Clause"
       ],
-      "live": false,
-      "test": true,
+      "live": true,
+      "test": false,
       "tool": false
     },
     {
@@ -6796,6 +7061,40 @@
       "licenses": [
         "MIT",
         "LGPL-2.1-or-later"
+      ],
+      "live": true,
+      "test": false,
+      "tool": false
+    },
+    {
+      "name": "pipewire-audio",
+      "version": "1:1.6.12-1",
+      "base": "pipewire",
+      "arch": "x86_64",
+      "repo": "extra",
+      "filename": "pipewire-audio-1:1.6.12-1-x86_64.pkg.tar.zst",
+      "sha256": "63483ed260d32539795f7d7fd0f5d83427c2ac48e7f01d3fc9751d8e5d35b1f7",
+      "signer": "83BC8889351B5DEBBB68416EB8AC08600F108CDF",
+      "signature_sha256": "da5682c4ec7ca16f5457eaf722e0617c2349af6c2e4875c3322f09aec4b93e85",
+      "licenses": [
+        "MIT"
+      ],
+      "live": true,
+      "test": false,
+      "tool": false
+    },
+    {
+      "name": "pipewire-pulse",
+      "version": "1:1.6.12-1",
+      "base": "pipewire",
+      "arch": "x86_64",
+      "repo": "extra",
+      "filename": "pipewire-pulse-1:1.6.12-1-x86_64.pkg.tar.zst",
+      "sha256": "333cf83f93760ea256b0a97d9a306c02786a2071816c0dabe6653f2efee98abd",
+      "signer": "83BC8889351B5DEBBB68416EB8AC08600F108CDF",
+      "signature_sha256": "8af36457184da8f530d582dba3563095c82de2ecd45c8bcb16d806b1e97bf83e",
+      "licenses": [
+        "MIT"
       ],
       "live": true,
       "test": false,
@@ -7658,8 +7957,8 @@
         "GPL-2.0-or-later",
         "LGPL-2.1-or-later"
       ],
-      "live": false,
-      "test": true,
+      "live": true,
+      "test": false,
       "tool": false
     },
     {
@@ -7729,6 +8028,25 @@
       "live": true,
       "test": false,
       "tool": true
+    },
+    {
+      "name": "serd",
+      "version": "0.32.10-1",
+      "base": "serd",
+      "arch": "x86_64",
+      "repo": "extra",
+      "filename": "serd-0.32.10-1-x86_64.pkg.tar.zst",
+      "sha256": "7a86b0bca67dd3391016f0ca08382f102a64a860a75af883c6503a62b88f6815",
+      "signer": "62CC73F884E52957B2FDD8839B7A287D9A2EC608",
+      "signature_sha256": "1d79b247cfeaa10b5fe95a906a194cec018b5fb6df706790eaeba4e89a3176c2",
+      "licenses": [
+        "0BSD OR ISC",
+        "BSD-3-Clause",
+        "ISC"
+      ],
+      "live": true,
+      "test": false,
+      "tool": false
     },
     {
       "name": "shaderc",
@@ -7837,6 +8155,40 @@
       "tool": false
     },
     {
+      "name": "sof-firmware",
+      "version": "2026.09.2-1",
+      "base": "sof-bin",
+      "arch": "x86_64",
+      "repo": "extra",
+      "filename": "sof-firmware-2026.09.2-1-x86_64.pkg.tar.zst",
+      "sha256": "8e8f6658a983a657f483cf354988e19ed55609aa7a4ba0b2794c9c223b2cd3d1",
+      "signer": "83BC8889351B5DEBBB68416EB8AC08600F108CDF",
+      "signature_sha256": "af3ce3368dce06eda85d0ead128a03e16d5d0c21f2da5e36178ceac53b8dcbd2",
+      "licenses": [
+        "BSD-3-Clause AND ISC"
+      ],
+      "live": true,
+      "test": false,
+      "tool": false
+    },
+    {
+      "name": "sord",
+      "version": "0.16.22-1",
+      "base": "sord",
+      "arch": "x86_64",
+      "repo": "extra",
+      "filename": "sord-0.16.22-1-x86_64.pkg.tar.zst",
+      "sha256": "2d6a5986fb8904a4ab9a8270e8325003a86480decce6ba10e88971562a0166a8",
+      "signer": "F00B96D15228013FFC9C9D0393B11DAA4C197E3D",
+      "signature_sha256": "59ae9b0cb6d449c3f06b0dcd1331cca606dbdef4f7dfd4fea94cbe9b9dab8a8f",
+      "licenses": [
+        "ISC"
+      ],
+      "live": true,
+      "test": false,
+      "tool": false
+    },
+    {
       "name": "spandsp",
       "version": "3.1.2-1",
       "base": "spandsp",
@@ -7849,8 +8201,8 @@
       "licenses": [
         "LGPL-2.1-only"
       ],
-      "live": false,
-      "test": true,
+      "live": true,
+      "test": false,
       "tool": false
     },
     {
@@ -7920,6 +8272,23 @@
       "live": true,
       "test": false,
       "tool": true
+    },
+    {
+      "name": "sratom",
+      "version": "0.6.22-1",
+      "base": "sratom",
+      "arch": "x86_64",
+      "repo": "extra",
+      "filename": "sratom-0.6.22-1-x86_64.pkg.tar.zst",
+      "sha256": "d1e9488f3c1b8a05d3061bf6d798eea6edba8ad8918b44e4289df2aa09be1a5a",
+      "signer": "F00B96D15228013FFC9C9D0393B11DAA4C197E3D",
+      "signature_sha256": "f45c0dd6cc37c687533532443ba244824c6f535ef83f29c63c927a4beedeeb85",
+      "licenses": [
+        "ISC"
+      ],
+      "live": true,
+      "test": false,
+      "tool": false
     },
     {
       "name": "srt",
@@ -8370,6 +8739,23 @@
       "tool": false
     },
     {
+      "name": "webrtc-audio-processing-1",
+      "version": "1.3-6",
+      "base": "webrtc-audio-processing-1",
+      "arch": "x86_64",
+      "repo": "extra",
+      "filename": "webrtc-audio-processing-1-1.3-6-x86_64.pkg.tar.zst",
+      "sha256": "6a3096ee762546c6ee0435ccb5471aa98324b4d72448b2a746a53e0f3a8e3761",
+      "signer": "83BC8889351B5DEBBB68416EB8AC08600F108CDF",
+      "signature_sha256": "de9923307c4f0c794bbee29d0c31421f46d1bbd1c4c5c424f6468a879e5ba94c",
+      "licenses": [
+        "BSD-3-Clause"
+      ],
+      "live": true,
+      "test": false,
+      "tool": false
+    },
+    {
       "name": "which",
       "version": "2.25-1",
       "base": "which",
@@ -8398,6 +8784,23 @@
       "signature_sha256": "843f30b826d6d9a1ec5731583d4c510b64475c6ffbb4079c7c3aa879395f0927",
       "licenses": [
         "LicenseRef-custom"
+      ],
+      "live": true,
+      "test": false,
+      "tool": false
+    },
+    {
+      "name": "wireplumber",
+      "version": "0.5.21-1",
+      "base": "wireplumber",
+      "arch": "x86_64",
+      "repo": "extra",
+      "filename": "wireplumber-0.5.21-1-x86_64.pkg.tar.zst",
+      "sha256": "bfe02212fb33523a4d5c06277c1f39f7ab506fba938f79d08d8146a55af0d74b",
+      "signer": "83BC8889351B5DEBBB68416EB8AC08600F108CDF",
+      "signature_sha256": "205c6e205fc22013b802fca2667428c6c809164e213b93c646c6cea2d84cc5b6",
+      "licenses": [
+        "MIT"
       ],
       "live": true,
       "test": false,
@@ -8888,6 +9291,23 @@
       ],
       "live": false,
       "test": true,
+      "tool": false
+    },
+    {
+      "name": "zix",
+      "version": "0.8.2-1",
+      "base": "zix",
+      "arch": "x86_64",
+      "repo": "extra",
+      "filename": "zix-0.8.2-1-x86_64.pkg.tar.zst",
+      "sha256": "563534f9bf8ac7b17f9936d0a00f2853b7ed8a0154d2d2e8147bf34fa4983dcf",
+      "signer": "62CC73F884E52957B2FDD8839B7A287D9A2EC608",
+      "signature_sha256": "1f8f96939cfcf12bd6e7c92ccc0b175c267030e01a9df68f847a2113d4d0b106",
+      "licenses": [
+        "0BSD OR ISC"
+      ],
+      "live": true,
+      "test": false,
       "tool": false
     },
     {

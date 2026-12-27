@@ -822,7 +822,7 @@ mod tests {
             ),
             &line("Old Photo Tool", 5, "", "blocked:needs X11", ""),
             &line("Album", 2, "", "expected", ""),
-            &line("My Photo Book", 900, "1", "expected", "sound, printing"),
+            &line("My Photo Book", 900, "1", "expected", "cameras, printing"),
         ]
         .concat()
     }
@@ -1032,7 +1032,7 @@ mod tests {
         let mut chooser = chooser();
         for (place, text) in [
             (0, "Should run, not tested yet. "),
-            (1, "Should run, not tested yet. No sound, printing."),
+            (1, "Should run, not tested yet. No cameras, printing."),
             (2, "Tested on SoftwareOS. It cannot print."),
             (3, "Version 1.1 was tested on SoftwareOS."),
         ] {

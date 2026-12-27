@@ -1,0 +1,9 @@
+# SPDX-FileCopyrightText: Copyright © 2026 Axoineo
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+# The services of the person's account. The two sockets only wait until an application or the
+# screen for sound asks. WirePlumber belongs to PipeWire and starts with it.
+enable pipewire.socket
+enable pipewire-pulse.socket
+enable wireplumber.service
+disable *

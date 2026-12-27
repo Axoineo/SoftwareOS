@@ -23,6 +23,7 @@ const GAP: usize = 3;
 const FRAME: usize = 4;
 /// The kernel's own console fonts have the arrows and the lines of a frame.
 pub const ARROWS: &str = "\u{2191} \u{2193}";
+pub const SIDES: &str = "\u{2190} \u{2192}";
 pub const UP: &str = "\u{2191}";
 pub const DOWN: &str = "\u{2193}";
 

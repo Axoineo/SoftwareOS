@@ -79,10 +79,11 @@ PLATFORM = record(RUNTIME, 6000, 2000, "[Runtime]\nname=org.example.Platform\n\n
 MESA = record(DRIVER, 800, 400)
 
 
-def component(name, version="1.0", summary="Draw", title=None, bundle=None):
+def component(name, version="1.0", summary="Draw", title=None, bundle=None, category="Graphics"):
     return (f"<component><id>org.example.{name}</id><name>{title or name}</name>"
             f"<name xml:lang='de'>Falsch</name><summary>{summary}</summary>"
             "<developer><name>Somebody</name></developer>"
+            f"<categories><category>Utility</category><category>{category}</category></categories>"
             f"<releases><release version='{version}'/><release version='0.1'/></releases>"
             f"<bundle type='flatpak'>{bundle or f'app/org.example.{name}/x86_64/stable'}</bundle>"
             "</component>")
@@ -153,7 +154,8 @@ class IndexTests(unittest.TestCase):
 class DescriptionTests(unittest.TestCase):
     def test_the_first_name_without_a_language_and_the_newest_version_count(self):
         found = described(catalog(component("Draw", "2.1", " Draw\n  <em>lines</em> ")), 7)
-        self.assertEqual(found, {"app/org.example.Draw/x86_64/stable": ["Draw", "2.1", "Draw lines"]})
+        self.assertEqual(found, {"app/org.example.Draw/x86_64/stable":
+                                 ["Draw", "2.1", "Draw lines", False]})
 
     def test_only_letters_that_the_console_has_remain(self):
         self.assertEqual(flathub.plain("Pokémon™ – “Größe”\t\x1b[2J €5 图", 99),
@@ -182,7 +184,7 @@ class DescriptionTests(unittest.TestCase):
         text = ("<!DOCTYPE a [<!ENTITY e SYSTEM 'file:///etc/passwd'>]><components><component>"
                 "<name>&e;</name><bundle>app/a.b.c/x86_64/stable</bundle></component></components>")
         self.assertEqual(described(gzip.compress(text.encode())),
-                         {"app/a.b.c/x86_64/stable": ["", "", ""]})
+                         {"app/a.b.c/x86_64/stable": ["", "", "", False]})
 
 
 class ListTests(unittest.TestCase):
@@ -190,7 +192,7 @@ class ListTests(unittest.TestCase):
         old = record("runtime/org.example.Platform/x86_64/0", eol="gone")
         cases = {
             "Good": ({}, "expected", ""),
-            "Both": ({"sockets": "x11;wayland;fallback-x11;pulseaudio"}, "expected", "sound"),
+            "Both": ({"sockets": "x11;wayland;fallback-x11;pulseaudio"}, "expected", ""),
             "Window": ({"sockets": "x11"}, "blocked:needs X11", ""),
             "Fallback": ({"sockets": "fallback-x11;pulseaudio"}, "blocked:needs X11", ""),
             "Text": ({"sockets": "pulseaudio"}, "blocked:has no window", ""),
@@ -202,7 +204,7 @@ class ListTests(unittest.TestCase):
             "Card": ({"more": "devices=dri;"}, "expected", ""),
             "Camera": ({"more": "devices=all;"}, "expected", "cameras or other devices"),
             "Print": ({"sockets": "wayland;cups;pulseaudio", "more": "devices=dri;input;"},
-                      "expected", "sound, printing, cameras or other devices"),
+                      "expected", "printing, cameras or other devices"),
             "Host": ({"more": "\n[Session Bus Policy]\norg.freedesktop.Flatpak=talk"},
                      "expected", "programs outside its own files"),
         }
@@ -214,6 +216,16 @@ class ListTests(unittest.TestCase):
                 self.assertEqual(found[f"org.example.{name}"][5:7], [state, limits])
         # What cannot run needs no libraries either.
         self.assertEqual(found["org.example.Window"][4], "")
+
+    def test_a_terminal_whose_shell_runs_outside_cannot_be_chosen(self):
+        outside = "\n[Session Bus Policy]\norg.freedesktop.Flatpak=talk"
+        found = rows(listed(
+            [application("Shell", more=outside), application("Serial"), application("Editor", more=outside)],
+            [component("Shell", category="TerminalEmulator"),
+             component("Serial", category="TerminalEmulator"), component("Editor")]))
+        states = {name: found[f"org.example.{name}"][5] for name in ("Shell", "Serial", "Editor")}
+        self.assertRegex(states.pop("Shell"), "blocked:needs a shell outside its sandbox")
+        self.assertEqual(states, {"Serial": "expected", "Editor": "expected"})
 
     def test_the_first_lines_name_the_day_and_the_libraries(self):
         text = listed([application("Zoo"), application("album")],

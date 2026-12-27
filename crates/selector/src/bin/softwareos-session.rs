@@ -5,9 +5,10 @@
 //! is an ID. For software of the image it is a name from the catalog, and the program comes from
 //! the compiled registry after the installed catalog and package ownership checks pass again.
 //! For software from Flathub it has the form org.gimp.GIMP, and Flatpak starts it in its sandbox.
+//! The ID "terminal" is the terminal of the image.
 #![forbid(unsafe_code)]
 
-use softwareos_selector::{flathub, graphics};
+use softwareos_selector::{flathub, graphics, sound};
 use std::fs;
 use std::io::{Error, Result};
 use std::path::Path;
@@ -33,10 +34,10 @@ const FOLDERS: [&str; 7] = [
     "--filesystem=xdg-videos",
 ];
 
-/// Of everything else outside its sandbox, an application keeps the display, the GPU and the
-/// network. On the whole bus, without Flatpak's filter, it could change the environment of
+/// Of everything else outside its sandbox, an application keeps the display, the GPU, the sound and
+/// the network. On the whole bus, without Flatpak's filter, it could change the environment of
 /// Flatpak's portal, which runs outside.
-const REFUSED: [&str; 13] = [
+const REFUSED: [&str; 12] = [
     "--nodevice=all",
     "--nodevice=input",
     "--nodevice=kvm",
@@ -45,7 +46,6 @@ const REFUSED: [&str; 13] = [
     "--nosocket=cups",
     "--nosocket=gpg-agent",
     "--nosocket=pcsc",
-    "--nosocket=pulseaudio",
     "--nosocket=session-bus",
     "--nosocket=ssh-auth",
     "--nosocket=system-bus",
@@ -93,8 +93,23 @@ fn sandbox(id: &str, graphics_card: bool) -> Command {
     command
 }
 
+/// The terminal has the rights of the person's account and no sandbox. In contrast to an
+/// application it reaches the bus of the system, for commands such as `systemctl status`.
+fn terminal() -> Command {
+    let mut command = Command::new("/usr/bin/env");
+    command.args([
+        "--unset=DBUS_SYSTEM_BUS_ADDRESS",
+        "/usr/bin/foot",
+        "--config=/usr/share/softwareos/terminal.ini",
+    ]);
+    command
+}
+
 /// The name of an application, its program and another way to start it if this one fails
 fn application(id: &str) -> Result<(String, Command, Option<Command>)> {
+    if id == "terminal" {
+        return Ok(("Terminal".into(), terminal(), None));
+    }
     if flathub::is_id(id) {
         let installed = flathub::Store::new(Path::new(HOME)).installed()?;
         let app = installed.into_iter().find(|app| app.id == id);
@@ -141,6 +156,7 @@ fn main() -> Result<()> {
         }
     }
     println!("{}", report.describe(&name));
+    sound::stop();
     Ok(())
 }
 

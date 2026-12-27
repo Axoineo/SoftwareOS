@@ -6,7 +6,7 @@
 //! application.
 #![forbid(unsafe_code)]
 
-use softwareos_selector::{flathub, logo, secret, terminal};
+use softwareos_selector::{flathub, logo, secret, sound, terminal};
 use std::io::{self, IsTerminal};
 use std::path::Path;
 use std::{env, fs, process::Command};
@@ -122,6 +122,10 @@ fn menu(supervisor: &Supervisor, notice: &str, extra: &Extra, size: (usize, usiz
     if network::available() {
         keys.push(("N", "Network"));
     }
+    if sound::available() {
+        keys.push(("S", "Sound"));
+    }
+    keys.push(("T", "Terminal"));
     keys.push(("G", "Graphics check"));
     if hardware::available() {
         keys.extend([("H", "Hardware report"), ("D", "Watch displays")]);
@@ -267,6 +271,7 @@ fn main() -> io::Result<()> {
         // Enter checks the catalog first, so say at once that the key was seen.
         let wait = match (key, letter, supervisor.current()) {
             (Key::Enter, _, Some(entry)) => format!("Checking {}...", entry.name),
+            (_, 't', _) => "Starting the terminal...".into(),
             (_, 'g', _) if supervisor.is_ready() => "Starting graphics check...".into(),
             _ => String::new(),
         };
@@ -289,6 +294,14 @@ fn main() -> io::Result<()> {
                 Ok(()) => "Hardware report closed".into(),
                 Err(error) => format!("Hardware report failed - {error}"),
             };
+        } else if letter == 's' && sound::available() {
+            notice = match sound::show(&mut keys, &mut out) {
+                Ok(()) => "Sound closed".into(),
+                Err(error) => format!("Sound failed - {error}"),
+            };
+            sound::stop();
+        } else if letter == 't' {
+            notice = app_session("terminal", "Terminal");
         } else if letter == 'g' && supervisor.is_ready() {
             notice = graphics_check().unwrap_or_else(|e| format!("Graphics failed - {e}"));
         } else if let Some(message) = extra.settings.change(letter, supervisor.current()) {

@@ -62,11 +62,12 @@ MASKED_UNITS = (
     "systemd-cryptenroll.socket",
     "systemd-factory-reset.socket", "systemd-firstboot.service", "systemd-importd.service",
     "systemd-importd.socket", "systemd-machined.service", "systemd-machined.socket",
-    "systemd-networkd-persistent-storage.service", "systemd-pcrlock.socket", "systemd-portabled.service", "systemd-repart.service",
-    "systemd-repart.socket", "systemd-storage-block.socket", "systemd-storage-fs.socket",
-    "systemd-sysext.socket", "systemd-sysinstall.service", "systemd-sysinstall.socket",
-    "systemd-sysupdate.socket", "systemd-sysupdated.service", "vboxservice.service",
-    "vmtoolsd.service", "vmware-vmblock-fuse.service",
+    "systemd-networkd-persistent-storage.service", "systemd-pcrlock.socket",
+    "systemd-portabled.service", "systemd-repart.service", "systemd-repart.socket",
+    "systemd-storage-block.socket", "systemd-storage-fs.socket", "systemd-sysext.socket",
+    "systemd-sysinstall.service", "systemd-sysinstall.socket", "systemd-sysupdate.socket",
+    "systemd-sysupdated.service", "vboxservice.service", "vmtoolsd.service",
+    "vmware-vmblock-fuse.service",
 )
 # Generators run before units load, so masking sshd.service alone leaves the vsock and
 # local SSH sockets. The others accept units, images or credentials from the host.
