@@ -142,6 +142,7 @@ class ScreenTests(unittest.TestCase):
     def test_known_ocr_confusions_still_match(self):
         self.check("Uireshark 5.0\nUireshark is ready to start.", ["wireshark is ready"])
         self.check("Jireshark closed", ["wireshark closed"])
+        self.check("Tupe your passuord", ["type your password"])
         self.assertEqual(apps.normalize("  Wide\n  WINDOW "), "uide uindou")
 
     def test_a_crash_is_a_failure_unless_the_step_expects_it(self):

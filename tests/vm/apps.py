@@ -70,7 +70,7 @@ def type_text(monitor, text):
 LONGEST_MENU = 20  # Entries to look at before giving up
 # Letters Tesseract confuses on the console font. Applied to both sides, so a term still
 # has to match everywhere else.
-OCR_CONFUSIONS = str.maketrans({"w": "u", "j": "u", "m": "n"})
+OCR_CONFUSIONS = str.maketrans({"w": "u", "j": "u", "y": "u", "m": "n"})
 # Any of these on screen means the selector or session reported a failure.
 FAILURES = ("not ready", "selection disabled", "graphics failed", "session failed",
             "did not open", "crashed (signal")
