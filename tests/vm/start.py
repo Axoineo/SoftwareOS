@@ -30,6 +30,9 @@ READY = ["details", "ready to start"]
 LOGO, CIRCLE = ((256, 56), (0.5, 0.96)), ((32, 32), (0.5, 0.7))
 # The S of the logo and the title bar of the start screen. Nothing else in a start has these colors.
 BLUE, BAR = bytes.fromhex("8094ff"), bytes.fromhex("0808ff")
+# The logo in the title bar, in white. The signs of the software list lie below it.
+TITLE = Path(__file__).resolve().parents[2] / "assets/branding/console/softwareos-8x16.pbm"
+TITLE_HEIGHT = 48
 
 
 def service(target, need, purpose, command, options="DefaultDependencies=no"):
@@ -80,6 +83,21 @@ def kind(data):
     if any(map(any, rows)) and pixels != pixels[:3 * width] * height:
         return "text", maker, circle
     return "picture" if BLUE in logo else "empty", maker, circle
+
+
+def has_logo(data):
+    """Whether a PPM screenshot shows the logo in its title bar. A plain font has letters there."""
+    width, height = map(int, data.split(maxsplit=3)[1:3])
+    pixels = data[-3 * width * height:]
+    size, bits = TITLE.read_bytes().split(b"\n", 2)[1:]
+    across = int(size.split()[0])
+    for line in range(TITLE_HEIGHT):
+        letters = "".join(f"{byte:08b}" for byte in bits[line * across // 8:(line + 1) * across // 8])
+        first = 3 * (line * width + (width - across) // 2)
+        wanted = b"".join(b"\xff" * 3 if bit == "1" else BAR for bit in letters)
+        if pixels[first:first + 3 * across] != wanted:
+            return False
+    return True
 
 
 class Guest:
@@ -194,6 +212,9 @@ def finish(guest):
     if "text" in kinds[kinds.index("picture"):]:
         raise RuntimeError("messages appear between the picture and the start screen")
     guest.text("ready", *READY)
+    guest.look()
+    if not has_logo((guest.folder / "screen.ppm").read_bytes()):
+        raise RuntimeError("the start screen has no logo")
 
 
 def normal(guest):
