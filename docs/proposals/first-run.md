@@ -254,6 +254,16 @@ So the ISO should start fast, check the hardware and install SoftwareOS. The sam
 - **Not a way into the system.** It runs as the ordinary user in the same [session](../adr/0007.md) as every application. [ADR 0006](../adr/0006.md) stays as it is: recovery never opens a shell, and no other console does.
 - **To decide.** Whether it belongs in the image or comes from the software list. An application from the image can open all of the user's files today. Flathub has foot too, with 3.5 MB, and there its shell stays inside a sandbox and sees only what it is given. That fits the list better. The [pilot](#what-the-pilot-found) allows this route, but foot itself has not been tried.
 
+## A familiar desktop
+
+**Open idea from the maintainer, 27 December 2026. To decide after the alpha, nothing is planned or built.** Text screens remind many people of the 1990s, and some will not feel at home. As a choice beside SoftwareOS's own screens, a person could install a known desktop such as GNOME or KDE Plasma, adapted a little as Ubuntu and Fedora do. Whoever chooses SoftwareOS keeps the start of today.
+
+- **It is possible.** A read-only system cannot add a desktop later like a package, because no program may change the system while it runs. The desktop has to be in an image of its own. [Fedora Silverblue](https://fedoraproject.org/atomic-desktops/silverblue/) does that with GNOME, and [KDE Linux](https://kde.org/linux) with Plasma.
+- **GNOME and Plasma run on Wayland**, which SoftwareOS has. Cinnamon and Xfce are still made mostly for X11, which the image does not have, so they would be much more work.
+- **What it costs.** Every desktop is another image to build, test, sign and update for good. It also takes the memory that SoftwareOS gives to the application, and that is [the reason to choose it](#why-people-would-choose-softwareos). With a full desktop SoftwareOS competes where the large distributions are strongest.
+- **Before that.** Phase 3 of the [roadmap](../../ROADMAP.md) brings a light interface of our own with the Control Center. It may answer the same wish without the cost.
+- **What would decide it.** Reports from people who try the alpha, the memory and start time of such an image measured on the test PC, and somebody who can maintain it.
+
 ## Why people would choose SoftwareOS
 
 Users and sponsors will ask why they should leave an established distribution. A name and a clean start are not an answer. A measurement is: on the same PC, with the same application and the same file, SoftwareOS leaves more memory and processor time to the application.
@@ -308,7 +318,7 @@ Every new part still has to pay for itself. Network, Flatpak and the start pictu
 2. "Continue without software" exists while there is no internet.
 3. The order above and its four ticket changes.
 
-**Still open.** Each download needs a yes of its own. The maintainer gave it for Plymouth and for the pilot's three applications on 25 December. The five packages for the network followed on 26 December. The first real disk needs a yes too. The [terminal](#a-simple-terminal) is open as well.
+**Still open.** Each download needs a yes of its own. The maintainer gave it for Plymouth and for the pilot's three applications on 25 December. The five packages for the network followed on 26 December. The first real disk needs a yes too. The [terminal](#a-simple-terminal) is open as well, and so is [a familiar desktop](#a-familiar-desktop) as a choice after the alpha.
 
 ## Limits of this comparison
 
