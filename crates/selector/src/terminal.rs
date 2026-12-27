@@ -60,7 +60,11 @@ impl Raw {
         stty(&[
             "-icanon", "-echo", "-isig", "-iexten", "-ixon", "min", "1", "time", "0",
         ])?;
-        print!("{PALETTE}\x1b[?25l");
+        // The first letter lets the console take over the display from the start picture. Nobody
+        // sees this one, because it is as black as the screen.
+        print!("{PALETTE}\x1b[?25l\x1b[30m.\r\x1b[0m");
+        io::stdout().flush()?;
+        logo::wait();
         logo::refresh();
         Ok(raw)
     }

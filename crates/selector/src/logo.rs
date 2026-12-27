@@ -12,6 +12,8 @@ use std::ops::RangeInclusive;
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
 use std::sync::Mutex;
+use std::thread::sleep;
+use std::time::Duration;
 use std::{env, fs};
 
 /// A picture for each size of letters that the kernel chooses, such as `softwareos-8x16.pbm`. Each
@@ -36,18 +38,46 @@ pub enum Sign {
     Ethernet,
 }
 
+/// The driver of the display, and how many consoles there are. The first one shows nothing. The
+/// one of the display comes with the first letter that a program prints, because the kernel
+/// leaves the start picture alone until then.
+#[derive(PartialEq, Eq)]
+struct Display(String, usize);
+
+impl Display {
+    fn now() -> Self {
+        let consoles = fs::read_dir("/sys/class/vtconsole").map_or(0, Iterator::count);
+        Self(fs::read_to_string("/proc/fb").unwrap_or_default(), consoles)
+    }
+
+    /// Whether the display has a console, so that its letters can change
+    fn is_ready(&self) -> bool {
+        self.0.is_empty() || self.1 > 1
+    }
+}
+
 struct Console {
     /// The display that had the letters last. A new driver brings the plain font back.
-    display: String,
+    display: Display,
     rows: Option<Vec<String>>,
 }
 
 static CONSOLE: Mutex<Option<Console>> = Mutex::new(None);
 
+/// Wait a moment for the console of the display, after the first letter.
+pub fn wait() {
+    for _ in 0..50 {
+        if Display::now().is_ready() {
+            break;
+        }
+        sleep(Duration::from_millis(10));
+    }
+}
+
 /// Load the letters into this console, and again whenever a driver has taken it over. Returns
 /// whether anything changed.
 pub fn refresh() -> bool {
-    let display = fs::read_to_string("/proc/fb").unwrap_or_default();
+    let display = Display::now();
     let Ok(mut console) = CONSOLE.lock() else {
         return false;
     };
