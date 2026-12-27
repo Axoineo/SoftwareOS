@@ -98,17 +98,20 @@ def read_frame(frame, wanted):
 def screen(monitor, folder, label, expected, timeout, reject=(), read=read_frame, pause=1):
     """Wait until the guest display contains every expected term.
 
-    Any FAILURES text, or an application's own error text in reject, fails at once.
+    Any FAILURES text, or an application's own error text in reject, fails at once, unless the
+    step expects it.
     """
     deadline = time.monotonic() + timeout
     frame = folder / f"{label}.png"
     wanted = [normalize(term) for term in expected]
+    failures = [term for term in (*FAILURES, *reject)
+                if not any(normalize(term) in part for part in wanted)]
     while True:
         selector.request(monitor, "screendump", filename=str(frame.resolve()), format="png")
         text = read(frame, wanted)
         frame.with_suffix(".txt").write_text(text)
         seen = normalize(text)
-        if failed := [term for term in (*FAILURES, *reject) if normalize(term) in seen]:
+        if failed := [term for term in failures if normalize(term) in seen]:
             raise RuntimeError(f"{failed[0]}, see {frame}")
         if all(term in seen for term in wanted):
             print(f"Passed {label}", flush=True)

@@ -144,6 +144,12 @@ class ScreenTests(unittest.TestCase):
         self.check("Jireshark closed", ["wireshark closed"])
         self.assertEqual(apps.normalize("  Wide\n  WINDOW "), "uide uindou")
 
+    def test_a_crash_is_a_failure_unless_the_step_expects_it(self):
+        text = "Blender is ready to start. Blender crashed (signal 9). Last message: x"
+        self.check(text, ["blender crashed (signal 9)"])
+        with self.assertRaisesRegex(RuntimeError, "crashed"):
+            self.check(text, ["blender is ready"])
+
     def test_other_differences_and_failures_do_not_match(self):
         with self.assertRaises(TimeoutError):
             self.check("2 Wireshork", ["wireshark"])
