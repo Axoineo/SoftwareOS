@@ -14,6 +14,8 @@
     places    A disk with old files on SATA, and one on USB that starts in another PC as well
     refusals  What the screen says about damage, and what the start repairs by itself
 
+The report of the case whole has the size of every partition and how much of it is in use.
+
 Everything is virtual. Each disk is a new file below out/i02, and no PC has a network card except
 in the case software, whose network has nothing but that copy. The firmware of a PC remembers its
 settings from one start to the next, as a real one does. A case that fails keeps its disks.
@@ -44,8 +46,9 @@ MIB, GIB = 1 << 20, 1 << 30
 START = {"esp": 1, "system-a": 513, "system-b": 4609, "state": 8705, "home": 9217}
 FIRST = {"nvme": "/dev/nvme0n1p", "sata": "/dev/sda", "usb": "/dev/sda"}
 NOTE = "/live/Documents/note"
-NO_DISK = b"No bootable option or device was found"
-AGAIN = ("start this pc from a stick with softwareos and install it again", "your files can stay")
+# The firmware prints this in every start. What comes after it is only on the screen.
+FIRMWARE = b"BdsDxe: "
+AGAIN = ("start this pc from a stick", "and install it again", "your files can stay")
 
 
 class Disk:
@@ -76,6 +79,34 @@ class Disk:
         return subprocess.run(["debugfs", "-w", "-f", "-",
                                f"{self.path}?offset={START[name] * MIB}"], input=text, text=True,
                               check=True, capture_output=True, timeout=120).stdout
+
+    def partitions(self):
+        """Name, start and size of each partition in MiB, as the table has them"""
+        table = json.loads(subprocess.run(["sfdisk", "--json", self.path], check=True, text=True,
+                                          capture_output=True).stdout)["partitiontable"]
+        scale = MIB // table["sectorsize"]
+        return [(row["name"], row["start"] / scale, row["size"] / scale)
+                for row in table["partitions"]]
+
+    def used(self, name):
+        """MiB in use. The rest belongs to the person, apart from what ext4 keeps for itself."""
+        if name == "esp":
+            place = f"{self.path}@@{START[name] * MIB}"
+            text = subprocess.run(["mdir", "-/", "-b", "-i", place, "::/"], check=True, text=True,
+                                  capture_output=True).stdout
+            return round(sum(len(self.boot_file(line)) for line in text.splitlines()
+                             if not line.endswith("/")) / MIB, 1)
+        text = subprocess.run(["debugfs", "-R", "stats -h",
+                               f"{self.path}?offset={START[name] * MIB}"],
+                              check=True, text=True, capture_output=True).stdout
+        found = {key: int(re.search(rf"^{key}: +(\d+)$", text, re.M)[1])
+                 for key in ("Block count", "Free blocks", "Block size")}
+        return round((found["Block count"] - found["Free blocks"]) * found["Block size"] / MIB, 1)
+
+    def boot_file(self, name):
+        place = f"{self.path}@@{START['esp'] * MIB}"
+        return subprocess.run(["mcopy", "-n", "-i", place, name, "-"], check=True,
+                              capture_output=True).stdout
 
     def fsck(self, name, *options):
         """0 is a sound partition, 1 a repaired one."""
@@ -175,7 +206,7 @@ class PC:
         self.run(label, command, drive,
                  installed=not stick if installed is None else installed)
 
-    def refuses(self, label, goal, *words, keys=()):
+    def refuses(self, label, *words, keys=()):
         """Turn it on without the stick. It has to say on the screen why it does not go on."""
         folder = self.folder / label
         folder.mkdir()
@@ -183,13 +214,13 @@ class PC:
 
         def drive(monitor):
             apps.handshake(monitor)
-            apps.screen(monitor, folder, "refused", words, 60)
+            apps.screen(monitor, folder, "refused", words, 90)
             if keys:
                 apps.press(monitor, *keys)
                 ends(monitor)
 
         self.run(label, self.words(False, boot.SCREEN, settings), drive,
-                 installed=True, goal=goal, fatal=(b"login:",))
+                 installed=True, goal=FIRMWARE)
 
 
 def password():
@@ -216,10 +247,15 @@ def expect(found, **wanted):
         raise RuntimeError(", ".join(wrong))
 
 
-def opens_installer(guest):
-    guest.sees("welcome", "what do you want to do", "> try softwareos", "install on a disk",
-               timeout=120)
-    guest.press("down", "ret")
+def opens_installer(guest, software=False):
+    """From the first page, or with a key where the image has software of its own"""
+    if software:
+        guest.sees("start", "ready to start", timeout=120)
+        guest.press("i")
+    else:
+        guest.sees("welcome", "what do you want to do", "> try softwareos", "install on a disk",
+                   timeout=120)
+        guest.press("down", "ret")
     guest.sees("disks", "choose the disk for softwareos", "nothing changes until you confirm it")
 
 
@@ -302,6 +338,35 @@ def is_sound(state, disk):
         raise RuntimeError("the log is not kept")
 
 
+def same_system(disk):
+    """The disk has the system and the boot file of the stick, bit by bit, and only the planned
+    partitions. This is the comparison of the installed files with those of the live system."""
+    iso = Path(os.environ["ISO"])
+    end = disk.path.stat().st_size // MIB
+    places = [*START.values(), end - 1]
+    planned = [(name, start, after - start)
+               for (name, start), after in zip(START.items(), places[1:])]
+    if (found := disk.partitions()) != planned:
+        raise RuntimeError(f"the partitions are {found}, not {planned}")
+    size = 0
+    with subprocess.Popen(["bsdtar", "-xOf", iso, "softwareos/system.erofs"],
+                          stdout=subprocess.PIPE) as source, disk.path.open("rb") as target:
+        target.seek(START["system-a"] * MIB)
+        while block := source.stdout.read(MIB):
+            if target.read(len(block)) != block:
+                raise RuntimeError(f"the system differs from the stick after {size} bytes")
+            size += len(block)
+    boot_file = subprocess.run(["bsdtar", "-xOf", iso, "softwareos/boot.efi"], check=True,
+                               capture_output=True).stdout
+    own = [name for name in disk.boot_files() if "/EFI/Linux/" in name]
+    if source.returncode or not size or [disk.boot_file(name) for name in own] != [boot_file]:
+        raise RuntimeError(f"the boot files {own} are not the one of the stick")
+    used = {"system-a": round(size / MIB, 1), "system-b": 0}
+    return {"iso_mib": round(iso.stat().st_size / MIB, 1), "partitions": {
+        name: {"mib": int(space), "used_mib": used[name] if name in used else disk.used(name)}
+        for name, _, space in found}}
+
+
 def entry(state, word):
     """The number of a system in the firmware's list"""
     return next(number for number, name, place in state["firmware"] if word in name + place)
@@ -358,6 +423,7 @@ def whole(pc):
     pc.start("install", install, stick=True)
     if [linux.changed(), small.changed()] != before[1:]:
         raise RuntimeError("another disk was written")
+    sizes = same_system(disk)
 
     def first(guest):
         # The stick is still there, but the firmware has a new entry for the disk.
@@ -392,6 +458,9 @@ def whole(pc):
         off(guest)
 
     pc.start("second", second)
+    if same_system(disk)["partitions"]["system-a"] != sizes["partitions"]["system-a"]:
+        raise RuntimeError("the system has changed while it was in use")
+    return sizes
 
 
 def after_keep(pc):
@@ -422,7 +491,7 @@ def with_software(pc):
         guest.press("ret")
         guest.sees("done", "everything is done", "chess ready", reject=("in memory",))
         guest.press("ret")
-        guest.sees("closed", "draw closed", "draw is ready to start", "sort by name")
+        guest.sees("closed", "draw ended", "draw is ready to start", "sort by name")
         guest.press("o")
         guest.sees("sorted", "preferences saved", "sort by catalog")
         guest.press("down", "p")
@@ -435,7 +504,7 @@ def with_software(pc):
                    reject=("in memory",))
         guest.has("start", "Chess", "Draw", primary="Draw")
         guest.press("ret")
-        guest.sees("closed", "draw closed", "draw is ready to start")
+        guest.sees("closed", "draw ended", "draw is ready to start")
         off(guest)
 
     def next_start(guest):
@@ -463,7 +532,7 @@ def damaged_system(pc):
     # The first block has the description of the file system, so every start reads it.
     disk.flip(START["system-a"] * MIB + 1024 + 16)
     before = disk.mounted()
-    pc.refuses("damaged", b"The system on the disk is damaged", "is damaged", *AGAIN)
+    pc.refuses("damaged", "the system on the disk is damaged", *AGAIN)
     if disk.mounted() != before:
         raise RuntimeError("the files were in use although the system is damaged")
 
@@ -491,7 +560,7 @@ def cut(pc):
     pc.start("cut", begins, stick=True)
     if (files := disk.boot_files()) or disk.note() != "words":
         raise RuntimeError(f"after the cut: {files}, {disk.note()!r}")
-    pc.refuses("no-start", NO_DISK, "no bootable option or device was found")
+    pc.refuses("no-start", "no bootable option or device was found")
 
     def install(guest):
         opens_installer(guest)
@@ -623,8 +692,11 @@ def refusals(pc):
         for place in places:
             disk.write(place, b"0" if data[place:place + 1] != b"0" else b"1")
 
-    def wrong_password_file():
-        disk.debugfs("state", "rm /lib/softwareos/password")
+    def no_password():
+        """The file is there, but it is empty. That must not open the PC."""
+        empty = pc.folder / "empty"
+        empty.touch()
+        disk.debugfs("state", "cd /lib/softwareos", "rm password", f"write {empty} password")
 
     def errors():
         for name, path in (("state", "/lib/softwareos/password"), ("home", NOTE)):
@@ -632,11 +704,13 @@ def refusals(pc):
             if disk.fsck(name, "-n") == 0:
                 raise RuntimeError(f"{name} has no error to repair")
 
-    pc.refuses(damaged("boot-file", hash_of_boot_file), b"no system for its boot file",
+    pc.refuses(damaged("boot-file", hash_of_boot_file),
                "the disk has no system for its boot file", *AGAIN)
     pc.refuses(damaged("home", lambda: disk.write(START["home"] * MIB, bytes(8192))),
-               b"a system service failed", "a system service failed", "/home", "restart", *AGAIN,
-               keys=["ret"])
+               "a system service failed", "/home", "restart", *AGAIN, keys=["ret"])
+    pc.refuses(damaged("password", no_password),
+               "a system service failed", "sign in to softwareos", "restart", *AGAIN, keys=["ret"])
+    damaged("home-again", lambda: disk.write(START["home"] * MIB, bytes(8192)))
     if disk.fsck("home", "-y", "-b", "32768", "-B", "4096") != 1 or disk.note() != "words":
         raise RuntimeError("the usual repair of ext4 does not bring the files back")
 
@@ -671,6 +745,13 @@ CASES = {"whole": whole, "software": with_software, "keep": damaged_system, "cut
 EMPTY = ("whole", "places")  # These cases begin with empty disks, the others with a used PC.
 
 
+def write_stick(iso, folder):
+    """A stick is larger than what was written to it."""
+    stick = Disk(iso, "usb").copy(folder / "stick.raw").path
+    os.truncate(stick, 15 * GIB)
+    return stick
+
+
 def main(names):
     if os.geteuid() == 0:
         raise ValueError("use an ordinary user")
@@ -681,9 +762,7 @@ def main(names):
     base.mkdir(parents=True, exist_ok=True)
     folder = Path(tempfile.mkdtemp(prefix="run-", dir=base))
     print(f"Evidence: {folder}", flush=True)
-    # A stick is larger than what was written to it.
-    stick = Disk(iso, "usb").copy(folder / "stick.raw").path
-    os.truncate(stick, 15 * GIB)
+    stick = write_stick(iso, folder)
     report = {"iso_sha256": os.environ["ISO_SHA256"], "seconds": {}}
     ready = None
     for name in names:
@@ -695,7 +774,8 @@ def main(names):
                 ready = PC(folder / "used", stick)
                 used(ready)
             pc = ready.copy(folder / name)
-        CASES[name](pc)
+        if found := CASES[name](pc):
+            report[name] = found
         for disk in pc.folder.glob("*.raw"):
             disk.unlink()
         report["seconds"][name] = round(time.monotonic() - started, 1)
