@@ -7,6 +7,7 @@ Also requires SoftwareOS's own name everywhere (docs/adr/0012.md). Reads files o
 Run by inspect_iso.py in a user namespace that maps the image owners.
 """
 from fnmatch import fnmatch
+import gzip
 import hashlib
 import os
 from pathlib import Path
@@ -89,6 +90,10 @@ PUBLIC_TEST_KEYS = frozenset((
 # The public CA list in Java format has a keystore file name.
 PUBLIC = ("etc/ca-certificates/extracted/java-cacerts.jks",)
 START_HOOK = "softwareos-iso"
+# Files of packages that the build changes: the accounts, the list of shells and what the profile
+# has its own version of
+CHANGED = frozenset(("etc/group", "etc/gshadow", "etc/issue", "etc/login.defs", "etc/passwd",
+                     "etc/plymouth/plymouthd.conf", "etc/shadow", "etc/shells"))
 # The system whose packages SoftwareOS uses, by its names and its package manager's
 OTHER_SYSTEM = re.compile(rb"arch[ _-]?linux|archiso|\bpacman\b|\blibalpm\b|^arch\.conf$",
                           re.IGNORECASE)
@@ -338,6 +343,29 @@ def package_files(database):
     return packages
 
 
+def altered(root, database):
+    """Compare each file with the checksum that its package has for it. A tool that writes the
+    image can damage files, and nothing would say so before somebody needs them."""
+    compared = 0
+    for record in (database / "local").glob("*/mtree"):
+        for line in gzip.decompress(record.read_bytes()).splitlines():
+            found = re.match(rb"\./(\S+) .*\bsha256digest=([0-9a-f]{64})\b", line)
+            if not found:
+                continue
+            # Unusual characters stand there as three octal digits.
+            name = os.fsdecode(re.sub(rb"\\([0-7]{3})", lambda code: bytes([int(code[1], 8)]),
+                                      found[1]))
+            path = root / name
+            if name in CHANGED or path.is_symlink() or not path.is_file():
+                continue
+            compared += 1
+            with path.open("rb") as stream:
+                if hashlib.file_digest(stream, "sha256").hexdigest() != found[2].decode():
+                    yield f"/{name} differs from its package"
+    if not compared:
+        yield "no file could be compared with its package"
+
+
 def application_owners(packages, manifests):
     """Require each application's program to come from its main package."""
     for path in manifests:
@@ -402,7 +430,8 @@ if __name__ == "__main__":
     packages, manifests = package_files(database), image.live_manifests(private)
     problems = audit(live) + sorted(set(start_file(early)))
     problems += [*firmware_notices(live, packages), *application_owners(packages, manifests),
-                 *caches(live), *start_picture(live, early), *software(live)]
+                 *caches(live), *start_picture(live, early), *software(live),
+                 *sorted(altered(live, database))]
     if not test_data_matches(live, Path(sys.argv[4]) if private else None):
         problems.append("unexpected or altered test data")
     if not catalog_matches(live, [path.name for path in manifests]):

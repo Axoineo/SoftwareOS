@@ -95,7 +95,12 @@ mkinitcpio -n --nopost -t /tmp -c /profile/start/mkinitcpio.conf -D /profile/sta
 # disk, see dm-verity(7). The last hash of all of them stands for the whole system.
 image=$medium/softwareos/system.erofs
 number=00000000-0000-0000-0000-000000000000
-mkfs.erofs --quiet -U "$number" "${compression[@]}" -E ztailpacking "$image" "$system"
+mkfs.erofs --quiet -U "$number" "${compression[@]}" "$image" "$system"
+# Version 1.9.4 damaged a few files without a word when the option ztailpacking was set. Kernel
+# modules for sound were among them. So every file is unpacked and compared here.
+fsck.erofs --extract=/work/unpacked "$image"
+diff -r --no-dereference "$system" /work/unpacked
+rm -rf /work/unpacked
 blocks=$(( $(stat -c %s "$image") / 4096 ))
 veritysetup format --uuid "$number" --salt - --data-blocks "$blocks" \
     --hash-offset $((blocks * 4096)) --root-hash-file /work/hash "$image" "$image"

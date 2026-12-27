@@ -338,6 +338,15 @@ class RecoveryTests(unittest.TestCase):
         self.assertLess(worker.index("pacman --sync"), worker.index('/drop-privileges.sh "$system"'))
         self.assertLess(worker.index('/drop-privileges.sh "$system"'), worker.index("mkfs.erofs"))
 
+    def test_builder_reads_the_packed_system_back(self):
+        worker = (image.ROOT / "build/worker.sh").read_text()
+        steps = [worker.index(step) for step in (
+            "\nmkfs.erofs ", '\nfsck.erofs --extract=/work/unpacked "$image"\n',
+            '\ndiff -r --no-dereference "$system" /work/unpacked\n', "\nveritysetup format ")]
+        self.assertEqual(steps, sorted(steps))
+        # This option damaged files in version 1.9.4.
+        self.assertNotIn("-E ztailpacking", worker)
+
     def test_file_capabilities_go_from_any_program(self):
         if not all(shutil.which(tool) for tool in ("unshare", "getcap", "setcap")):
             self.skipTest("needs unshare and libcap tools")
