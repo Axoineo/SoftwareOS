@@ -10,7 +10,8 @@ SPDX-License-Identifier: GPL-3.0-or-later
     a menu that can end the session and they start desktop programs that are not installed.
   -->
   <theme>
-    <!-- No minimize button. Without a taskbar, a minimized window looks lost. -->
+    <!-- No minimize button, because there is no taskbar. A window that an application hides by
+         itself comes back at once, see crates/selector/src/wayland.rs. -->
     <titlebar><layout>icon:max,close</layout></titlebar>
     <!-- For a window without an icon of its own, in place of labwc's -->
     <fallbackAppIcon>softwareos</fallbackAppIcon>
@@ -25,16 +26,6 @@ SPDX-License-Identifier: GPL-3.0-or-later
       <mousebind button="Left" action="Press"><action name="Focus" /><action name="Raise" /></mousebind>
       <mousebind button="Middle" action="Press"><action name="Focus" /><action name="Raise" /></mousebind>
       <mousebind button="Right" action="Press"><action name="Focus" /><action name="Raise" /></mousebind>
-    </context>
-    <context name="Desktop">
-      <!-- An application can still hide its window with a button of its own. A click on the empty
-           screen brings it back. -->
-      <mousebind button="Left" action="Press">
-        <action name="ForEach">
-          <query iconified="yes" />
-          <then><action name="Focus" /><action name="Raise" /></then>
-        </action>
-      </mousebind>
     </context>
     <context name="TitleBar">
       <mousebind button="Left" action="Press"><action name="Focus" /><action name="Raise" /></mousebind>

@@ -11,3 +11,4 @@ pub mod logo;
 pub mod secret;
 pub mod setup;
 pub mod terminal;
+mod wayland;

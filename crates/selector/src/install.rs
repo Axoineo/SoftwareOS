@@ -582,7 +582,7 @@ pub fn run(
             screen.page(terminal::size()).show(out)?;
         }
 
-        let Some(key) = keys.next()? else {
+        let Some(key) = keys.wait()? else {
             continue;
         };
         changed = true;

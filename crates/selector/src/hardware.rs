@@ -95,7 +95,7 @@ fn display(
         }
         page.steps(Some(("Esc", "Exit")), None, &turn);
         page.show(out)?;
-        match keys.next()? {
+        match keys.wait()? {
             Some(Key::Down | Key::PageDown) => index = (index + 1).min(last),
             Some(Key::Up | Key::PageUp) => index = index.saturating_sub(1),
             Some(Key::Home) => index = 0,
@@ -178,7 +178,7 @@ mod tests {
         display(&mut keys, &mut out, report.as_bytes(), size).unwrap();
         let text = String::from_utf8(out).unwrap();
         let pages = text.split("\x1b[1;1H").skip(1).map(str::to_owned);
-        (pages.collect(), keys.next().unwrap())
+        (pages.collect(), keys.wait().unwrap())
     }
 
     #[test]

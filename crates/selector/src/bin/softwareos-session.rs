@@ -36,13 +36,12 @@ const FOLDERS: [&str; 7] = [
 /// Of everything else outside its sandbox, an application keeps the display, the GPU and the
 /// network. On the whole bus, without Flatpak's filter, it could change the environment of
 /// Flatpak's portal, which runs outside.
-const REFUSED: [&str; 14] = [
+const REFUSED: [&str; 13] = [
     "--nodevice=all",
     "--nodevice=input",
     "--nodevice=kvm",
     "--nodevice=shm",
     "--nodevice=usb",
-    "--device=dri",
     "--nosocket=cups",
     "--nosocket=gpg-agent",
     "--nosocket=pcsc",
@@ -70,7 +69,7 @@ fn title_bar(home: &Path, id: &str) -> Result<()> {
 }
 
 /// Start an installed application with a message bus of its own.
-fn sandbox(id: &str) -> Command {
+fn sandbox(id: &str, graphics_card: bool) -> Command {
     let mut command = Command::new("/usr/bin/dbus-run-session");
     command
         .args([
@@ -82,6 +81,11 @@ fn sandbox(id: &str) -> Command {
             "--branch=stable",
         ])
         .arg("--die-with-parent")
+        .arg(if graphics_card {
+            "--device=dri"
+        } else {
+            "--nodevice=dri"
+        })
         .args(REFUSED)
         .args(FOLDERS)
         // Applications look for their texts and settings in vain with the language "C".
@@ -89,14 +93,16 @@ fn sandbox(id: &str) -> Command {
     command
 }
 
-/// The name of an application and its program
-fn application(id: &str) -> Result<(String, Command)> {
+/// The name of an application, its program and another way to start it if this one fails
+fn application(id: &str) -> Result<(String, Command, Option<Command>)> {
     if flathub::is_id(id) {
         let installed = flathub::Store::new(Path::new(HOME)).installed()?;
         let app = installed.into_iter().find(|app| app.id == id);
         let app = app.ok_or_else(|| Error::other("application is not installed"))?;
         title_bar(Path::new(HOME), id)?;
-        return Ok((app.name, sandbox(id)));
+        // The graphics driver is what differs most from PC to PC, and the application knows only
+        // the one that Flathub delivers.
+        return Ok((app.name, sandbox(id, true), Some(sandbox(id, false))));
     }
     let entry = softwareos_catalog::load()?
         .into_iter()
@@ -108,7 +114,7 @@ fn application(id: &str) -> Result<(String, Command)> {
     // Schema 1 fixes this to /usr/bin/<id> with no arguments. The loader has just
     // verified the file is root-owned, not writable by others and owned by its package.
     let app = entry.application();
-    Ok((app.name.into(), Command::new(app.executable)))
+    Ok((app.name.into(), Command::new(app.executable), None))
 }
 
 fn main() -> Result<()> {
@@ -118,18 +124,23 @@ fn main() -> Result<()> {
     };
     let session =
         std::env::var_os("XDG_SESSION_ID").ok_or_else(|| Error::other("missing logind session"))?;
-    let (name, program) = application(&id)?;
-    let labwc = graphics::live_compositor(&session);
-    let (ending, stray, software) =
-        graphics::session(Path::new("/run/user/1000"), Path::new(HOME), labwc, program)?;
-    let mut notice = ending.describe(&name);
-    if software {
-        notice.push_str(&format!(", {}", graphics::SOFTWARE));
+    let (name, program, other) = application(&id)?;
+    let start = |program| {
+        let labwc = graphics::live_compositor(&session);
+        graphics::session(Path::new("/run/user/1000"), Path::new(HOME), labwc, program)
+    };
+    let mut report = start(program)?;
+    if let Some(other) = other.filter(|_| report.never_opened()) {
+        std::thread::sleep(graphics::DEVICE_RELEASE);
+        let second = start(other)?;
+        if second.opened {
+            report = second;
+            report.software = true;
+        } else {
+            report.twice = true;
+        }
     }
-    if stray > 0 {
-        notice.push_str(&format!(", {stray} leftover processes stopped"));
-    }
-    println!("{notice}");
+    println!("{}", report.describe(&name));
     Ok(())
 }
 

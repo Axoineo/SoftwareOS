@@ -114,7 +114,7 @@ impl<R: BufRead, W: Write> Way<'_, R, W> {
                 page.show(self.out)?;
                 changed = false;
             }
-            if self.keys.next()? == Some(Key::Escape) {
+            if self.keys.wait()? == Some(Key::Escape) {
                 break Load::Canceled;
             }
         };
@@ -147,7 +147,7 @@ impl<R: BufRead, W: Write> Way<'_, R, W> {
             page.steps(Some(("Esc", self.leave)), Some(("Enter", "Try again")), &[]);
             page.show(self.out)?;
             loop {
-                match self.keys.next()? {
+                match self.keys.wait()? {
                     None | Some(Key::Escape) => return Ok(None),
                     Some(Key::Enter) => break,
                     Some(_) => {}
@@ -175,7 +175,7 @@ impl<R: BufRead, W: Write> Way<'_, R, W> {
         chooser.say(reason.unwrap_or_default());
         loop {
             chooser.page(terminal::size()).show(self.out)?;
-            let Some(key) = self.keys.next()? else {
+            let Some(key) = self.keys.wait()? else {
                 return Ok(None);
             };
             match chooser.press(key) {

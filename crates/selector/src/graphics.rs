@@ -3,13 +3,16 @@
 
 //! Shared lifecycle for application sessions and the labwc graphics checks.
 
+use super::wayland;
 use std::fs::{self, DirBuilder, File};
-use std::io::{self, Error, Read, Result, Write};
+use std::io::{self, BufRead, BufReader, Error, Result};
 use std::os::unix::fs::{DirBuilderExt, FileTypeExt};
 use std::os::unix::net::UnixStream;
 use std::os::unix::process::ExitStatusExt;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, ExitStatus, Stdio};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, mpsc};
 use std::time::{Duration, Instant};
 
 /// The kernel's list of GPUs and their connectors.
@@ -96,32 +99,7 @@ fn compositor(session: &std::ffi::OsStr, has_render_node: bool) -> Command {
 pub const SOFTWARE: &str = "GPU failed so software rendering was used";
 
 /// Time for logind to take back the compositor's devices.
-const DEVICE_RELEASE: Duration = Duration::from_millis(400);
-
-/// Ask a Wayland compositor whether it offers a screen to its clients.
-fn offers_screen(socket: &Path) -> Result<bool> {
-    let mut server = UnixStream::connect(socket)?;
-    server.set_read_timeout(Some(LIMIT))?;
-    // Object 1 is the display. Request its registry as object 2 and a final reply as object 3.
-    // The second word of a message holds its length in bytes and its number.
-    for word in [1, 12 << 16 | 1, 2, 1, 12 << 16, 3u32] {
-        server.write_all(&word.to_ne_bytes())?;
-    }
-    let mut found = false;
-    loop {
-        let mut word = [[0; 4]; 2];
-        server.read_exact(word.as_flattened_mut())?;
-        let [object, length] = word.map(u32::from_ne_bytes);
-        let mut body = vec![0; (length >> 16).saturating_sub(8) as usize];
-        server.read_exact(&mut body)?;
-        match object {
-            // A global's number and the length of its name come before the name.
-            2 => found |= body.get(8..).is_some_and(|s| s.starts_with(b"wl_output\0")),
-            3 => return Ok(found),
-            _ => {}
-        }
-    }
-}
+pub const DEVICE_RELEASE: Duration = Duration::from_millis(400);
 
 /// Start labwc and wait until it can show something. The flag tells whether the GPU had to be
 /// left out.
@@ -142,7 +120,7 @@ fn start_labwc(labwc: &mut Command, dir: &Path, drm: &Path) -> Result<(Owned, bo
         // The kernel already knows the display, so labwc gets one second to add it.
         for wait in [0, 250, 750].map(Duration::from_millis) {
             std::thread::sleep(wait);
-            if !display_connected(drm) || offers_screen(&socket)? {
+            if !display_connected(drm) || wayland::offers_screen(&socket, LIMIT)? {
                 return Ok(compositor);
             }
         }
@@ -360,7 +338,6 @@ fn others(procs: &Path) -> Result<Vec<String>> {
         .collect())
 }
 
-/// How a session ended, for the selector's one-line notice.
 #[derive(Debug, PartialEq, Eq)]
 pub enum Ending {
     Closed,
@@ -368,28 +345,89 @@ pub enum Ending {
     CompositorStopped(ExitStatus),
 }
 
-impl Ending {
+/// How a session went, for the selector's one-line notice.
+#[derive(Debug, PartialEq, Eq)]
+pub struct Report {
+    pub ending: Ending,
+    /// The application had a window.
+    pub opened: bool,
+    /// The GPU was left out.
+    pub software: bool,
+    /// Another start without the GPU failed as well.
+    pub twice: bool,
+    /// What the application wrote last, which often tells why it failed
+    pub last: String,
+    /// How many of its helpers had to be stopped
+    stray: usize,
+}
+
+impl Report {
+    /// Whether it failed before a person could do anything with it
+    pub fn never_opened(&self) -> bool {
+        !self.opened && matches!(self.ending, Ending::Failed(_))
+    }
+
     pub fn describe(&self, name: &str) -> String {
-        match self {
-            Self::Closed => format!("{name} closed"),
-            Self::Failed(status) => format!("{name} stopped - {status}"),
-            Self::CompositorStopped(status) => {
+        let mut text = match self.ending {
+            Ending::Closed if self.opened => format!("{name} closed"),
+            Ending::Closed => format!("{name} ended without a window"),
+            Ending::Failed(status) => {
+                // Flatpak and shells add 128 to the number of a signal.
+                let code = status.code().unwrap_or_default();
+                let signal = status.signal().or((code > 128).then_some(code - 128));
+                let what = match signal {
+                    Some(signal) => format!("crashed (signal {signal})"),
+                    None => format!("stopped with error {code}"),
+                };
+                let opened = if self.opened { "" } else { "did not open, it " };
+                let twice = if self.twice {
+                    ", also without the graphics card"
+                } else {
+                    ""
+                };
+                format!("{name} {opened}{what}{twice}")
+            }
+            Ending::CompositorStopped(status) => {
                 format!("{name} ended - compositor stopped {status}")
             }
+        };
+        if self.software {
+            text += &format!(", {SOFTWARE}");
         }
+        if self.stray > 0 {
+            text += &format!(", {} leftover processes stopped", self.stray);
+        }
+        if self.ending != Ending::Closed && !self.last.is_empty() {
+            text += &format!(". Last message: {}", self.last);
+        }
+        text
     }
+}
+
+/// The last line that the programs behind this pipe write, once all of them have ended
+fn last_line(pipe: io::PipeReader) -> mpsc::Receiver<String> {
+    const LONGEST: usize = 120;
+    let (sender, receiver) = mpsc::channel();
+    std::thread::spawn(move || {
+        let mut last = String::new();
+        let mut line = Vec::new();
+        let mut pipe = BufReader::new(pipe);
+        while pipe.read_until(b'\n', &mut line).is_ok_and(|size| size > 0) {
+            let text = String::from_utf8_lossy(&line);
+            if !text.trim().is_empty() {
+                last = text.trim().chars().take(LONGEST).collect();
+            }
+            line.clear();
+        }
+        let _ = sender.send(last);
+    });
+    receiver
 }
 
 /// Run one application under a private labwc until either exits, then leave the scope
 /// holding only this process. The caller supplies a reviewed program. Its
 /// environment is replaced. Both start without a shell and with no inherited input.
-/// Returns the ending, the number of stopped helpers and whether the GPU was left out.
-pub fn session(
-    runtime: &Path,
-    home: &Path,
-    labwc: Command,
-    program: Command,
-) -> Result<(Ending, usize, bool)> {
+pub fn session(runtime: &Path, home: &Path, labwc: Command, program: Command) -> Result<Report> {
     let procs = scope_named(APP_SCOPE)?;
     session_in(&procs, Path::new(DRM), runtime, home, labwc, program)
 }
@@ -401,12 +439,13 @@ fn session_in(
     home: &Path,
     mut labwc: Command,
     mut program: Command,
-) -> Result<(Ending, usize, bool)> {
+) -> Result<Report> {
     if !others(procs)?.is_empty() {
         return Err(Error::other("application scope is not empty"));
     }
     let dir = runtime.join(format!("softwareos-app-{}", std::process::id()));
     DirBuilder::new().mode(0o700).create(&dir)?;
+    let opened = Arc::new(AtomicBool::new(false));
     let result = (|| {
         let _primary = claim(&dir)?;
         fs::write(
@@ -415,6 +454,13 @@ fn session_in(
         )?;
         labwc.arg("-C").arg(&dir);
         let (mut compositor, software) = start_labwc(&mut labwc, &dir, drm)?;
+        // This ends with labwc.
+        if let Ok(stream) = UnixStream::connect(dir.join("wayland-0")) {
+            let opened = Arc::clone(&opened);
+            std::thread::spawn(move || wayland::keep_windows(stream, &opened));
+        }
+        let (reader, writer) = io::pipe()?;
+        let last = last_line(reader);
         let child = program
             .env_clear()
             .env("HOME", home)
@@ -424,6 +470,8 @@ fn session_in(
             .env("QT_QPA_PLATFORM", "wayland")
             .env("GDK_BACKEND", "wayland")
             .env("NO_AT_BRIDGE", "1")
+            // Electron from before 2026 looks for X11 first without it.
+            .env("ELECTRON_OZONE_PLATFORM_HINT", "wayland")
             .env("PATH", "/usr/bin")
             .env("LANG", "C.UTF-8")
             // No application reaches the bus of the system. This is the bus that a sandbox gets
@@ -434,10 +482,12 @@ fn session_in(
             )
             .current_dir(home)
             .stdin(Stdio::null())
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
+            .stdout(writer.try_clone()?)
+            .stderr(writer)
             .spawn()?;
         println!("started {:?} pid={}", program.get_program(), child.id());
+        // It holds the pipe open as well.
+        drop(program);
         let mut app = Owned(child);
         // A person closes the application, so there is no deadline here.
         let ending = loop {
@@ -458,14 +508,21 @@ fn session_in(
         if compositor.0.try_wait()?.is_none() {
             compositor.stop()?;
         }
-        Ok((ending, software))
+        Ok((ending, software, last))
     })();
     // Direct children have been reaped. Try both cleanup steps even when
     // startup failed or the compositor exited unexpectedly.
     let helpers = stop_helpers(procs);
     let runtime = fs::remove_dir_all(&dir);
     match (result, helpers, runtime) {
-        (Ok((ending, software)), Ok(count), Ok(())) => Ok((ending, count, software)),
+        (Ok((ending, software, last)), Ok(stray), Ok(())) => Ok(Report {
+            ending,
+            opened: opened.load(Ordering::Relaxed),
+            software,
+            twice: false,
+            last: last.recv_timeout(DEVICE_RELEASE).unwrap_or_default(),
+            stray,
+        }),
         (Err(err), Ok(_), Ok(())) => Err(err),
         (session, helpers, runtime) => {
             let mut errors = Vec::new();
@@ -646,15 +703,18 @@ mod tests {
     #[test]
     fn a_closed_application_stops_its_compositor_and_cleans_up() -> Result<()> {
         let (base, procs) = sandbox("close")?;
-        let result = session_in(
+        let report = session_in(
             &procs,
             &base,
             &base,
             &base,
             fake_compositor("60"),
-            program("exit 0"),
+            program("echo one; echo two >&2; echo; exit 0"),
         )?;
-        assert_eq!(result, (Ending::Closed, 0, false));
+        assert_eq!(report.ending, Ending::Closed);
+        assert_eq!((report.software, report.stray), (false, 0));
+        assert_eq!(report.last, "two");
+        assert_eq!(report.describe("App"), "App ended without a window");
         assert_eq!(fs::read_dir(&base)?.count(), 1, "runtime directory removed");
         fs::remove_dir_all(base)
     }
@@ -709,23 +769,42 @@ time.sleep(60)",
     #[test]
     fn an_application_crash_is_reported_not_hidden() -> Result<()> {
         let (base, procs) = sandbox("crash")?;
-        let (ending, ..) = session_in(
-            &procs,
-            &base,
-            &base,
-            &base,
-            fake_compositor("60"),
-            program("kill -SEGV $$"),
-        )?;
-        assert!(matches!(ending, Ending::Failed(status) if status.signal() == Some(11)));
-        assert!(ending.describe("App").starts_with("App stopped"));
+        // Flatpak reports the signal of its application in its own exit status.
+        for script in ["echo no font; kill -SEGV $$", "echo no font; exit 139"] {
+            let mut report = session_in(
+                &procs,
+                &base,
+                &base,
+                &base,
+                fake_compositor("60"),
+                program(script),
+            )?;
+            assert!(report.never_opened());
+            assert_eq!(
+                report.describe("App"),
+                "App did not open, it crashed (signal 11). Last message: no font"
+            );
+            report.twice = true;
+            assert_eq!(
+                report.describe("App"),
+                "App did not open, it crashed (signal 11), also without the graphics card. Last message: no font"
+            );
+            report.twice = false;
+            report.opened = true;
+            assert!(!report.never_opened());
+            assert!(
+                report
+                    .describe("App")
+                    .starts_with("App crashed (signal 11)")
+            );
+        }
         fs::remove_dir_all(base)
     }
 
     #[test]
     fn a_compositor_crash_ends_the_application() -> Result<()> {
         let (base, procs) = sandbox("compositor")?;
-        let (ending, ..) = session_in(
+        let report = session_in(
             &procs,
             &base,
             &base,
@@ -733,7 +812,8 @@ time.sleep(60)",
             fake_compositor("0.5"),
             program("exec sleep 60"),
         )?;
-        assert!(matches!(ending, Ending::CompositorStopped(status) if status.success()));
+        assert!(matches!(report.ending, Ending::CompositorStopped(status) if status.success()));
+        assert!(!report.never_opened());
         fs::remove_dir_all(base)
     }
 
@@ -743,7 +823,7 @@ time.sleep(60)",
         let home = base.join("home");
         DirBuilder::new().mode(0o700).create(&home)?;
         let check = r#"test -z "$SECRET" && test "$PWD" = "$HOME" && test "$WAYLAND_DISPLAY" = wayland-0 && test -S "$XDG_RUNTIME_DIR/wayland-0" && test "$QT_QPA_PLATFORM" = wayland && test "$PATH" = /usr/bin && test "$DBUS_SYSTEM_BUS_ADDRESS" = "unix:path=$XDG_RUNTIME_DIR/bus" && test ! -t 0"#;
-        let (ending, ..) = session_in(
+        let report = session_in(
             &procs,
             &base,
             &base,
@@ -751,7 +831,7 @@ time.sleep(60)",
             fake_compositor("60"),
             program(check),
         )?;
-        assert_eq!(ending, Ending::Closed);
+        assert_eq!(report.ending, Ending::Closed);
         fs::remove_dir_all(base)
     }
 
@@ -782,8 +862,8 @@ time.sleep(60)",
         let (base, procs) = sandbox("no-gpu")?;
         let mut labwc = labwc_without_gpu(true);
         labwc.env("WLR_DRM_DEVICES", ":card1:card0");
-        let result = session_in(&procs, &base, &base, &base, labwc, program("exit 0"))?;
-        assert_eq!(result, (Ending::Closed, 0, true));
+        let report = session_in(&procs, &base, &base, &base, labwc, program("exit 0"))?;
+        assert_eq!((report.ending, report.software), (Ending::Closed, true));
         assert_eq!(
             fs::read_to_string(base.join("starts"))?,
             "gpu:card1:card0 pixman "
@@ -860,9 +940,11 @@ while True:
             let result = session_in(&procs, &drm, &base, &base, labwc, program("exit 0"));
             let seen = fs::read_to_string(base.join("starts"))?;
             fs::remove_dir_all(base)?;
-            let result = result.map_err(|error| error.to_string());
+            let result = result
+                .map(|report| (report.ending, report.software))
+                .map_err(|error| error.to_string());
             let wanted = expected
-                .map(|software| (Ending::Closed, 0, software))
+                .map(|software| (Ending::Closed, software))
                 .map_err(str::to_owned);
             assert_eq!(
                 (result, seen.as_str()),

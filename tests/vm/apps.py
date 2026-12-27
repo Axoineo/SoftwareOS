@@ -72,7 +72,8 @@ LONGEST_MENU = 20  # Entries to look at before giving up
 # has to match everywhere else.
 OCR_CONFUSIONS = str.maketrans({"w": "u", "j": "u", "m": "n"})
 # Any of these on screen means the selector or session reported a failure.
-FAILURES = ("not ready", "selection disabled", "graphics failed", "session failed")
+FAILURES = ("not ready", "selection disabled", "graphics failed", "session failed",
+            "did not open", "crashed (signal")
 
 
 def normalize(text):

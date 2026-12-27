@@ -153,7 +153,7 @@ impl<R: BufRead> Keys<R> {
         show()?;
         self.hurry(10)?;
         while self.start.elapsed() < Duration::from_secs(60) {
-            let key = self.next()?;
+            let key = self.wait()?;
             if key.is_some() {
                 self.hurry(0)?;
                 return Ok(key);
@@ -163,11 +163,11 @@ impl<R: BufRead> Keys<R> {
             }
         }
         self.hurry(0)?;
-        self.next()
+        self.wait()
     }
 
     /// Wait for a key. None means that the terminal is gone.
-    pub fn next(&mut self) -> io::Result<Option<Key>> {
+    pub fn wait(&mut self) -> io::Result<Option<Key>> {
         loop {
             if let Some((key, length)) = decode(&self.bytes) {
                 self.bytes.drain(..length);
@@ -194,7 +194,7 @@ impl<R: BufRead> Keys<R> {
         }
     }
 
-    /// Let `next` return None after this many tenths of a second without a key. With 0 it waits
+    /// Let `wait` return None after this many tenths of a second without a key. With 0 it waits
     /// for a key again.
     pub fn hurry(&self, tenths: u8) -> io::Result<()> {
         let count = if tenths == 0 { "1" } else { "0" };
@@ -694,7 +694,7 @@ mod tests {
 
     fn keys(bytes: &[u8]) -> Vec<Key> {
         let mut keys = Keys::new(bytes);
-        std::iter::from_fn(|| keys.next().unwrap()).collect()
+        std::iter::from_fn(|| keys.wait().unwrap()).collect()
     }
 
     #[test]
@@ -722,9 +722,9 @@ mod tests {
     #[test]
     fn a_sequence_can_arrive_in_two_pieces() {
         let mut keys = Keys::new(io::BufReader::with_capacity(3, &b"\x1b[6~q"[..]));
-        assert_eq!(keys.next().unwrap(), Some(Key::PageDown));
-        assert_eq!(keys.next().unwrap(), Some(Key::Char('q')));
-        assert_eq!(keys.next().unwrap(), None);
+        assert_eq!(keys.wait().unwrap(), Some(Key::PageDown));
+        assert_eq!(keys.wait().unwrap(), Some(Key::Char('q')));
+        assert_eq!(keys.wait().unwrap(), None);
     }
 
     #[test]

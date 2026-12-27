@@ -379,7 +379,7 @@ fn dialog(keys: &mut Keys<impl BufRead>, out: &mut impl Write) -> io::Result<()>
         }
         Command::new("/usr/bin/systemctl").arg("reboot").status()?;
         // systemd ends this program on the way.
-        while keys.next()?.is_some() {}
+        while keys.wait()?.is_some() {}
     }
     Ok(())
 }

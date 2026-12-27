@@ -478,7 +478,7 @@ impl<R: BufRead, W: Write> Session<'_, R, W> {
             match answer.recv_timeout(Duration::from_millis(50)) {
                 Ok(line) => lines.push(line),
                 Err(RecvTimeoutError::Timeout) => {
-                    if self.keys.next()? == Some(Key::Escape) && cancel {
+                    if self.keys.wait()? == Some(Key::Escape) && cancel {
                         return Ok(None);
                     }
                 }
@@ -599,7 +599,7 @@ impl<R: BufRead, W: Write> Session<'_, R, W> {
             if changed | logo::refresh() {
                 self.draw(screen)?;
             }
-            let act = match self.keys.next()? {
+            let act = match self.keys.wait()? {
                 Some(key) => screen.press(key),
                 None => {
                     changed = false;

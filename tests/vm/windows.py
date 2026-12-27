@@ -5,9 +5,9 @@
 
 Every application opens a second window with Ctrl+O. Alt+Tab must switch to the main window and
 back in at least one of them. The close button must close the second window alone. A window that
-hides itself must come back with a click on the empty screen. The main window must then maximize,
-move and change its size, and its own close button must end the session. The other runners use
-only the keyboard, so they passed while every button was dead on the H01 test PC.
+the application hides must come back by itself. The main window must then maximize, move and change
+its size, and its own close button must end the session. The other runners use only the keyboard,
+so they passed while every button was dead on the H01 test PC.
 """
 from pathlib import Path
 import re
@@ -80,14 +80,6 @@ def expect(monitor, folder, label, timeout, wanted):
         time.sleep(0.5)
 
 
-def expect_empty(monitor, folder):
-    for _ in range(20):
-        if look(monitor, folder) is None:
-            return print("Passed hidden", flush=True)
-        time.sleep(0.5)
-    raise TimeoutError(f"the window never went away, see {folder}/screen.ppm")
-
-
 def send(monitor, *events):
     apps.selector.request(monitor, "input-send-event", events=list(events))
     time.sleep(0.1)
@@ -153,9 +145,7 @@ def exercise(guest, folder, app_id, name, timeout):
     expect(monitor, folder, "second window closed", 20, lambda bar: bar == main)
 
     guest.look(f"{app_id} hidden", "hide")
-    expect_empty(monitor, folder)
-    click(monitor, display, display[0] // 2, display[1] // 2)
-    expect(monitor, folder, "back after a click", 20, lambda bar: bar == main)
+    expect(monitor, folder, "back by itself", 20, lambda bar: bar == main)
 
     click(monitor, display, *title(main), times=2)
     other = expect(monitor, folder, "double click", 20, lambda bar: bar.width != main.width)
