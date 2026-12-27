@@ -436,6 +436,7 @@ def whole(pc):
         without_software(guest)
         state = guest.look("first")
         is_sound(state, disk)
+        expect(state, starts=1)
         if state["firmware"][0][1] != "SoftwareOS":
             raise RuntimeError(f"the firmware prefers {state['firmware'][0]}")
         expect(guest.look("saved", "save note words"), documents={"note": "words"})
@@ -454,7 +455,11 @@ def whole(pc):
         without_software(guest)
         state = guest.look("second")
         is_sound(state, disk)
-        expect(state, documents={"note": "words"}, machine=pc.machine)
+        expect(state, documents={"note": "words"}, machine=pc.machine, starts=2)
+        # Nobody gets past the password when the start screen has ended.
+        guest.look("left", "leave")
+        sign_in(guest, pc.secret)
+        without_software(guest)
         off(guest)
 
     pc.start("second", second)
@@ -709,7 +714,7 @@ def refusals(pc):
     pc.refuses(damaged("home", lambda: disk.write(START["home"] * MIB, bytes(8192))),
                "a system service failed", "/home", "restart", *AGAIN, keys=["ret"])
     pc.refuses(damaged("password", no_password),
-               "a system service failed", "sign in to softwareos", "restart", *AGAIN, keys=["ret"])
+               "a system service failed", "(sign in to", "restart", *AGAIN, keys=["ret"])
     damaged("home-again", lambda: disk.write(START["home"] * MIB, bytes(8192)))
     if disk.fsck("home", "-y", "-b", "32768", "-B", "4096") != 1 or disk.note() != "words":
         raise RuntimeError("the usual repair of ext4 does not bring the files back")

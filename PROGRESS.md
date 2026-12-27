@@ -815,3 +815,18 @@ Blender, Wireshark and GIMP from Flathub ran in a SoftwareOS guest and on the te
 - **Test PC** — In the [run](docs/hardware/h01-2026-12-27.md) of 27 December GIMP and GNOME Calculator were loaded from Flathub at 1.3 MB/s and worked. The graphics check reported a failure, most likely because its window was closed by hand. A guest gives the same words after such a click. The check now accepts it.
 
 **Gaps** — One PC and two applications. The message for a wrong password has not been seen again. There is no sound, no update of installed software and no list on an installed disk yet. See the [handoff](docs/handoffs/C02-software.md).
+
+## I02 · Installation on a disk · Opus
+
+**27 December 2026** on `i02/installed-software` from `5357657`. Everything ran on virtual disks. No second person has reviewed this.
+
+- **Installation** — [ADR 0016](docs/adr/0016.md) replaces the former disk builder, installer and login. A person installs from the start screen of the stick, and the disk gets the same system bit by bit. Installing again keeps the files. The seven cases of the [installer test](tests/vm/installer.py) damage, cut, exchange and repair virtual disks.
+- **Inventory** — The builder and the image audit now compare every file with its package, and the installer test compares the disk with the stick. This found 13 damaged driver files in the public images of 27 December, which no earlier test had noticed. The [builder](docs/adr/0012.md) no longer uses the option that caused it.
+- **Size, performance and recovery** — See the [record](docs/installation/deployment-record.md), the [performance run](docs/installation/performance-run.md) and the [matrix](docs/installation/recovery-matrix.md).
+- **Sound and a terminal** — [ADR 0017](docs/adr/0017.md). Sound runs only while something needs it, with a screen for the output and the volume. `T` opens a terminal.
+- **From the test PC** — The [reported problems](docs/hardware/h01-2026-12-27.md#reported-afterwards) with their causes. An application that cannot open gets a second start without the graphics card and a reason in words, and a hidden window comes back by itself.
+- **Real applications** — Ten applications from Flathub opened in guests, Firefox, Brave and LibreOffice among them.
+
+@PROGRESS@
+
+**Gaps** — No real disk has been written, and the first one needs the maintainer's approval. Nothing of this has run on the test PC yet. Why Firefox did not open there and why the PC once stayed on is not known. See the [handoff](docs/handoffs/I02-installation.md).

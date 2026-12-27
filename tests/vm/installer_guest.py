@@ -71,6 +71,7 @@ def look():
         "password": password.read_text().count("\n") if password.exists() else 0,
         "mode": stat.filemode(password.stat().st_mode) if password.exists() else "",
         "log": sorted(path.name for path in journal.iterdir()) if journal.exists() else [],
+        "starts": len(json.loads(output("journalctl", "--list-boots", "--output=json"))),
         "version": next(line.split("=")[1] for line in
                         Path("/etc/os-release").read_text().splitlines()
                         if line.startswith("IMAGE_VERSION=")),
@@ -102,6 +103,9 @@ def answer(command, *words):
     elif command == "next":
         # What a person does in the boot menu of a PC: start this entry once
         variable("BootNext").write_bytes(struct.pack("<IH", 7, int(words[0], 16)))
+    elif command == "leave":
+        # As if the start screen and everything of the person had ended
+        output("loginctl", "terminate-user", str(PERSON))
     elif command == "preferences":
         return preferences(*words)
     os.sync()
