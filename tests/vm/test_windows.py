@@ -46,6 +46,12 @@ class WindowRules(unittest.TestCase):
             with self.subTest(place=place):
                 self.assertEqual(self.mouse.get((*place, "Press")), ["Focus", "Raise"])
 
+    def test_a_click_on_the_empty_screen_brings_a_hidden_window_back(self):
+        self.assertEqual(self.mouse.get(("Desktop", "Left", "Press")), ["ForEach"])
+        found = self.config.find(".//context[@name='Desktop']//action[@name='ForEach']")
+        self.assertEqual(found.find("query").attrib, {"iconified": "yes"})
+        self.assertEqual([action.get("name") for action in found.find("then")], ["Focus", "Raise"])
+
     def test_every_button_on_the_title_bar_works(self):
         shown = self.config.findtext("theme/titlebar/layout").replace(":", ",").split(",")
         self.assertEqual(shown, ["icon", "max", "close"])
@@ -62,8 +68,8 @@ class WindowRules(unittest.TestCase):
     def test_nothing_starts_a_program_or_ends_the_session(self):
         self.assertIsNone(self.config.find(".//default"), "labwc's defaults open menus")
         used = {action.get("name") for action in self.config.iter("action")}
-        self.assertLessEqual(used, {"Close", "Focus", "Move", "NextWindow", "PreviousWindow",
-                                    "Raise", "Resize", "ToggleMaximize"})
+        self.assertLessEqual(used, {"Close", "Focus", "ForEach", "Move", "NextWindow",
+                                    "PreviousWindow", "Raise", "Resize", "ToggleMaximize"})
 
 
 class TitleBar(unittest.TestCase):

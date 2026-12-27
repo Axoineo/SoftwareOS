@@ -26,6 +26,16 @@ SPDX-License-Identifier: GPL-3.0-or-later
       <mousebind button="Middle" action="Press"><action name="Focus" /><action name="Raise" /></mousebind>
       <mousebind button="Right" action="Press"><action name="Focus" /><action name="Raise" /></mousebind>
     </context>
+    <context name="Desktop">
+      <!-- An application can still hide its window with a button of its own. A click on the empty
+           screen brings it back. -->
+      <mousebind button="Left" action="Press">
+        <action name="ForEach">
+          <query iconified="yes" />
+          <then><action name="Focus" /><action name="Raise" /></then>
+        </action>
+      </mousebind>
+    </context>
     <context name="TitleBar">
       <mousebind button="Left" action="Press"><action name="Focus" /><action name="Raise" /></mousebind>
     </context>

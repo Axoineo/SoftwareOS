@@ -72,7 +72,6 @@ Both images come from the same lock and have Mesa's Vulkan drivers. The public o
 
 ## Next
 
-1. The [findings of the run on the test PC](../hardware/h01-2026-12-27.md#findings): the graphics check calls a window that a person closed a failure, and an application with its own title bar can hide its window.
-2. The message for a wrong password with a real router, at the next run on a PC.
-3. Updates of installed applications, with ticket F01.
-4. Sound, with a review of its own.
+1. The message for a wrong password with a real router, at the next run on a PC.
+2. Updates of installed applications, with ticket F01.
+3. Sound, with a review of its own.

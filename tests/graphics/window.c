@@ -23,7 +23,9 @@ int main(void) {
     GtkWidget *window = gtk_window_new(GTK_WINDOW_TOPLEVEL);
     gtk_window_set_title(GTK_WINDOW(window), "SoftwareOS graphics check");
     gtk_window_set_default_size(GTK_WINDOW(window), 420, 180);
-    gtk_container_add(GTK_CONTAINER(window), gtk_label_new("SoftwareOS test window"));
+    gtk_container_add(GTK_CONTAINER(window),
+                      gtk_label_new("The graphics check is running.\n"
+                                    "This window closes by itself."));
     g_signal_connect(window, "destroy", G_CALLBACK(gtk_main_quit), NULL);
     gtk_widget_show_all(window);
     g_signal_connect(gtk_widget_get_frame_clock(window), "after-paint",

@@ -14,6 +14,7 @@ mod flathub;
 #[path = "../graphics.rs"]
 mod graphics;
 
+use std::fs;
 use std::io::{Error, Result};
 use std::path::Path;
 use std::process::Command;
@@ -58,6 +59,22 @@ const REFUSED: [&str; 14] = [
     "--no-talk-name=org.freedesktop.Flatpak",
 ];
 
+/// Most applications with the GNOME look draw their own title bar. It gets the buttons of
+/// SoftwareOS's own, because a minimized window looks lost without a taskbar.
+const TITLE_BAR: &str = "[Settings]\ngtk-decoration-layout=icon:maximize,close\n";
+
+/// Write this setting before the first start of an application. Later its folder belongs to the
+/// application, so nothing is followed or replaced there.
+fn title_bar(home: &Path, id: &str) -> Result<()> {
+    let own = home.join(".var/app").join(id);
+    if own.symlink_metadata().is_ok() {
+        return Ok(());
+    }
+    let settings = own.join("config/gtk-4.0");
+    fs::create_dir_all(&settings)?;
+    fs::write(settings.join("settings.ini"), TITLE_BAR)
+}
+
 /// Start an installed application with a message bus of its own.
 fn sandbox(id: &str) -> Command {
     let mut command = Command::new("/usr/bin/dbus-run-session");
@@ -84,6 +101,7 @@ fn application(id: &str) -> Result<(String, Command)> {
         let installed = flathub::Store::new(Path::new(HOME)).installed()?;
         let app = installed.into_iter().find(|app| app.id == id);
         let app = app.ok_or_else(|| Error::other("application is not installed"))?;
+        title_bar(Path::new(HOME), id)?;
         return Ok((app.name, sandbox(id)));
     }
     let entry = softwareos_catalog::load()?
@@ -119,4 +137,27 @@ fn main() -> Result<()> {
     }
     println!("{notice}");
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_title_bar_is_set_once_before_the_first_start() {
+        let home = std::env::temp_dir().join(format!("softwareos-title-{}", std::process::id()));
+        let own = home.join(".var/app/org.example.Draw");
+        let settings = own.join("config/gtk-4.0/settings.ini");
+        title_bar(&home, "org.example.Draw").unwrap();
+        assert_eq!(fs::read_to_string(&settings).unwrap(), TITLE_BAR);
+        // A person's own choice stays, and a link of the application leads nowhere.
+        fs::remove_file(&settings).unwrap();
+        title_bar(&home, "org.example.Draw").unwrap();
+        assert!(!settings.exists());
+        fs::remove_dir_all(&own).unwrap();
+        std::os::unix::fs::symlink(&home, &own).unwrap();
+        title_bar(&home, "org.example.Draw").unwrap();
+        assert!(!home.join("config").exists());
+        fs::remove_dir_all(home).unwrap();
+    }
 }

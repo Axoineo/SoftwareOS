@@ -190,6 +190,18 @@ impl Owned {
         Ok(())
     }
 
+    /// Wait this long. Returns early, and true, if the program ends before.
+    fn ends_within(&mut self, time: Duration) -> Result<bool> {
+        let deadline = Instant::now() + time;
+        while self.0.try_wait()?.is_none() {
+            if Instant::now() >= deadline {
+                return Ok(false);
+            }
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        Ok(true)
+    }
+
     fn stop(&mut self) -> Result<ExitStatus> {
         let sent = Command::new("/usr/bin/kill")
             .args(["-TERM", &self.0.id().to_string()])
@@ -280,13 +292,15 @@ fn trial(
         Ok(_) => return Err(Error::other("duplicate accepted")),
     }
     println!("duplicate denied");
-    std::thread::sleep(delay);
+    let closed = window.ends_within(delay)?;
     compositor.running()?;
-    window.running()?;
-    match case {
-        Case::Close => fs::write(dir.join("close"), [])?,
-        Case::KillWindow => window.0.kill()?,
-        Case::KillCompositor => compositor.0.kill()?,
+    match (case, closed) {
+        // A person closed the window before the check did, which is the same for labwc.
+        (Case::Close, true) => {}
+        (_, true) => window.running()?,
+        (Case::Close, false) => fs::write(dir.join("close"), [])?,
+        (Case::KillWindow, false) => window.0.kill()?,
+        (Case::KillCompositor, false) => compositor.0.kill()?,
     }
     if matches!(case, Case::KillCompositor) {
         if compositor.exit()?.signal() != Some(9) {
@@ -956,6 +970,34 @@ while True:
             fs::remove_dir_all(base)?;
         }
         Ok(())
+    }
+
+    #[test]
+    fn a_person_may_close_the_window_of_the_graphics_check() -> Result<()> {
+        let (base, _) = sandbox("by-hand")?;
+        let closes = |name: &str, case, script| {
+            let dir = base.join(name);
+            DirBuilder::new().mode(0o700).create(&dir)?;
+            let mut labwc = labwc_without_gpu(true);
+            labwc.env("WLR_RENDERER", "pixman");
+            trial(&dir, &base, case, LIMIT, (labwc, program(script)))
+        };
+        let started = Instant::now();
+        assert!(!closes(
+            "closed",
+            Case::Close,
+            "touch painted; exec sleep 0.2"
+        )?);
+        // A window that ends in any other way, or that the check wanted to end itself, still fails.
+        for (name, case, script) in [
+            ("crashed", Case::Close, "touch painted; sleep 0.2; exit 3"),
+            ("gone", Case::KillWindow, "touch painted; exec sleep 0.2"),
+        ] {
+            let error = closes(name, case, script).unwrap_err().to_string();
+            assert!(error.contains("exit"), "{error}");
+        }
+        assert!(started.elapsed() < LIMIT);
+        fs::remove_dir_all(base)
     }
 
     #[test]
