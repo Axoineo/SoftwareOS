@@ -32,10 +32,10 @@ At the first start users connect to the internet and choose their software from 
 | --- | --- |
 | ![The start picture: HP's logo, a loading circle and the SoftwareOS logo on black](docs/images/start.png) | ![The network page lists Ethernet and a Wi-Fi network with a lock](docs/images/network.png) |
 | **Start.** The PC maker's logo comes from the PC's own firmware. | **Network.** Nothing connects before you choose it. |
-| ![The list of software with a search, versions, download sizes and the choice of GIMP and Inkscape](docs/images/software.png) | ![The start screen lists GIMP, Blender and Wireshark and names its keys below](docs/images/start-screen.png) |
+| ![The list of software with a search, versions, download sizes and the choice of GIMP and Inkscape](docs/images/software.png) | ![The start screen lists GIMP, Blender, Firefox and LibreOffice and names its keys below](docs/images/start-screen.png) |
 | **Software.** Choose from what can run. Everything comes from Flathub. | **Start screen.** Choose an application and press Enter. |
 
-The development image of 26 December 2026 in a virtual machine, with the firmware logo of the HP test PC. HP does not make, support or endorse SoftwareOS.
+Development images of 26 and 27 December 2026 in a virtual machine, with the firmware logo of the HP test PC. HP does not make, support or endorse SoftwareOS.
 
 ## Design
 

@@ -40,7 +40,7 @@ The maintainer saw that keys in two rows touched each other. They now have a sma
 
 ## Real applications from Flathub
 
-13 applications were loaded to a private disk. In guests Firefox, Brave, Telegram, Obsidian, mpv, Kate, Okular, LibreOffice, Web and Text Editor opened from the start screen and closed. On a busy computer Text Editor needed more than 9 seconds the first time. These guests have no graphics card, so they say nothing about the `nouveau` driver of the test PC.
+13 applications were loaded to a private disk. In guests Firefox, Brave, Telegram, Obsidian, mpv, Kate, Okular, LibreOffice, Web and Text Editor opened from the start screen and closed. On a busy computer Text Editor needed more than 9 seconds the first time. These guests have no graphics card, so they say nothing about the `nouveau` driver of the test PC. Twelve real applications were also removed again, and the start screen no longer offered them.
 
 In Flathub's list of 26 December the rules block ten terminals, Konsole, foot and Ptyxis among them, and name `T` as the way to a terminal. 2,563 of 3,477 applications can be chosen.
 
