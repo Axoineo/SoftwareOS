@@ -462,7 +462,11 @@ class CommandTests(unittest.TestCase):
             'format!("/usr/bin/{program}"',
             # The terminal without the variable that hides the system's bus, and two for the sound
             '"/usr/bin/env"', '"/usr/bin/pw-play"', '"/usr/bin/wpctl"',
+            # The installer asks it which device the start has used.
+            '"/usr/bin/losetup"',
             *network})
+        self.assertEqual([name for name, args in found.items() if '"/usr/bin/losetup"' in args],
+                         ["setup.rs"])
         # Only the network helper controls services and cards. It takes six fixed requests. The
         # installer restarts the PC at its end, and the start screen stops the person's own
         # services for sound.
