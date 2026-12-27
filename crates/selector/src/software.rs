@@ -785,7 +785,7 @@ fn heading(width: usize) -> String {
 
 pub fn bytes(count: u64) -> String {
     match count as f64 / 1e6 {
-        0.0 => "0 MB".into(),
+        tiny if tiny < 0.9995 => format!("{:.0} kB", tiny * 1e3),
         small if small < 9.95 => format!("{small:.1} MB"),
         medium if medium < 999.5 => format!("{medium:.0} MB"),
         large => format!("{:.1} GB", large / 1e3),
@@ -1324,12 +1324,15 @@ mod tests {
         let sizes = [
             0,
             400_000,
+            999_600,
             9_960_000,
             808_600_000,
             999_700_000,
             2_249_000_000,
         ];
-        let text = ["0 MB", "0.4 MB", "10 MB", "809 MB", "1.0 GB", "2.2 GB"];
+        let text = [
+            "0 kB", "400 kB", "1.0 MB", "10 MB", "809 MB", "1.0 GB", "2.2 GB",
+        ];
         assert_eq!(sizes.map(bytes), text);
     }
 }
