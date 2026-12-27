@@ -168,6 +168,15 @@ class DiskTests(unittest.TestCase):
             with self.subTest(name=name), self.assertRaises(ValueError):
                 apps.present(None, name)
 
+    def test_an_installed_disk_keeps_the_files_in_its_home_partition(self):
+        self.assertEqual(apps.place("disk.raw?offset=512", "/home/live/a.bin"),
+                         ("disk.raw?offset=512", "/live/a.bin"))
+        self.assertEqual(apps.place(Path("/x/overlay.img"), "/home/live/a.bin"),
+                         ("/x/overlay.img", f"/{apps.UPPER}/home/live/a.bin"))
+        for name in ("/srv/a.bin", "/home/../a.bin"):
+            with self.subTest(name=name), self.assertRaises(ValueError):
+                apps.place("disk.raw?offset=512", name)
+
     def test_unreadable_overlay_is_not_a_missing_output(self):
         with patch.object(subprocess, "run", return_value=subprocess.CompletedProcess(
                 [], 0, stdout="", stderr="bad superblock")):

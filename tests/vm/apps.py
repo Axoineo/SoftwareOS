@@ -196,10 +196,22 @@ def overlay_path(guest):
     return f"/{UPPER}{guest}"
 
 
+def place(disk, guest):
+    """Where debugfs finds a file of the guest: the image and the path in it. A string is the home
+    partition of an installed disk, `file?offset=bytes`. Everything else is the overlay disk."""
+    path = overlay_path(guest)
+    if isinstance(disk, str):
+        if not guest.startswith("/home/"):
+            raise ValueError(f"{guest} is not in the home partition")
+        return disk, guest.removeprefix("/home")
+    return str(disk.resolve()), path
+
+
 def present(disk, guest):
     """Check for a previous output. debugfs can exit zero even on a broken disk."""
-    path = overlay_path(guest)
-    result = subprocess.run(["debugfs", "-R", f"stat {path}", str(disk)],
+    overlay_path(guest)
+    image, path = place(disk, guest)
+    result = subprocess.run(["debugfs", "-R", f"stat {path}", image],
                             env=dict(os.environ, LC_ALL="C"), capture_output=True,
                             check=True, text=True, timeout=15)
     if result.stdout.startswith("Inode:"):
@@ -214,12 +226,12 @@ def read_back(disk, folder, guest, verify, timeout):
 
     Writeback can lag behind the application, so retry until verify stops raising.
     """
-    path = overlay_path(guest)
+    image, path = place(disk, guest)
     target = folder / Path(guest).name
     deadline = time.monotonic() + timeout
     while True:
         target.unlink(missing_ok=True)
-        subprocess.run(["debugfs", "-R", f"dump {path} {target.name}", str(disk.resolve())],
+        subprocess.run(["debugfs", "-R", f"dump {path} {target.name}", image],
                        cwd=folder, check=True, capture_output=True, timeout=15)
         try:
             return verify(target.read_bytes())
@@ -332,6 +344,18 @@ class Guest:
         """Wait for a text on the console. The helper reads it there, so no letter gets lost."""
         screen(self.monitor, self.folder, label, texts, timeout, reject,
                read=lambda *_: self.text(), pause=0.2)
+
+    def welcome(self, timeout=60):
+        """The first page of an image without software. Installing on a disk is the other choice."""
+        self.sees("welcome", "> try softwareos", "install on a disk", timeout=timeout)
+        self.press("ret")
+
+    def starts(self, timeout=60):
+        """From the first page to the start screen, without a network and without software"""
+        self.welcome(timeout)
+        self.sees("network", "continue without software")
+        self.press("esc")
+        self.sees("start", "no software is installed yet")
 
     def loses(self, label, word, *texts):
         """Wait until a word has left the screen, which still shows the others."""

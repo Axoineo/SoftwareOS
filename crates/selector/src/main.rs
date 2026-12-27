@@ -215,7 +215,7 @@ fn graphics_check() -> io::Result<String> {
 /// Start a confirmed application and return after its end. The session program checks the ID again.
 fn app_session(id: &str, name: &str) -> String {
     let program = "/usr/bin/softwareos-session";
-    match in_scope(&["--unit=softwareos-app.scope", program, id]) {
+    match sound::during(|| in_scope(&["--unit=softwareos-app.scope", program, id])) {
         Ok(result) if result.status.success() => last_lines(&result.stdout, 1),
         Ok(result) => format!("{name} session failed - {}", last_lines(&result.stderr, 2)),
         Err(error) => format!("{name} session failed - {error}"),
@@ -295,11 +295,10 @@ fn main() -> io::Result<()> {
                 Err(error) => format!("Hardware report failed - {error}"),
             };
         } else if letter == 's' && sound::available() {
-            notice = match sound::show(&mut keys, &mut out) {
+            notice = match sound::during(|| sound::show(&mut keys, &mut out)) {
                 Ok(()) => "Sound closed".into(),
                 Err(error) => format!("Sound failed - {error}"),
             };
-            sound::stop();
         } else if letter == 't' {
             notice = app_session("terminal", "Terminal");
         } else if letter == 'g' && supervisor.is_ready() {

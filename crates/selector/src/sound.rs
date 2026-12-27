@@ -9,19 +9,40 @@ use std::fs;
 use std::io::{self, BufRead, Error, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
-use std::thread::sleep;
+use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::thread::{sleep, spawn};
 use std::time::Duration;
 
 pub fn available() -> bool {
     Path::new("/usr/bin/wpctl").exists()
 }
 
-/// Stop what the last application has started. systemd still listens for the next one.
-pub fn stop() {
-    let _ = Command::new("/usr/bin/systemctl")
-        .args(["--user", "--no-warn", "stop", "pipewire.service"])
-        .stdin(Stdio::null())
-        .output();
+/// WirePlumber writes a new volume into the person's folder one second after the change.
+const SAVED: Duration = Duration::from_millis(1500);
+
+/// How often something that can play sound was started
+fn uses() -> MutexGuard<'static, u64> {
+    static USES: Mutex<u64> = Mutex::new(0);
+    USES.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// Run something that can play sound, and stop the services soon after it, unless the next one
+/// has started by then. systemd still listens for that one.
+pub fn during<T>(work: impl FnOnce() -> T) -> T {
+    *uses() += 1;
+    let result = work();
+    let seen = *uses();
+    spawn(move || {
+        sleep(SAVED);
+        let uses = uses();
+        if *uses == seen {
+            let _ = Command::new("/usr/bin/systemctl")
+                .args(["--user", "--no-warn", "stop", "pipewire.service"])
+                .stdin(Stdio::null())
+                .output();
+        }
+    });
+    result
 }
 
 #[derive(Debug, PartialEq, Eq)]

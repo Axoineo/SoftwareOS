@@ -18,6 +18,7 @@ logind no
 outside no
 portal yes
 manager no
+sound yes
 """
 
 
@@ -35,11 +36,12 @@ class SoftwarePolicyTests(unittest.TestCase):
         for old, new, text in [
             (" Videos", "", "the folder Videos"),
             (" Videos", " Videos Private", "the folder Private"),
-            (" dri", " dri snd kvm", "the device snd, the device kvm"),
+            (" dri", " dri input kvm", "the device input, the device kvm"),
             ("logind no", "logind yes", "logind: .'yes'."),
             ("outside no", "outside yes", "outside: .'yes'."),
             ("manager no", "manager yes", "manager: .'yes'."),
             ("portal yes", "portal no", "portal: .'no'."),
+            ("sound yes", "sound no", "sound: .'no'."),
             ("LANG en_US.UTF-8", "LANG C.UTF-8", "LANG: .'C.UTF-8'."),
             ("DISPLAY", "DISPLAY :0", "DISPLAY: .':0'."),
         ]:

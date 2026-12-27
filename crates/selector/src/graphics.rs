@@ -466,6 +466,8 @@ fn session_in(
         let child = program
             .env_clear()
             .env("HOME", home)
+            .env("USER", "live")
+            .env("LOGNAME", "live")
             .env("XDG_RUNTIME_DIR", &dir)
             .env("WAYLAND_DISPLAY", "wayland-0")
             .env("XDG_SESSION_TYPE", "wayland")
@@ -829,7 +831,7 @@ time.sleep(60)",
         let (base, procs) = sandbox("env")?;
         let home = base.join("home");
         DirBuilder::new().mode(0o700).create(&home)?;
-        let check = r#"test -z "$SECRET" && test "$PWD" = "$HOME" && test "$WAYLAND_DISPLAY" = wayland-0 && test -S "$XDG_RUNTIME_DIR/wayland-0" && test "$QT_QPA_PLATFORM" = wayland && test "$PATH" = /usr/bin && test "$DBUS_SYSTEM_BUS_ADDRESS" = "unix:path=$XDG_RUNTIME_DIR/bus" && test ! -t 0"#;
+        let check = r#"test -z "$SECRET" && test "$PWD" = "$HOME" && test "$USER" = live && test "$WAYLAND_DISPLAY" = wayland-0 && test -S "$XDG_RUNTIME_DIR/wayland-0" && test "$QT_QPA_PLATFORM" = wayland && test "$PATH" = /usr/bin && test "$DBUS_SYSTEM_BUS_ADDRESS" = "unix:path=$XDG_RUNTIME_DIR/bus" && test ! -t 0"#;
         let report = session_in(
             &procs,
             &base,

@@ -21,11 +21,12 @@ LABEL = "SOFTWAREOSC02"
 THIS_PC = "10.0.2.2"  # What QEMU calls the computer around the guest
 FOLDERS = ["Documents", "Downloads", "Music", "Pictures", "Videos"]
 OWN = {"cache", "config", "data"}  # Folders of the application itself
-# What every sandbox of Flatpak has, and what belongs to the graphics card
+# What every sandbox of Flatpak has, and what belongs to the graphics card and to sound
 DEVICES = {"console", "core", "fd", "full", "null", "ptmx", "pts", "random", "shm", "stderr",
-           "stdin", "stdout", "tty", "urandom", "zero"} | {"dri", "udmabuf"}
-# Programs outside the sandbox: only the portal, which puts parts of it into a smaller one
-OUTSIDE = {"logind": "no", "manager": "no", "outside": "no", "portal": "yes"}
+           "stdin", "stdout", "tty", "urandom", "zero"} | {"dri", "udmabuf", "snd"}
+# Programs outside the sandbox: only the portal, which puts parts of it into a smaller one, and
+# the sound service
+OUTSIDE = {"logind": "no", "manager": "no", "outside": "no", "portal": "yes", "sound": "yes"}
 LIBRARIES = [flathub.PLATFORM, f"{flathub.PLATFORM}.GL.default"]
 # The goal of BENCHMARKS.md for the start screen
 LIMIT_MIB = 200
@@ -102,7 +103,8 @@ def observed(server, steps):
         server.heal()
         guest = Guest(monitor, folder, server)
         try:
-            guest.sees("network", "not connected", "ethernet", timeout=timeout)
+            guest.welcome(timeout)
+            guest.sees("network", "not connected", "ethernet")
             return steps(guest) or {}
         except (RuntimeError, TimeoutError):
             guest.look("failed")
@@ -222,6 +224,7 @@ def later(guest):
         raise RuntimeError("a file that an application saved is gone")
     # Without software the next start asks again.
     guest.look("empty-start", "restart")
+    guest.welcome()
     guest.opens_list()
 
 

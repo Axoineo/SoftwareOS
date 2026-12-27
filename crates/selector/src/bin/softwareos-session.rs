@@ -8,7 +8,7 @@
 //! The ID "terminal" is the terminal of the image.
 #![forbid(unsafe_code)]
 
-use softwareos_selector::{flathub, graphics, sound};
+use softwareos_selector::{flathub, graphics};
 use std::fs;
 use std::io::{Error, Result};
 use std::path::Path;
@@ -95,10 +95,12 @@ fn sandbox(id: &str, graphics_card: bool) -> Command {
 
 /// The terminal has the rights of the person's account and no sandbox. In contrast to an
 /// application it reaches the bus of the system, for commands such as `systemctl status`.
+/// The account's own shell is the start screen, so the terminal names another one.
 fn terminal() -> Command {
     let mut command = Command::new("/usr/bin/env");
     command.args([
         "--unset=DBUS_SYSTEM_BUS_ADDRESS",
+        "SHELL=/usr/bin/bash",
         "/usr/bin/foot",
         "--config=/usr/share/softwareos/terminal.ini",
     ]);
@@ -156,13 +158,18 @@ fn main() -> Result<()> {
         }
     }
     println!("{}", report.describe(&name));
-    sound::stop();
     Ok(())
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_terminal_does_not_open_the_start_screen_again() {
+        let command = terminal();
+        assert!(command.get_args().any(|word| word == "SHELL=/usr/bin/bash"));
+    }
 
     #[test]
     fn the_title_bar_is_set_once_before_the_first_start() {
