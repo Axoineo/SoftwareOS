@@ -41,7 +41,18 @@ A system could grow to five times its size before it no longer fits its partitio
 
 The installed files are compared with those of the live system in two steps. The [image audit](../../tests/build/inspect_iso.py) compares every file of the live system with the checksum in its package. The [installer test](../../tests/vm/installer.py) then reads the system and the boot file back from the disk and compares them with the stick, bit by bit, before the first start and after use.
 
-@RESULTS@
+Both images come from the same lock and from commit `c5d1c10`. The public one is `66649945…` with 948 MB, and the private test image `24f68a28…` has 3,382 MB. Later commits change only tests and documents.
+
+| Case | Result | What it shows |
+| --- | --- | --- |
+| Image audit | Passed for both images | Every file of the live system is the file of its package |
+| `whole` | Passed, `run-am2vkilt` | From an empty disk to daily use, with another name for the stick in between. The other disks stay as they are. |
+| `software` | Passed, `run-4lpn5jcc` | Software, its order and its settings survive a restart and a second installation |
+| `keep` | Passed, `run-587pfdml` | A damaged system is installed again and the files stay |
+| `cut` | Passed, `run-9fw7yvok` | The power goes while the system is copied. The disk does not start, its files are safe, and the next installation repairs it. |
+| `two` | Passed, `run-rx58r5_0` | Two disks with SoftwareOS in one PC stay apart |
+| `places` | Passed, `run-91_r7fli` | A SATA disk with old files, and a USB disk that starts in a second PC |
+| `refusals` | Passed, `run-lkq6tjox` | Damage to each part is named on the screen or repaired |
 
 ## When an image counts as good for a disk
 
@@ -50,7 +61,7 @@ The installed files are compared with those of the live system in two steps. The
 3. The revision is merged.
 4. Somebody other than its builder has looked at the results.
 
-@VERDICT@
+The pair of 27 December meets the first two conditions. The third is met once this work is merged. The fourth is open: nobody but Opus, who built the images, has looked at the results. Until then the image counts as good for virtual disks and for a disk that may be lost, and not for a disk with somebody's data.
 
 ## Repeat it
 

@@ -24,7 +24,23 @@ D01's disk builder, D02's worker, D03's login and their tests are gone, because 
 
 ## Evidence
 
-@EVIDENCE@
+Both images come from the same lock and from commit `c5d1c10`. The public one is `66649945…` with 948 MB, and the private test image `24f68a28…` has 3,382 MB. Later commits change only tests and documents. All guests used KVM. Logs are in the worktree's private `out/i02/log/final/`.
+
+| Check | Result |
+| --- | --- |
+| Checksums and inspection | Passed for both images |
+| `make vm-installer`, all seven cases, public image | Passed, see the [record](../installation/deployment-record.md#what-was-checked) |
+| Installation from a virtual Ventoy stick, public image | Passed with a private script, `ventoy-noj52aqa`. The maintainer's stick is made that way. The list shows the stick as a disk in use and offers only the other one. |
+| `make vm-sound`, public image | Passed, `run-dcpiv5_v`. The sound card plays the test tone and a program of the terminal, and nothing while muted. The volume keys work and the volume stays. |
+| `make vm-software`, public image | Passed, all four parts |
+| `make vm-start`, test image | Passed, all eight cases in `run-q92a9mva`. The logo in the title bar is compared dot by dot, also on the public image. |
+| `make vm-network`, test image | Passed: cable, Wi-Fi, cancel and no card |
+| `make vm`, `make vm-hardening`, `make vm-windows`, test image | Passed, `run-g4y91qom`, `run-boa_14ir` and `run-fcg9vvoq`. A hidden window comes back in both applications. |
+| `make vm-hardware`, test image | Passed, `run-kzlx0_ns` |
+| `make smoke` and `make vm-performance`, test image | Passed, see the [performance run](../installation/performance-run.md) |
+| `make check` in parts, the independent checks and REUSE lint | Passed, 638 Python tests with 1 skipped and 125 Rust tests |
+
+**Repeated** — Seven tests failed at first because of the tests themselves. `vm-hardware` looked for words that this branch had changed. `vm-sound` read the letters of the keys, which the start screen now draws itself. The case `whole` could not find the second name of the stick. `vm-software` and the case `software` looked while the sound services were still stopping, which takes them 1.5 seconds. `smoke` took the crash that it causes itself for a failure, because the start screen names it in new words. `vm-performance` did not find the word "Type" on the sign-in screen, because the reader took it for "Tupe". It then looked for Wireshark's file at the wrong place of the installed disk. The private Ventoy script had time limits that were too short, and later read the picture at the wrong place. Each was corrected and ran again from its beginning. The computer was restarted once in between, and the test that this cut off ran again too.
 
 ## What the guests found
 
