@@ -167,7 +167,9 @@ class LiveRootTests(unittest.TestCase):
         for name in ("etc/systemd/system/multi-user.target.wants/systemd-networkd.service",
                      "usr/lib/systemd/system/sockets.target.wants/new.socket",
                      "usr/lib/systemd/system/sysinit.target.requires/other.socket",
-                     "usr/lib/systemd/system/timers.target.wants/new.timer"):
+                     "usr/lib/systemd/system/timers.target.wants/new.timer",
+                     "etc/systemd/user/default.target.wants/pipewire.service",
+                     "usr/lib/systemd/user/sockets.target.wants/more.socket"):
             with self.subTest(name=name):
                 path = self.root / name
                 path.parent.mkdir(parents=True, exist_ok=True)
@@ -178,20 +180,27 @@ class LiveRootTests(unittest.TestCase):
         self.rejects("systemd ignores copy.service")
 
     def test_first_boot_presets_cannot_enable_services(self):
-        name = "etc/systemd/system-preset/00-softwareos.preset"
-        text = (self.root / name).read_text()
-        vendor = "enable systemd-networkd.service\nenable systemd-resolved.service\n"
-        self.write("usr/lib/systemd/system-preset/90-systemd.preset", vendor)
-        self.assertEqual(self.audit(), [])
-        self.write(name, vendor + text)
-        self.rejects("unreviewed preset systemd-networkd.service")
-        self.write(name, text.replace("disable *\n", ""))
-        self.rejects("vendor presets can enable")
-        self.write(name, text)
-        self.write("usr/lib/systemd/system-preset/00-earlier.preset", vendor)
-        self.rejects("vendor presets can enable")
-        (self.root / name).unlink()
-        self.rejects("vendor presets can enable")
+        for scope, unit in (("system", "systemd-networkd.service"),
+                            ("user", "pipewire.service")):
+            with self.subTest(scope=scope):
+                name = f"etc/systemd/{scope}-preset/00-softwareos.preset"
+                text = (self.root / name).read_text()
+                vendor = f"enable {unit}\nenable other.service\n"
+                self.write(f"usr/lib/systemd/{scope}-preset/90-systemd.preset", vendor)
+                self.assertEqual(self.audit(), [])
+                self.write(name, vendor + text)
+                self.rejects(f"unreviewed preset {unit}")
+                self.write(name, text.replace("disable *\n", ""))
+                self.rejects(f"vendor presets can enable {scope} services")
+                self.write(name, text)
+                early = f"usr/lib/systemd/{scope}-preset/00-earlier.preset"
+                self.write(early, vendor)
+                self.rejects(f"vendor presets can enable {scope} services")
+                (self.root / early).unlink()
+                self.assertEqual(self.audit(), [])
+                (self.root / name).unlink()
+                self.rejects(f"vendor presets can enable {scope} services")
+                self.write(name, text)
 
     def test_serial_autologin_and_shell_overrides_fail(self):
         self.write("etc/systemd/system/serial-getty@.service.d/x.conf",
@@ -329,6 +338,15 @@ class RecoveryTests(unittest.TestCase):
         self.assertLess(worker.index("pacman --sync"), worker.index('/drop-privileges.sh "$system"'))
         self.assertLess(worker.index('/drop-privileges.sh "$system"'), worker.index("mkfs.erofs"))
 
+    def test_builder_reads_the_packed_system_back(self):
+        worker = (image.ROOT / "build/worker.sh").read_text()
+        steps = [worker.index(step) for step in (
+            "\nmkfs.erofs ", '\nfsck.erofs --extract=/work/unpacked "$image"\n',
+            '\ndiff -r --no-dereference "$system" /work/unpacked\n', "\nveritysetup format ")]
+        self.assertEqual(steps, sorted(steps))
+        # This option damaged files in version 1.9.4.
+        self.assertNotIn("-E ztailpacking", worker)
+
     def test_file_capabilities_go_from_any_program(self):
         if not all(shutil.which(tool) for tool in ("unshare", "getcap", "setcap")):
             self.skipTest("needs unshare and libcap tools")
@@ -438,21 +456,43 @@ class CommandTests(unittest.TestCase):
                    for name in ("busctl", "journalctl", "networkctl", "systemctl")}
         self.assertEqual(commands, {
             '"/usr/bin/dbus-run-session"', '"/usr/bin/flatpak"', '"/usr/bin/kill"',
-            '"/usr/bin/labwc"', '"/usr/bin/loginctl"', '"/usr/bin/python3"', '"/usr/bin/setfont"',
-            '"/usr/bin/softwareos-window"', '"/usr/bin/stat"', '"/usr/bin/stty"',
-            '"/usr/bin/systemd-run"', "app.executable", *network})
-        # Only the network helper controls services and cards. It takes six fixed requests.
+            '"/usr/bin/labwc"', '"/usr/bin/loginctl"', '"/usr/bin/lsblk"', '"/usr/bin/python3"',
+            '"/usr/bin/setfont"', '"/usr/bin/softwareos-window"', '"/usr/bin/stat"',
+            '"/usr/bin/stty"', '"/usr/bin/systemd-run"', "app.executable",
+            'format!("/usr/bin/{program}"',
+            # The terminal without the variable that hides the system's bus, and two for the sound
+            '"/usr/bin/env"', '"/usr/bin/pw-play"', '"/usr/bin/wpctl"',
+            # The installer asks it which device the start has used.
+            '"/usr/bin/losetup"',
+            *network})
+        self.assertEqual([name for name, args in found.items() if '"/usr/bin/losetup"' in args],
+                         ["setup.rs"])
+        # Only the network helper controls services and cards. It takes six fixed requests. The
+        # installer restarts the PC at its end, and the start screen stops the person's own
+        # services for sound.
         for command in network:
+            more = command == '"/usr/bin/systemctl"'
             self.assertEqual([name for name, args in found.items() if command in args],
-                             ["softwareos-network.rs"])
+                             ["softwareos-installer.rs"] * more + ["softwareos-network.rs"]
+                             + ["sound.rs"] * more)
+        # Two programs of root name what they start in one place each. The names are fixed as well.
+        self.assertEqual([name for name, args in found.items() if any("format!" in a for a in args)],
+                         ["softwareos-sign-in.rs", "setup.rs"])
+        for name, programs in (("setup.rs", {
+                "blockdev", "bootctl", "fsck.ext4", "mkfs.ext4", "mkfs.fat", "mount", "sfdisk",
+                "udevadm", "umount", "veritysetup"}),
+                               ("bin/softwareos-sign-in.rs", {"chpasswd", "unix_chkpwd"})):
+            source = (image.ROOT / "crates/selector/src" / name).read_text().split("#[cfg(test)]")[0]
+            calls = re.findall(r"(?<!fn )\brun(?:_with)?\(\s*([^,\s]+)", source)
+            self.assertEqual({call.strip('"') for call in calls if call != "program"}, programs, name)
         # The installed selector can only use the isolated interpreter with the
         # reviewed preference writer. Catalog IDs follow the fixed command.
         self.assertEqual([name for name, args in found.items() if '"/usr/bin/python3"' in args],
                          ["flathub.rs", "settings.rs"])
         settings = (image.ROOT / "crates/selector/src/settings.rs").read_text()
-        self.assertIn('const STORE: &str = "/usr/lib/softwareos/state/preferences.py";', settings)
-        self.assertIn('cmd.args(["-IB", STORE, "set"])', settings)
-        self.assertIn('cmd.args(["--app", id, "pinned", value])', settings)
+        self.assertIn('const STORE: &str = "/usr/lib/softwareos/preferences.py";', settings)
+        self.assertIn('command.args(["-IB", STORE]).args(arguments)', settings)
+        self.assertIn('command.args(["--app", id, "pinned", value])', settings)
         # Only the session program starts a registry entry, after the installed catalog and
         # availability checks. The registry is compiled from reviewed source.
         self.assertEqual([name for name, args in found.items() if "app.executable" in args],

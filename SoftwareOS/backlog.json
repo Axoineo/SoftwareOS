@@ -207,7 +207,7 @@
     "title": "Validate installed preview",
     "work": "Compare installed and live inventory. Run installed performance suite and data recovery tests.",
     "acceptance": "Document known-good deployment, size calculation and recovery steps. No unapproved physical writes.",
-    "status": "todo"
+    "status": "done"
   },
   {
     "id": "R01",

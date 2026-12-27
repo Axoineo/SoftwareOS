@@ -142,7 +142,14 @@ class ScreenTests(unittest.TestCase):
     def test_known_ocr_confusions_still_match(self):
         self.check("Uireshark 5.0\nUireshark is ready to start.", ["wireshark is ready"])
         self.check("Jireshark closed", ["wireshark closed"])
+        self.check("Tupe your passuord", ["type your password"])
         self.assertEqual(apps.normalize("  Wide\n  WINDOW "), "uide uindou")
+
+    def test_a_crash_is_a_failure_unless_the_step_expects_it(self):
+        text = "Blender is ready to start. Blender crashed (signal 9). Last message: x"
+        self.check(text, ["blender crashed (signal 9)"])
+        with self.assertRaisesRegex(RuntimeError, "crashed"):
+            self.check(text, ["blender is ready"])
 
     def test_other_differences_and_failures_do_not_match(self):
         with self.assertRaises(TimeoutError):
@@ -167,6 +174,15 @@ class DiskTests(unittest.TestCase):
         for name in ("relative", "/a/../b", "/a/.", "/a b", "/a\nb", "//a"):
             with self.subTest(name=name), self.assertRaises(ValueError):
                 apps.present(None, name)
+
+    def test_an_installed_disk_keeps_the_files_in_its_home_partition(self):
+        self.assertEqual(apps.place("disk.raw?offset=512", "/home/live/a.bin"),
+                         ("disk.raw?offset=512", "/live/a.bin"))
+        self.assertEqual(apps.place(Path("/x/overlay.img"), "/home/live/a.bin"),
+                         ("/x/overlay.img", f"/{apps.UPPER}/home/live/a.bin"))
+        for name in ("/srv/a.bin", "/home/../a.bin"):
+            with self.subTest(name=name), self.assertRaises(ValueError):
+                apps.place("disk.raw?offset=512", name)
 
     def test_unreadable_overlay_is_not_a_missing_output(self):
         with patch.object(subprocess, "run", return_value=subprocess.CompletedProcess(
@@ -219,14 +235,11 @@ class DiskTests(unittest.TestCase):
                     apps.read_back(disk, folder, "/srv/test/input.bin", never, 0)
 
 
-class StallTests(unittest.TestCase):
-    def run_with(self, outcomes):
-        """Run the toolkit with a fake guest that raises or calls each outcome in turn."""
-        calls = iter(outcomes)
-
-        def fake_guest(command, folder, label, timeout, qmp, drive):
+class RunTests(unittest.TestCase):
+    def run_with(self, outcome):
+        """Run the toolkit with a guest that only does its steps, or fails before them."""
+        def guest(_command, folder, _label, _timeout, _qmp, drive):
             (folder / "serial.log").write_bytes(b"log")
-            outcome = next(calls)
             if outcome:
                 raise outcome
             drive(None)
@@ -240,25 +253,20 @@ class StallTests(unittest.TestCase):
                   patch.object(apps.boot, "digest", return_value="d"),
                   patch.object(apps.subprocess, "check_output", return_value="eng\n"),
                   patch.object(apps, "overlay_disk", return_value=root / "disk.img"),
-                  patch.object(apps, "guest", side_effect=fake_guest),
+                  patch.object(apps, "guest", side_effect=guest),
                   patch.object(apps, "Path", side_effect=lambda *a: Path(tmp, *a) if a[:1] == ("out",) else Path(*a))):
                 try:
-                    folder = apps.run("test", "SOSTEST", {}, lambda *a: {"checked": True})
-                except RuntimeError as error:
-                    return error, sorted(p.name for p in (root / "out/test").glob("run-*/*"))
-                return json.loads((folder / "report.json").read_text()), sorted(p.name for p in folder.iterdir())
+                    apps.run("test", "SOSTEST", {}, lambda *a: {"checked": True})
+                except TimeoutError:
+                    pass
+            report, = (root / "out/test").glob("run-*/report.json")
+            return json.loads(report.read_text())
 
-    def test_two_firmware_stalls_then_a_pass(self):
-        report, files = self.run_with([apps.FirmwareStall(), apps.FirmwareStall(), None])
-        self.assertEqual((report["status"], report["firmware_stalls"], report["checked"]), ("passed", 2, True))
-        self.assertIn("serial-stall2.log", files)
-
-    def test_three_stalls_fail_and_other_timeouts_are_not_retried(self):
-        error, files = self.run_with([apps.FirmwareStall()] * 3)
-        self.assertIn("three attempts", str(error))
-        self.assertIn("serial-stall3.log", files)
-        with self.assertRaises(TimeoutError):
-            self.run_with([TimeoutError("no login")])
+    def test_the_report_has_the_evidence_or_the_error(self):
+        report = self.run_with(None)
+        self.assertEqual((report["status"], report["checked"]), ("passed", True))
+        report = self.run_with(TimeoutError("no login"))
+        self.assertEqual((report["status"], report["error"]), ("failed", "no login"))
 
 
 if __name__ == "__main__":

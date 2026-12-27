@@ -20,8 +20,8 @@ use std::thread::sleep;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 const CARDS: &str = "/sys/class/net";
-/// iwd's folder with a file for each network. Only root can read it.
-const PASSWORDS: &str = "/var/lib/iwd";
+/// iwd's folder in memory with a file for each network. Only root can read these files.
+const PASSWORDS: &str = "/run/iwd";
 /// The settings that give a cable an address, and the place where they replace those that only show
 /// whether one is plugged in. The link exists only while a person uses the cable.
 const CABLE: [&str; 2] = [

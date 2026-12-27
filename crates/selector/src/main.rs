@@ -6,13 +6,13 @@
 //! application.
 #![forbid(unsafe_code)]
 
-use std::io::{self, BufRead, IsTerminal, Write};
+use softwareos_selector::{flathub, logo, secret, sound, terminal};
+use std::io::{self, IsTerminal};
 use std::path::Path;
-use std::time::{Duration, Instant};
 use std::{env, fs, process::Command};
 
 mod add;
-mod flathub;
+mod disk;
 use flathub::Store;
 mod hardware;
 mod install;
@@ -23,12 +23,7 @@ use settings::Settings;
 mod software;
 mod supervisor;
 use supervisor::{Choice, State, Supervisor};
-mod terminal;
-use terminal::{ARROWS, Key, Keys, Page, Style, cell, window};
-
-/// Give the console's blue the brand color, and its dark gray enough contrast to be read. Only
-/// tty1 understands these sequences.
-const PALETTE: &str = "\x1b]P40808ff\x1b]P8808080";
+use terminal::{ARROWS, Key, Keys, Page, Style, cell, mark, window};
 
 fn live_session() -> io::Result<()> {
     let status = fs::read_to_string("/proc/self/status")?;
@@ -116,7 +111,7 @@ fn menu(supervisor: &Supervisor, notice: &str, extra: &Extra, size: (usize, usiz
         }
         keys.push(("R", "Reload"));
     }
-    if settings.enabled {
+    if settings.enabled && !entries.is_empty() {
         let order = if settings.alphabetical {
             "Sort by catalog"
         } else {
@@ -127,9 +122,16 @@ fn menu(supervisor: &Supervisor, notice: &str, extra: &Extra, size: (usize, usiz
     if network::available() {
         keys.push(("N", "Network"));
     }
+    if sound::available() {
+        keys.push(("S", "Sound"));
+    }
+    keys.push(("T", "Terminal"));
     keys.push(("G", "Graphics check"));
     if hardware::available() {
         keys.extend([("H", "Hardware report"), ("D", "Watch displays")]);
+    }
+    if disk::available() {
+        keys.push(("I", "Install on a disk"));
     }
     page.keys(&keys);
     let Some(entry) = entries.get(*current) else {
@@ -160,11 +162,7 @@ fn menu(supervisor: &Supervisor, notice: &str, extra: &Extra, size: (usize, usiz
             _ if settings.pins.contains(&entry.id) => "Pinned",
             _ => "",
         };
-        let (marker, style) = if index == *current {
-            (">", Style::Current)
-        } else {
-            (" ", Style::Plain)
-        };
+        let (marker, style) = mark(index == *current);
         page.body()
             .line(style, &columns(marker, &entry.name, &entry.version, state));
     }
@@ -217,43 +215,17 @@ fn graphics_check() -> io::Result<String> {
 /// Start a confirmed application and return after its end. The session program checks the ID again.
 fn app_session(id: &str, name: &str) -> String {
     let program = "/usr/bin/softwareos-session";
-    match in_scope(&["--unit=softwareos-app.scope", program, id]) {
+    match sound::during(|| in_scope(&["--unit=softwareos-app.scope", program, id])) {
         Ok(result) if result.status.success() => last_lines(&result.stdout, 1),
         Ok(result) => format!("{name} session failed - {}", last_lines(&result.stderr, 2)),
         Err(error) => format!("{name} session failed - {error}"),
     }
 }
 
-/// Show a page and wait for a key. A graphics driver can still take over the console soon after
-/// the start, which calls for the page again. Later nothing wakes the PC without a key.
-fn ask(
-    keys: &mut Keys<impl BufRead>,
-    start: Instant,
-    mut show: impl FnMut() -> io::Result<()>,
-) -> io::Result<Option<Key>> {
-    terminal::logo::refresh();
-    show()?;
-    keys.hurry(10)?;
-    while start.elapsed() < Duration::from_secs(60) {
-        let key = keys.next()?;
-        if key.is_some() {
-            keys.hurry(0)?;
-            return Ok(key);
-        }
-        if terminal::logo::refresh() {
-            show()?;
-        }
-    }
-    keys.hurry(0)?;
-    keys.next()
-}
-
 fn main() -> io::Result<()> {
     let _raw = terminal::Raw::new()?;
     let mut keys = Keys::new(io::stdin().lock());
     let mut out = io::stdout().lock();
-    write!(out, "{PALETTE}")?;
-    terminal::logo::refresh();
     let mut page = Page::new(terminal::size(), "Software");
     page.body().text("Checking session and catalog...");
     page.show(&mut out)?;
@@ -269,10 +241,17 @@ fn main() -> io::Result<()> {
     let mut supervisor = Supervisor::new(|| load(&extra.settings, &store));
     // An Enter from the boot must not start the first application.
     keys.forget()?;
-    let start = Instant::now();
     // Nothing is here yet, so a person begins with choosing it.
     let mut choose = extra.more && supervisor.is_empty();
+    let mut install = choose && disk::available() && disk::welcome(&mut keys, &mut out)?;
     loop {
+        if std::mem::take(&mut install) {
+            let mut page = Page::new(terminal::size(), "Install SoftwareOS");
+            page.body().text("Opening the installer...");
+            page.show(&mut out)?;
+            notice = disk::install().to_string();
+            keys.forget()?;
+        }
         if std::mem::take(&mut choose) {
             let first = supervisor.is_empty();
             let mut start = |app: &flathub::Installed| Ok(app_session(&app.id, &app.name));
@@ -282,7 +261,7 @@ fn main() -> io::Result<()> {
             supervisor = Supervisor::new(|| load(&extra.settings, &store));
         }
         let show = || menu(&supervisor, &notice, &extra, terminal::size()).show(&mut out);
-        let Some(key) = ask(&mut keys, start, show)? else {
+        let Some(key) = keys.ask(show)? else {
             return Ok(());
         };
         let letter = match key {
@@ -292,6 +271,7 @@ fn main() -> io::Result<()> {
         // Enter checks the catalog first, so say at once that the key was seen.
         let wait = match (key, letter, supervisor.current()) {
             (Key::Enter, _, Some(entry)) => format!("Checking {}...", entry.name),
+            (_, 't', _) => "Starting the terminal...".into(),
             (_, 'g', _) if supervisor.is_ready() => "Starting graphics check...".into(),
             _ => String::new(),
         };
@@ -300,6 +280,9 @@ fn main() -> io::Result<()> {
         }
         if extra.more && (letter == 'a' || key == Key::Enter && supervisor.is_empty()) {
             choose = true;
+            continue;
+        } else if letter == 'i' && disk::available() {
+            install = true;
             continue;
         } else if letter == 'n' && network::available() {
             notice = network::show(&mut keys, &mut out, Visit::Look).map_or_else(
@@ -311,6 +294,13 @@ fn main() -> io::Result<()> {
                 Ok(()) => "Hardware report closed".into(),
                 Err(error) => format!("Hardware report failed - {error}"),
             };
+        } else if letter == 's' && sound::available() {
+            notice = match sound::during(|| sound::show(&mut keys, &mut out)) {
+                Ok(()) => "Sound closed".into(),
+                Err(error) => format!("Sound failed - {error}"),
+            };
+        } else if letter == 't' {
+            notice = app_session("terminal", "Terminal");
         } else if letter == 'g' && supervisor.is_ready() {
             notice = graphics_check().unwrap_or_else(|e| format!("Graphics failed - {e}"));
         } else if let Some(message) = extra.settings.change(letter, supervisor.current()) {

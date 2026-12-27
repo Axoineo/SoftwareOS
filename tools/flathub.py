@@ -48,7 +48,7 @@ MACHINE = "x86_64"
 # Several times what the two files hold today, so that a broken answer cannot fill the memory
 LARGEST = {"index": 100 * 2**20, "descriptions": 500 * 2**20}
 
-SOUND, PRINTING = "sound", "printing"
+PRINTING = "printing"
 DEVICES, OTHERS = "cameras or other devices", "programs outside its own files"
 
 
@@ -161,7 +161,8 @@ PLAIN = str.maketrans({
 
 
 class Descriptions:
-    """Read name, version and summary of each application while the file arrives."""
+    """Read name, version and summary of each application while the file arrives, and whether it
+    is a terminal."""
 
     def __init__(self):
         self.found, self.size = {}, 0
@@ -180,6 +181,8 @@ class Descriptions:
             self.item = {}
         elif depth == 3 and tag in ("name", "summary", "bundle") and "xml:lang" not in attributes:
             self.words = []
+        elif depth == 4 and tag == "category":
+            self.words = []
         elif depth == 4 and tag == "release":
             self.item.setdefault("version", attributes.get("version", ""))
 
@@ -188,14 +191,18 @@ class Descriptions:
             self.words.append(letters)
 
     def end(self, tag):
-        if self.words is not None and len(self.path) == 3:
-            self.item.setdefault(tag, "".join(self.words))
-            self.words = None
+        if self.words is not None and (len(self.path) == 3 or tag == "category"):
+            words, self.words = "".join(self.words), None
+            if tag != "category":
+                self.item.setdefault(tag, words)
+            elif words == "TerminalEmulator":
+                self.item["terminal"] = True
         self.path.pop()
         if len(self.path) == 1 and self.item.get("bundle", "").startswith("app/"):
             self.found[self.item["bundle"]] = [
-                plain(self.item.get(key, ""), limit)
-                for key, limit in (("name", 60), ("version", 30), ("summary", 160))]
+                *(plain(self.item.get(key, ""), limit)
+                  for key, limit in (("name", 60), ("version", 30), ("summary", 160))),
+                "terminal" in self.item]
 
     def feed(self, data):
         while data:
@@ -243,7 +250,7 @@ def extensions(entry, index, places):
                         yield ref
 
 
-def state(entry, runtime):
+def state(entry, runtime, terminal):
     """Whether an application can run here: the reason why not, and what it has to do without"""
     settings = entry.groups
     context = settings.get("Context", {})
@@ -253,11 +260,13 @@ def state(entry, runtime):
     if "wayland" not in sockets:
         return ("needs X11" if sockets & {"x11", "fallback-x11"} else "has no window"), []
     policy = settings.get("Session Bus Policy", {})
+    others = policy.get("org.freedesktop.Flatpak") == ["talk"]
+    if terminal and others:
+        return "needs a shell outside its sandbox. The start screen has a terminal, press T", []
     return None, [limit for limit, applies in (
-        (SOUND, "pulseaudio" in sockets),
         (PRINTING, "cups" in sockets),
         (DEVICES, bool(devices - {"dri", "shm"})),
-        (OTHERS, policy.get("org.freedesktop.Flatpak") == ["talk"]),
+        (OTHERS, others),
     ) if applies]
 
 
@@ -278,13 +287,13 @@ def make_list(index, descriptions, tested, changed):
         if entry.kind == "runtime":
             places.setdefault(entry.branch, []).append(ref)
     libraries, needs, rows = {}, {}, []
-    for ref, (name, version, summary) in descriptions.items():
+    for ref, (name, version, summary, terminal) in descriptions.items():
         entry = index.get(ref)
         if entry is None or entry.kind != "app" or entry.branch != "stable":
             continue
         application = entry.groups.get("Application", {})
         base = "runtime/" + "".join(application.get("runtime", [])[:1])
-        reason, limits = state(entry, index.get(base))
+        reason, limits = state(entry, index.get(base), terminal)
         download, disk, used = entry.download, entry.disk, []
         if reason is None:
             if base not in needs:

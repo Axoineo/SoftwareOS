@@ -17,7 +17,8 @@ import tempfile
 from resolve import LOCK, OUT, PROFILE, ROOT, digest, package_roots, resolve, verify_file
 from applications import selected
 
-HELPERS = ("flathub.py", "hardware.py", "hardware_console.py", "hardware_summary.py")
+HELPERS = ("flathub.py", "hardware.py", "hardware_console.py", "hardware_summary.py",
+           "preferences.py")
 # The image for everybody has no applications. The private test image also has those of
 # applications.toml and test data. It is large and written only once to a stick, so it trades size
 # for speed.
@@ -52,7 +53,8 @@ def contents(packages, private):
 
 
 # Everything here is either remote access, a hypervisor or cloud control channel, or
-# disk, deployment and key management. An ordinary live session needs none of it.
+# disk, deployment and key management. SoftwareOS needs none of it. The one of systemd-networkd
+# only keeps the list of a DHCP server, and it fails if the network goes off while it starts.
 MASKED_UNITS = (
     "avahi-daemon.service", "avahi-daemon.socket", "cloud-init.target", "debug-shell.service",
     "hv_kvp_daemon.service", "hv_vss_daemon.service", "qemu-guest-agent.service", "shadow.timer",
@@ -60,11 +62,12 @@ MASKED_UNITS = (
     "systemd-cryptenroll.socket",
     "systemd-factory-reset.socket", "systemd-firstboot.service", "systemd-importd.service",
     "systemd-importd.socket", "systemd-machined.service", "systemd-machined.socket",
-    "systemd-pcrlock.socket", "systemd-portabled.service", "systemd-repart.service",
-    "systemd-repart.socket", "systemd-storage-block.socket", "systemd-storage-fs.socket",
-    "systemd-sysext.socket", "systemd-sysinstall.service", "systemd-sysinstall.socket",
-    "systemd-sysupdate.socket", "systemd-sysupdated.service", "vboxservice.service",
-    "vmtoolsd.service", "vmware-vmblock-fuse.service",
+    "systemd-networkd-persistent-storage.service", "systemd-pcrlock.socket",
+    "systemd-portabled.service", "systemd-repart.service", "systemd-repart.socket",
+    "systemd-storage-block.socket", "systemd-storage-fs.socket", "systemd-sysext.socket",
+    "systemd-sysinstall.service", "systemd-sysinstall.socket", "systemd-sysupdate.socket",
+    "systemd-sysupdated.service", "vboxservice.service", "vmtoolsd.service",
+    "vmware-vmblock-fuse.service",
 )
 # Generators run before units load, so masking sshd.service alone leaves the vsock and
 # local SSH sockets. The others accept units, images or credentials from the host.
@@ -110,8 +113,9 @@ PICTURES = {
     "usr/share/icons/hicolor/scalable/apps/softwareos.svg":
         "desktop/hicolor/scalable/apps/softwareos.svg",
 }
-SESSION_PROGRAMS = ("softwareos-selector", "softwareos-graphics", "softwareos-network",
-                    "softwareos-session", "softwareos-window")
+SESSION_PROGRAMS = ("softwareos-selector", "softwareos-graphics", "softwareos-installer",
+                    "softwareos-network", "softwareos-session", "softwareos-sign-in",
+                    "softwareos-window")
 
 
 def install_session(tree, bindir, manifests):
@@ -186,6 +190,7 @@ def stage(worker, packages, bindir, test_inputs):
     system, test = package_roots(PROFILE)
     (worker / "profile/packages").write_text("\n".join(system + test * private) + "\n")
     shutil.copyfile(ROOT / "build/worker.sh", worker / "build.sh")
+    shutil.copyfile(ROOT / "build/uki.py", worker / "uki.py")
     shutil.copy(ROOT / "build/drop-privileges.sh", worker)
     return checksums
 

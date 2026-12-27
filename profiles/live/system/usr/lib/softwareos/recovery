@@ -8,6 +8,10 @@ printf '\nSoftwareOS stopped because a system service failed.\n'
 /usr/bin/systemctl list-units --failed --plain --no-legend --no-pager |
     while read -r unit _ _ _ purpose; do printf '  %s (%s)\n' "$unit" "$purpose"; done
 printf 'Unsaved work is lost on restart.\n'
+if /usr/bin/grep -q softwareos.system= /proc/cmdline; then
+    printf 'If this happens again, start this PC from a stick with SoftwareOS and install it again.\n'
+    printf 'Your files can stay.\n'
+fi
 printf '\n\033[7m Enter \033[0m Restart\n'
 read -r _ || sleep 30
 exec /usr/bin/systemctl --force reboot

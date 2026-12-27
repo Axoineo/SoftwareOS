@@ -1,0 +1,40 @@
+# SPDX-FileCopyrightText: Copyright © 2026 Axoineo
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+"""What runs for sound in the test guest, and with which rights.
+
+Test guest only. sound.py hands this to a running guest, and it is never in an ISO.
+"""
+import os
+from pathlib import Path
+
+from guest_line import memory, serve
+
+SERVICES = {"pipewire", "pipewire-pulse", "wireplumber"}
+
+
+def services():
+    """The person's sound services, and which of them have a thread that the kernel runs first"""
+    found = {}
+    for folder in Path("/proc").glob("[0-9]*"):
+        try:
+            # Two of them are the same program.
+            unit = (folder / "cgroup").read_text().strip().rpartition("/")[2]
+            name = unit.removesuffix(".service")
+            if name in SERVICES:
+                found[name] = any(os.sched_getscheduler(int(thread.name)) != os.SCHED_OTHER
+                                  for thread in (folder / "task").iterdir())
+        except OSError:
+            pass  # It has just ended, or it is a thread of the kernel.
+    return found
+
+
+def answer(command, *words):
+    if command == "read":
+        path = Path("/home/live", *words)
+        return {"file": path.read_text() if path.exists() else ""}
+    return memory() | {"services": services()}
+
+
+if __name__ == "__main__":
+    serve(answer)

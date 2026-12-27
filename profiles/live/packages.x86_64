@@ -5,6 +5,8 @@
 # applications.toml adds the packages of its applications, only to the private test image.
 bash
 coreutils
+# Makes the partition that the firmware of an installed PC reads
+dosfstools
 gtk3
 labwc
 # The full texts of the licenses that many packages refer to
@@ -26,6 +28,18 @@ wireless-regdb
 flatpak
 ca-certificates
 dbus
+
+# Sound. The programs only start when an application asks for it. The last one is firmware for the
+# sound chips of many laptops.
+pipewire-audio
+pipewire-pulse
+wireplumber
+sof-firmware
+# The terminal of the start screen, and three programs that scripts and people expect there
+foot
+diffutils
+gawk
+grep
 
 # Vulkan drivers of the locked Mesa. On NVIDIA cards from 2018 on, OpenGL needs one too.
 vulkan-intel

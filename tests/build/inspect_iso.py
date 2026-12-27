@@ -15,13 +15,17 @@ import tempfile
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "build"))
 import audit_live
 import image
+import uki
 from resolve import LOCK, PROFILE, ROOT
 
 BOOT_MENU = "boot/grub/grub.cfg"
 LOADERS = "EFI/BOOT/BOOTx64.EFI", "EFI/BOOT/BOOTIA32.EFI"
 KERNEL = "softwareos/vmlinuz"
+# The installer copies the first one and the system to a disk, and reads the hash in the second one.
+BOOT_FILE, HASH = "softwareos/boot.efi", "softwareos/system.txt"
 # boot.cat belongs to the start from a disc.
-MEDIUM = {BOOT_MENU, *LOADERS, KERNEL, image.START_FILE, image.SYSTEM_FILE, "EFI/boot.cat"}
+MEDIUM = {BOOT_MENU, *LOADERS, KERNEL, image.START_FILE, image.SYSTEM_FILE, BOOT_FILE, HASH,
+          "EFI/boot.cat"}
 
 
 def check_repository(folder, packages):
@@ -85,6 +89,22 @@ def read_medium(iso, name):
     return subprocess.check_output(["bsdtar", "-xOf", iso, name])
 
 
+def check_boot_file(iso, filesystem, read):
+    """Make the boot file of an installed system again from the parts on the medium. It has to know
+    the hash of exactly this system."""
+    line = read_medium(iso, HASH).decode().strip()
+    known = dict(word.split("=") for word in line.split())
+    offset = int(known["softwareos.blocks"]) * 4096
+    subprocess.run(["veritysetup", "verify", filesystem, filesystem, known["softwareos.system"],
+                    f"--hash-offset={offset}"], check=True)
+    settings = f"{line} drm.panic_screen=user quiet splash"
+    parts = (read("usr/lib/systemd/boot/efi/linuxx64.efi.stub"), read_medium(iso, KERNEL),
+             read_medium(iso, image.START_FILE), read("etc/os-release"))
+    if read_medium(iso, BOOT_FILE) != uki.build(
+            *parts, [settings, ("safe graphics", f"{settings} nomodeset")]):
+        raise ValueError("the boot file of an installed system differs from its parts")
+
+
 def check_system(iso, listing):
     with tempfile.TemporaryDirectory(dir=iso.parent) as directory:
         filesystem = Path(directory) / "system.erofs"
@@ -130,6 +150,7 @@ def check_system(iso, listing):
             raise ValueError("Rust inputs differ from checkout")
         if read("etc/cloud/cloud-init.disabled") != b"":
             raise ValueError("unexpected cloud-init marker")
+        check_boot_file(iso, filesystem, read)
         check_security(iso, filesystem, Path(directory))
 
 

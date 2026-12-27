@@ -68,8 +68,25 @@ class KindTests(unittest.TestCase):
         self.assertIn(f'#{start.BLUE.hex()}', dark.lower())
 
 
+class TitleTests(unittest.TestCase):
+    def test_the_logo_is_compared_dot_by_dot(self):
+        size, bits = start.TITLE.read_bytes().split(b"\n", 2)[1:]
+        self.assertEqual(size, b"224 64")
+        letters = "".join(f"{byte:08b}" for byte in bits)
+        left = (WIDTH - 224) // 2
+        bar = {(x, y): start.BAR for y in range(start.TITLE_HEIGHT) for x in range(WIDTH)}
+        logo = {(left + dot % 224, dot // 224): WHITE for dot, bit in enumerate(letters)
+                if bit == "1" and dot < 224 * start.TITLE_HEIGHT}
+        self.assertGreater(len(logo), 1000)
+        for change, expected in (({}, True), ({(0, 0): WHITE}, True), ({min(logo): start.BAR}, False),
+                                 ({(left, 0): WHITE}, False), (dict.fromkeys(logo, start.BAR), False)):
+            pixels = [(*place, color) for place, color in (bar | logo | change).items()]
+            with self.subTest(change=len(change)):
+                self.assertIs(start.has_logo(shot(*pixels)), expected)
+
+
 class StageTests(unittest.TestCase):
-    def guest(self, screens):
+    def guest(self, screens, logo=True):
         """A guest whose screen shows these kinds one after the other."""
         guest = start.Guest.__new__(start.Guest)
         guest.folder, guest.timeout = Path(self.enterContext(tempfile.TemporaryDirectory())), 1
@@ -81,6 +98,7 @@ class StageTests(unittest.TestCase):
         # A name with a star stands for a screen that shows the PC maker's logo.
         kinds = iter([(name.strip("*"), WHITE if "*" in name else b"", b"") for name in screens.split()])
         self.enterContext(patch.object(start, "kind", lambda _: next(kinds)))
+        self.enterContext(patch.object(start, "has_logo", lambda _: logo))
         self.enterContext(patch.object(start.time, "sleep"))
         return guest
 
@@ -90,7 +108,10 @@ class StageTests(unittest.TestCase):
         self.assertEqual([stage for stage, _ in guest.stages], ["empty", "picture", "text"])
 
     def test_messages_between_the_picture_and_the_start_screen_fail(self):
-        start.finish(self.guest("text text picture picture empty empty selector selector"))
+        good = "text text picture picture empty empty selector selector selector"
+        start.finish(self.guest(good))
+        with self.assertRaisesRegex(RuntimeError, "no logo"):
+            start.finish(self.guest(good, logo=False))
         guest = self.guest("text text picture picture text text empty empty selector selector")
         with self.assertRaisesRegex(RuntimeError, "between the picture and the start screen"):
             start.finish(guest)

@@ -6,7 +6,7 @@
 //! file or a network connection.
 
 use super::flathub::{self, Installed};
-use super::terminal::{ARROWS, Key, Page, Style, cell, sides, window};
+use super::terminal::{self, ARROWS, Key, Page, Style, cell, sides, window};
 use std::collections::BTreeSet;
 
 const VERSION: usize = 16;
@@ -692,10 +692,9 @@ impl Chooser {
                 true => String::new(),
                 false => self.state(index, self.adds(index).download),
             };
-            let (marker, style) = match place == self.current {
-                true => (">", Style::Current),
-                false if mark.is_empty() => (" ", Style::Faint),
-                false => (" ", Style::Plain),
+            let (marker, style) = match terminal::mark(place == self.current) {
+                (marker, Style::Plain) if mark.is_empty() => (marker, Style::Faint),
+                other => other,
             };
             let mark = format!("{marker} {mark}");
             page.body().line(
@@ -746,10 +745,7 @@ impl Chooser {
             // Each one adds to those above it, so that the column sums up to the total.
             let new = plan.install.iter().find(|wanted| wanted.id == item.id);
             let state = self.state(index, new.map_or(0, |wanted| wanted.download));
-            let (marker, style) = match place == self.line {
-                true => (">", Style::Current),
-                false => (" ", Style::Plain),
-            };
+            let (marker, style) = terminal::mark(place == self.line);
             let mark = format!("{marker} {}", self.mark(index));
             let line = columns(width, &mark, &item.name, &item.version, &state);
             page.body().line(style, &line);
@@ -789,7 +785,7 @@ fn heading(width: usize) -> String {
 
 pub fn bytes(count: u64) -> String {
     match count as f64 / 1e6 {
-        0.0 => "0 MB".into(),
+        tiny if tiny < 0.9995 => format!("{:.0} kB", tiny * 1e3),
         small if small < 9.95 => format!("{small:.1} MB"),
         medium if medium < 999.5 => format!("{medium:.0} MB"),
         large => format!("{:.1} GB", large / 1e3),
@@ -826,7 +822,7 @@ mod tests {
             ),
             &line("Old Photo Tool", 5, "", "blocked:needs X11", ""),
             &line("Album", 2, "", "expected", ""),
-            &line("My Photo Book", 900, "1", "expected", "sound, printing"),
+            &line("My Photo Book", 900, "1", "expected", "cameras, printing"),
         ]
         .concat()
     }
@@ -1036,7 +1032,7 @@ mod tests {
         let mut chooser = chooser();
         for (place, text) in [
             (0, "Should run, not tested yet. "),
-            (1, "Should run, not tested yet. No sound, printing."),
+            (1, "Should run, not tested yet. No cameras, printing."),
             (2, "Tested on SoftwareOS. It cannot print."),
             (3, "Version 1.1 was tested on SoftwareOS."),
         ] {
@@ -1328,12 +1324,15 @@ mod tests {
         let sizes = [
             0,
             400_000,
+            999_600,
             9_960_000,
             808_600_000,
             999_700_000,
             2_249_000_000,
         ];
-        let text = ["0 MB", "0.4 MB", "10 MB", "809 MB", "1.0 GB", "2.2 GB"];
+        let text = [
+            "0 kB", "400 kB", "1.0 MB", "10 MB", "809 MB", "1.0 GB", "2.2 GB",
+        ];
         assert_eq!(sizes.map(bytes), text);
     }
 }

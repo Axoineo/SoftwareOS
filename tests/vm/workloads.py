@@ -30,7 +30,8 @@ class Creation:
             raise RuntimeError("stale interruption marker")
         session = folder / "interrupt"
         blender.launch(monitor, session)
-        apps.screen(monitor, session, "returned", ["ready", "blender stopped", "9"], timeout)
+        apps.screen(monitor, session, "returned", ["ready", "blender crashed (signal 9)"], timeout)
+        apps.press(monitor, "home")  # Any key takes the message away, before the next start.
         result = apps.read_back(disk, folder, marker,
                                 lambda data: blender.read_report(data, ("project_sha256",)), 60)
         if result["pid"] == first["pid"] or result["project_sha256"] != first["project_sha256"]:

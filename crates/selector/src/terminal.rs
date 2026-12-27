@@ -3,12 +3,15 @@
 
 //! Keys and pages for the text screens on tty1, without a terminal library.
 
+use super::logo;
 use std::io::{self, BufRead, ErrorKind, Write};
 use std::ops::Range;
 use std::process::{Command, Stdio};
+use std::time::{Duration, Instant};
 
-#[path = "logo.rs"]
-pub mod logo;
+/// Give the console's blue the brand color, and its dark gray enough contrast to be read. Only
+/// the text consoles understand these sequences.
+const PALETTE: &str = "\x1b]P40808ff\x1b]P8808080";
 
 /// Text stays readable in the middle of a wide screen.
 const WIDTH: usize = 100;
@@ -20,6 +23,7 @@ const GAP: usize = 3;
 const FRAME: usize = 4;
 /// The kernel's own console fonts have the arrows and the lines of a frame.
 pub const ARROWS: &str = "\u{2191} \u{2193}";
+pub const SIDES: &str = "\u{2190} \u{2192}";
 pub const UP: &str = "\u{2191}";
 pub const DOWN: &str = "\u{2193}";
 
@@ -57,7 +61,12 @@ impl Raw {
         stty(&[
             "-icanon", "-echo", "-isig", "-iexten", "-ixon", "min", "1", "time", "0",
         ])?;
-        print!("\x1b[?25l");
+        // The first letter lets the console take over the display from the start picture. Nobody
+        // sees this one, because it is as black as the screen.
+        print!("{PALETTE}\x1b[?25l\x1b[30m.\r\x1b[0m");
+        io::stdout().flush()?;
+        logo::wait();
+        logo::refresh();
         Ok(raw)
     }
 }
@@ -126,6 +135,7 @@ fn decode(bytes: &[u8]) -> Option<(Key, usize)> {
 pub struct Keys<R> {
     input: R,
     bytes: Vec<u8>,
+    start: Instant,
 }
 
 impl<R: BufRead> Keys<R> {
@@ -133,11 +143,32 @@ impl<R: BufRead> Keys<R> {
         Self {
             input,
             bytes: Vec::new(),
+            start: Instant::now(),
         }
     }
 
+    /// Show a page and wait for a key. A graphics driver can still take over the console soon
+    /// after the start, which calls for the page again. Later nothing wakes the PC without a key.
+    pub fn ask(&mut self, mut show: impl FnMut() -> io::Result<()>) -> io::Result<Option<Key>> {
+        logo::refresh();
+        show()?;
+        self.hurry(10)?;
+        while self.start.elapsed() < Duration::from_secs(60) {
+            let key = self.wait()?;
+            if key.is_some() {
+                self.hurry(0)?;
+                return Ok(key);
+            }
+            if logo::refresh() {
+                show()?;
+            }
+        }
+        self.hurry(0)?;
+        self.wait()
+    }
+
     /// Wait for a key. None means that the terminal is gone.
-    pub fn next(&mut self) -> io::Result<Option<Key>> {
+    pub fn wait(&mut self) -> io::Result<Option<Key>> {
         loop {
             if let Some((key, length)) = decode(&self.bytes) {
                 self.bytes.drain(..length);
@@ -164,7 +195,7 @@ impl<R: BufRead> Keys<R> {
         }
     }
 
-    /// Let `next` return None after this many tenths of a second without a key. With 0 it waits
+    /// Let `wait` return None after this many tenths of a second without a key. With 0 it waits
     /// for a key again.
     pub fn hurry(&self, tenths: u8) -> io::Result<()> {
         let count = if tenths == 0 { "1" } else { "0" };
@@ -259,6 +290,7 @@ fn length(parts: &[(Style, String)]) -> usize {
 pub type Hint = (&'static str, &'static str);
 
 fn shown((key, action): &Hint) -> Line {
+    debug_assert!(key.chars().all(|letter| logo::KEYS.contains(letter)));
     vec![
         (Style::Key, format!(" {key} ")),
         (Style::Plain, format!(" {action}")),
@@ -279,6 +311,15 @@ fn beside(hints: &[Hint], space: usize) -> Line {
 
 fn gap(width: usize) -> (Style, String) {
     (Style::Plain, " ".repeat(width))
+}
+
+/// The sign before an entry of a list, and how its line looks
+pub fn mark(current: bool) -> (&'static str, Style) {
+    if current {
+        (">", Style::Current)
+    } else {
+        (" ", Style::Plain)
+    }
 }
 
 /// Lines from top to bottom, never wider than their area.
@@ -308,6 +349,12 @@ impl Lines {
     /// One line across the area, cut if it is too long.
     pub fn line(&mut self, style: Style, text: &str) {
         self.row(vec![(style, cell(text, self.width))]);
+    }
+
+    /// An entry of a list
+    pub fn choice(&mut self, current: bool, text: &str) {
+        let (marker, style) = mark(current);
+        self.line(style, &format!("{marker} {text}"));
     }
 
     pub fn space(&mut self) {
@@ -598,10 +645,15 @@ impl Page {
             let mut place = margin;
             for (index, (style, text)) in line.iter().enumerate() {
                 let left = if index == 0 { margin } else { 0 };
+                let key = (*style == Style::Key).then(|| logo::key(text)).flatten();
+                let (code, text) = match &key {
+                    Some(key) => ("", key),
+                    None => (style.code(), text),
+                };
                 match style {
                     // The color reaches both edges of the screen.
-                    Style::Brand => write!(out, "{}{:left$}{text}\x1b[K", style.code(), "")?,
-                    _ => write!(out, "{:left$}{}{text}", "", style.code())?,
+                    Style::Brand => write!(out, "{code}{:left$}{text}\x1b[K", "")?,
+                    _ => write!(out, "{:left$}{code}{text}", "")?,
                 }
                 write!(out, "\x1b[0m")?;
                 if *style == Style::Current {
@@ -619,7 +671,7 @@ impl Page {
     }
 }
 
-#[cfg(test)]
+/// For the tests of every screen
 impl Page {
     /// The words on the screen, as a person reads them, without the lines of the frames
     pub fn plain(&self) -> String {
@@ -649,7 +701,7 @@ mod tests {
 
     fn keys(bytes: &[u8]) -> Vec<Key> {
         let mut keys = Keys::new(bytes);
-        std::iter::from_fn(|| keys.next().unwrap()).collect()
+        std::iter::from_fn(|| keys.wait().unwrap()).collect()
     }
 
     #[test]
@@ -677,9 +729,9 @@ mod tests {
     #[test]
     fn a_sequence_can_arrive_in_two_pieces() {
         let mut keys = Keys::new(io::BufReader::with_capacity(3, &b"\x1b[6~q"[..]));
-        assert_eq!(keys.next().unwrap(), Some(Key::PageDown));
-        assert_eq!(keys.next().unwrap(), Some(Key::Char('q')));
-        assert_eq!(keys.next().unwrap(), None);
+        assert_eq!(keys.wait().unwrap(), Some(Key::PageDown));
+        assert_eq!(keys.wait().unwrap(), Some(Key::Char('q')));
+        assert_eq!(keys.wait().unwrap(), None);
     }
 
     #[test]

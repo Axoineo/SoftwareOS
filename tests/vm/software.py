@@ -16,16 +16,18 @@ import time
 import apps
 import flathub_copy as flathub
 import software_guest
+import sound_guest
 
 LABEL = "SOFTWAREOSC02"
 THIS_PC = "10.0.2.2"  # What QEMU calls the computer around the guest
 FOLDERS = ["Documents", "Downloads", "Music", "Pictures", "Videos"]
 OWN = {"cache", "config", "data"}  # Folders of the application itself
-# What every sandbox of Flatpak has, and what belongs to the graphics card
+# What every sandbox of Flatpak has, and what belongs to the graphics card and to sound
 DEVICES = {"console", "core", "fd", "full", "null", "ptmx", "pts", "random", "shm", "stderr",
-           "stdin", "stdout", "tty", "urandom", "zero"} | {"dri", "udmabuf"}
-# Programs outside the sandbox: only the portal, which puts parts of it into a smaller one
-OUTSIDE = {"logind": "no", "manager": "no", "outside": "no", "portal": "yes"}
+           "stdin", "stdout", "tty", "urandom", "zero"} | {"dri", "udmabuf", "snd"}
+# Programs outside the sandbox: only the portal, which puts parts of it into a smaller one, and
+# the sound service
+OUTSIDE = {"logind": "no", "manager": "no", "outside": "no", "portal": "yes", "sound": "yes"}
 LIBRARIES = [flathub.PLATFORM, f"{flathub.PLATFORM}.GL.default"]
 # The goal of BENCHMARKS.md for the start screen
 LIMIT_MIB = 200
@@ -69,7 +71,12 @@ class Guest(apps.Guest):
 
     def has(self, label, *names, primary="", parts=False, programs=(), command="look"):
         """Compare what is really there with what should be there."""
-        state = self.look(label, command)
+        for _ in range(20):
+            state = self.look(label, command)
+            # They stay for a moment after the last program that can play sound.
+            if programs or not sound_guest.SERVICES.intersection(state["programs"]):
+                break
+            time.sleep(0.5)
         wanted = {"software": sorted(map(flathub.ident, names)),
                   "libraries": LIBRARIES if names else [],
                   "primary": flathub.ident(primary) if primary else "",
@@ -102,7 +109,8 @@ def observed(server, steps):
         server.heal()
         guest = Guest(monitor, folder, server)
         try:
-            guest.sees("network", "not connected", "ethernet", timeout=timeout)
+            guest.welcome(timeout)
+            guest.sees("network", "not connected", "ethernet")
             return steps(guest) or {}
         except (RuntimeError, TimeoutError):
             guest.look("failed")
@@ -162,11 +170,11 @@ def first(guest):
     if server.sent != before:
         raise RuntimeError("the download did not wait for the running application")
     print("Passed the download waits for the primary application", flush=True)
-    guest.sees("back", "draw closed", "skipped", "downloading")
+    guest.sees("back", "draw ended", "skipped", "downloading")
     server.hold()
     guest.sees("done", "everything is done", "skipped", "ready")
     guest.press("ret")
-    guest.sees("closed", "draw closed", "album", "ready to start")
+    guest.sees("closed", "draw ended", "album", "ready to start")
     state = guest.has("closed", "Album", "Draw", primary="Draw")
     if found := rights(state["documents"][flathub.ident("Draw")]):
         raise RuntimeError(f"an application has other rights: {', '.join(found)}")
@@ -182,7 +190,7 @@ def later(guest):
     guest.press("ret", "ret")
     guest.sees("done", "everything is done", "draw primary ready", "book ready")
     guest.press("ret")
-    guest.sees("closed", "draw closed", "draw is ready to start")
+    guest.sees("closed", "draw ended", "draw is ready to start")
     guest.has("closed", "Book", "Draw", primary="Draw")
     guest.look("restart", "restart")
     guest.sees("next-start", "draw is ready to start", "add or remove", "book")
@@ -222,6 +230,7 @@ def later(guest):
         raise RuntimeError("a file that an application saved is gone")
     # Without software the next start asks again.
     guest.look("empty-start", "restart")
+    guest.welcome()
     guest.opens_list()
 
 
@@ -292,7 +301,7 @@ def memory(guest):
     guest.press("ret")
     guest.sees("done", "everything is done", "chess ready", warning)
     guest.press("ret")
-    guest.sees("closed", "draw closed", warning)
+    guest.sees("closed", "draw ended", warning)
     guest.has("closed", "Chess", "Draw", primary="Draw")
 
 

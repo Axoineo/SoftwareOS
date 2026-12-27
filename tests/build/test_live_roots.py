@@ -4,6 +4,7 @@
 """Keep Q01 available on the offline live profile without adding capture privileges."""
 
 from fnmatch import fnmatchcase
+import gzip
 import hashlib
 import json
 import os
@@ -77,6 +78,29 @@ class LiveRootTests(unittest.TestCase):
                 with self.subTest(files=files):
                     problems = list(audit_live.application_owners(files, [manifest]))
                     self.assertEqual(bool(problems), wrong, problems)
+
+    def test_a_damaged_file_is_found(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root, database = Path(tmp, "system"), Path(tmp, "database")
+            sound = "usr/lib/modules/1/kernel/snd core.ko.zst"
+            files = {sound: b"module", "etc/passwd": b"root", "usr/share/man/page": b"left out"}
+            record = "#mtree\n/set type=file uid=0 gid=0 mode=644\n./etc time=1.0 mode=755 type=dir\n"
+            for name, data in files.items():
+                record += (f"./{name.replace(' ', chr(92) + '040')} time=1.0 size={len(data)} "
+                           f"sha256digest={hashlib.sha256(data).hexdigest()}\n")
+            path = database / "local/linux-1-1/mtree"
+            path.parent.mkdir(parents=True)
+            path.write_bytes(gzip.compress(record.encode()))
+            self.assertEqual(list(audit_live.altered(root, database)),
+                             ["no file could be compared with its package"])
+            for name in (sound, "etc/passwd"):
+                (root / name).parent.mkdir(parents=True, exist_ok=True)
+                (root / name).write_bytes(files[name])
+            (root / "etc/passwd").write_bytes(b"root and live")
+            self.assertEqual(list(audit_live.altered(root, database)), [])
+            (root / sound).write_bytes(b"\0odule")
+            self.assertEqual(list(audit_live.altered(root, database)),
+                             [f"/{sound} differs from its package"])
 
     def test_minimal_live_inputs(self):
         lock = json.loads((ROOT / "locks/arch-x86_64.json").read_text())

@@ -66,13 +66,12 @@ Both images come from the same lock and have Mesa's Vulkan drivers. The public o
 
 - One PC has run it once, with GIMP and GNOME Calculator. No recording shows its start time or the message for a wrong password.
 - Only Blender, GIMP, Wireshark and GNOME Calculator from Flathub have run. For the others the rules expect it, and the list says so for Calculator too.
-- No sound, no updates, no links between applications. [ADR 0015](../adr/0015.md#consequences-and-limits) lists them.
-- An installed disk still shows only applications of the image. It has no network page and no list yet, so the public image would have nothing to start there.
+- No updates and no links between applications. [ADR 0015](../adr/0015.md#consequences-and-limits) lists them. **Updated 27 December 2026** · Sound is [there now](../adr/0017.md).
+- An installed disk still shows only applications of the image. It has no network page and no list yet, so the public image would have nothing to start there. **Updated 27 December 2026** · A disk has [the same system as the stick](../adr/0016.md) now, with both.
 - Flathub's key in the image expires on 14 June 2027.
 
 ## Next
 
-1. The [findings of the run on the test PC](../hardware/h01-2026-12-27.md#findings): the graphics check calls a window that a person closed a failure, and an application with its own title bar can hide its window.
-2. The message for a wrong password with a real router, at the next run on a PC.
-3. Updates of installed applications, with ticket F01.
-4. Sound, with a review of its own.
+1. The message for a wrong password with a real router, at the next run on a PC.
+2. Updates of installed applications, with ticket F01.
+3. Sound, with a review of its own. **Done** with [ADR 0017](../adr/0017.md).

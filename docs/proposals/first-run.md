@@ -148,10 +148,10 @@ The keys follow [the rule for all text screens](../adr/0013.md): Esc goes back, 
 | Label | Applications | Rule |
 | --- | --- | --- |
 | Tested | 3 | A test on SoftwareOS opened, saved and closed a file with this version. With another version the list names the tested one. |
-| Should run | 2,570 | It speaks Wayland and uses maintained libraries |
-| Not available yet, found only by a search | 904 | 661 need X11, for example Krita, VLC and KiCad. 214 use libraries without support and 29 have no window. |
+| Should run | 2,560 | It speaks Wayland and uses maintained libraries |
+| Not available yet, found only by a search | 914 | 661 need X11, for example Krita, VLC and KiCad. 214 use libraries without support, 29 have no window and 10, mostly terminals, need a shell outside their sandbox. |
 
-Of the 2,573 that can run, 1,067 would like to play or record sound, 483 want cameras or other devices, 126 want programs outside their sandbox and 66 want to print. They get none of it, and the list says so for each of them. GIMP asks for every device, for example, and works without them.
+Of the 2,563 that can run, 482 want cameras or other devices, 116 want programs outside their sandbox and 66 want to print. They get none of it, and the list says so for each of them. More than a thousand play or record sound, and since 27 December they [can](../adr/0017.md). GIMP asks for every device, for example, and works without them.
 
 - **From Flathub, with a copy on the PC.** After connecting, the PC loads Flathub's index and descriptions, about 13 MB together, applies the rules itself and keeps the result with the index, 9 MB. Later it asks for changes when someone opens the list, at most once a day. New versions arrive that way without work on our side. Without internet the copy still opens and shows its date, and downloads wait.
 - **Rules, not a list by hand.** Fedora had its own short list of Flathub applications and [gave it up](https://fedoraproject.org/wiki/Changes/UnfilteredFlathub), because people were confused by the small choice.
@@ -159,7 +159,7 @@ Of the 2,573 that can run, 1,067 would like to play or record sound, 483 want ca
 - **This PC counts too.** An application that does not fit into the free space or memory cannot be chosen, and the list says why.
 - **Data never becomes a command.** The selector passes one application ID with a fixed pattern to one fixed program, which checks it again. Flatpak checks the signature with a key from the image. Every application gets the same [few rights](../adr/0015.md#what-an-application-can-reach), whatever it asks for.
 
-Two additions would open more of the list. They should start only when an application needs them. Xwayland is a download of 2 MB for most of the 661 applications that need X11. PipeWire is 22 MB for those that use sound.
+One addition would open more of the list. Xwayland is a download of 2 MB for most of the 661 applications that need X11. It should start only when an application needs it, as [sound](../adr/0017.md) does.
 
 ## Name
 
@@ -239,7 +239,7 @@ So the ISO should start fast, check the hardware and install SoftwareOS. The sam
 
 ## A simple terminal
 
-**Open, proposed on 25 December 2026.** The maintainer would like one small, plain terminal window, under SoftwareOS's name. Nothing of it is built or loaded.
+**Decided and built on 27 December 2026** with foot in the image, as [ADR 0017](../adr/0017.md) describes. The maintainer had asked for one small, plain terminal window under SoftwareOS's name. This was the comparison of 25 December.
 
 | Candidate | Download | License | Verdict |
 | --- | --- | --- | --- |
@@ -250,9 +250,19 @@ So the ISO should start fast, check the hardware and install SoftwareOS. The sam
 | kitty | 21 MB | GPL-3.0 | Large, and needs OpenGL |
 
 - **Name.** The [MIT license](https://codeberg.org/dnkl/foot/raw/branch/master/LICENSE) allows changes and another name as long as the copyright line and the license text stay with it. No fork is needed for that. The menu calls it "Terminal", and foot's own name stays in the license notices.
-- **Optional, for developers.** The system is read-only and has no package manager, `sudo` or network tools, so most people have little use for a terminal. It is an application that a person chooses, and it does not come with every image.
+- **For commands and files.** The system is read-only and has no package manager or `sudo`, so most people have little use for a terminal. It needs 0.5 MB and no memory while it is closed.
 - **Not a way into the system.** It runs as the ordinary user in the same [session](../adr/0007.md) as every application. [ADR 0006](../adr/0006.md) stays as it is: recovery never opens a shell, and no other console does.
-- **To decide.** Whether it belongs in the image or comes from the software list. An application from the image can open all of the user's files today. Flathub has foot too, with 3.5 MB, and there its shell stays inside a sandbox and sees only what it is given. That fits the list better. The [pilot](#what-the-pilot-found) allows this route, but foot itself has not been tried.
+- **In the image, not from the list.** On the test PC neither foot nor Konsole from Flathub worked. They start their shell outside the sandbox, which no application may do on SoftwareOS.
+
+## A familiar desktop
+
+**Open idea from the maintainer, 27 December 2026. To decide after the alpha, nothing is planned or built.** Text screens remind many people of the 1990s, and some will not feel at home. As a choice beside SoftwareOS's own screens, a person could install a known desktop such as GNOME or KDE Plasma, adapted a little as Ubuntu and Fedora do. Whoever chooses SoftwareOS keeps the start of today.
+
+- **It is possible.** A read-only system cannot add a desktop later like a package, because no program may change the system while it runs. The desktop has to be in an image of its own. [Fedora Silverblue](https://fedoraproject.org/atomic-desktops/silverblue/) does that with GNOME, and [KDE Linux](https://kde.org/linux) with Plasma.
+- **GNOME and Plasma run on Wayland**, which SoftwareOS has. Cinnamon and Xfce are still made mostly for X11, which the image does not have, so they would be much more work.
+- **What it costs.** Every desktop is another image to build, test, sign and update for good. It also takes the memory that SoftwareOS gives to the application, and that is [the reason to choose it](#why-people-would-choose-softwareos). With a full desktop SoftwareOS competes where the large distributions are strongest.
+- **Before that.** Phase 3 of the [roadmap](../../ROADMAP.md) brings a light interface of our own with the Control Center. It may answer the same wish without the cost.
+- **What would decide it.** Reports from people who try the alpha, the memory and start time of such an image measured on the test PC, and somebody who can maintain it.
 
 ## Why people would choose SoftwareOS
 
@@ -269,7 +279,7 @@ Users and sponsors will ask why they should leave an established distribution. A
 | Kernel to the first screen | 4.6 s in a guest with the test image, about 0.7 s more with the public one | 11.2 s to the panel for Ubuntu in the guest above | Probably faster. Only a run on one PC can say. |
 | Rendering time | 3.9 % slower with Flathub's Blender than with the image's own | Not measured | About the same everywhere |
 | Start of an application | Blender 1.5 s slower from Flathub | Not measured | No lead |
-| Choice of software, hardware and habits | 2,573 of Flathub's 3,477 applications, one PC tested | Far ahead | They stay ahead |
+| Choice of software, hardware and habits | 2,563 of Flathub's 3,477 applications, one PC tested | Far ahead | They stay ahead |
 
 **The own goal is met in a guest.** [BENCHMARKS.md](../../BENCHMARKS.md) asks for less than 200 MiB at the selector. It was 236 to 249 MiB, and with step 4 it is 168 MiB. The programs did not become smaller. The kernel kept 80 MiB free that no program could use, and it now keeps [a smaller reserve](../../profiles/live/system/etc/sysctl.d/60-softwareos.conf). `make vm-software` fails above 200 MiB, so that the system cannot grow unnoticed. The test PC has not been measured yet.
 
@@ -308,7 +318,7 @@ Every new part still has to pay for itself. Network, Flatpak and the start pictu
 2. "Continue without software" exists while there is no internet.
 3. The order above and its four ticket changes.
 
-**Still open.** Each download needs a yes of its own. The maintainer gave it for Plymouth and for the pilot's three applications on 25 December. The five packages for the network followed on 26 December. The first real disk needs a yes too. The [terminal](#a-simple-terminal) is open as well.
+**Still open.** Each download needs a yes of its own. The maintainer gave it for Plymouth and for the pilot's three applications on 25 December. The five packages for the network followed on 26 December. The first real disk needs a yes too. Sound, foot and 13 applications for tests followed on 27 December. [A familiar desktop](#a-familiar-desktop) as a choice is open until after the alpha.
 
 ## Limits of this comparison
 

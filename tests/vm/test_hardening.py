@@ -139,17 +139,6 @@ send(b'Linux version 7\\n')
             with self.subTest(after=after), self.assertRaises(RuntimeError):
                 self.run_guest(after)
 
-    def test_only_a_stall_before_the_iso_loads_is_retried(self):
-        for serial, calls in ((b"\x1b[2J", 3), (b"BdsDxe: loading Boot0002", 1)):
-            with self.subTest(serial=serial), tempfile.TemporaryDirectory() as tmp:
-                def stall(_name, _iso, _pair, folder, _accel):
-                    (folder / "serial.log").write_bytes(serial)
-                    raise TimeoutError("no UEFI menu")
-                with patch.object(hardening, "scenario", side_effect=stall) as run, \
-                        patch("builtins.print"), self.assertRaises((TimeoutError, RuntimeError)):
-                    hardening.attempts("live", None, None, Path(tmp), "kvm")
-                self.assertEqual(run.call_count, calls)
-
     def test_probe_is_never_part_of_the_image(self):
         root = Path(__file__).resolve().parents[2]
         for path in [root / "build/image.py", *(root / "profiles").rglob("*")]:

@@ -1,7 +1,12 @@
 # SPDX-FileCopyrightText: Copyright © 2026 Axoineo
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-"""I01. Exercise a reviewed pair across 20 switches and one extra interrupted launch."""
+"""I01. Exercise a reviewed pair across 20 switches and one extra interrupted launch.
+
+With --installed the image is first installed on a virtual disk, and the same run follows there. The
+inputs come the same way, and the home partition has no journal, like the live run's disk for
+changes. So the two runs differ only in where the system and the saved files are.
+"""
 import argparse
 import hashlib
 import json
@@ -9,10 +14,13 @@ import os
 from pathlib import Path
 import subprocess
 import sys
+import tempfile
 import time
 import tomllib
 
 import apps
+import boot
+import installer
 import workloads
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -81,8 +89,11 @@ def checkpoint(disk, folder, sequence):
             "selector_cpu_busy_pct": metrics["cpu_busy_pct"], "gpu_mib": metrics["gpu_max_used_vram_mib"]}
 
 
-def exercise(pair, monitor, folder, disk, timeout):
+def exercise(pair, monitor, folder, disk, timeout, password=None):
     apps.handshake(monitor)
+    if password:
+        apps.screen(monitor, folder, "password", ["type your password"], 120)
+        apps.type_text(monitor, password + "\n")
     initial, visits, launches = {}, {}, []
     identity = None
 
@@ -122,9 +133,64 @@ def exercise(pair, monitor, folder, disk, timeout):
     return {"switches": SWITCHES, "successful_launches": sum(visits.values()), "launches": launches}
 
 
+def install(pc):
+    """Install the image and choose a password, as installer.py does for its own cases."""
+    disk = pc.disk("target", "nvme")
+
+    def steps(guest):
+        installer.opens_installer(guest, software=True)
+        installer.erase(guest, "NVMe")
+        installer.installed(guest)
+
+    def first(guest):
+        installer.new_password(guest, pc.secret)
+        guest.sees("start", "ready to start")
+        installer.off(guest)
+
+    pc.start("install", steps, stick=True)
+    sizes = installer.same_system(disk)
+    pc.start("first", first)
+    home = f"{disk.path}?offset={installer.START['home'] * installer.MIB}"
+    if disk.fsck("home", "-p") != 0:
+        raise RuntimeError("the home partition was not sound after the first start")
+    subprocess.run(["tune2fs", "-O", "^has_journal", home], check=True, capture_output=True)
+    return disk, home, sizes
+
+
+def run_installed(label, overlay, pair, report):
+    """The run of apps.run(), but from a disk with the image and after the password"""
+    iso = Path(os.environ["ISO"]).resolve()
+    report["iso_sha256"] = boot.verify_iso(iso, os.environ["ISO_SHA256"])
+    base = Path("out/i02").resolve()
+    base.mkdir(parents=True, exist_ok=True)
+    folder = Path(tempfile.mkdtemp(prefix="performance-", dir=base))
+    print(f"Evidence: {folder}", flush=True)
+    pc = installer.PC(folder / "pc", installer.write_stick(iso, folder))
+    disk, home, report["sizes"] = install(pc)
+    pc.stick.unlink()
+    changes = apps.overlay_disk(folder, label, overlay, journal=False)
+    qmp = folder / "qmp.sock"
+    command = boot.qemu_command(
+        None, pc.rom, pc.settings, pc.accel, usb=True, disks=[(disk.path, disk.bus)],
+        options=f"{boot.SERIAL} {apps.CHANGES}={label}") + [
+        "-drive", f"if=virtio,format=raw,file={boot.drive(changes)}",
+        "-qmp", f"unix:{qmp},server=on,wait=off"]
+    slow = pc.accel == "tcg"
+    started = time.monotonic()
+    apps.guest(command, folder, None, 540 if slow else 120, qmp, lambda monitor: report.update(
+        exercise(pair, monitor, folder, home, 600 if slow else 180, pc.secret)), installed=True)
+    report["elapsed_seconds"] = round(time.monotonic() - started, 2)
+    if installer.same_system(disk)["partitions"]["system-a"] != report["sizes"]["partitions"][
+            "system-a"]:
+        raise RuntimeError("the system has changed while it was in use")
+    disk.path.unlink()
+    (folder / "report.json").write_text(json.dumps(report | {"status": "passed"}, indent=2) + "\n")
+
+
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.parse_args()
+    parser = argparse.ArgumentParser(description=" ".join(__doc__.split("\n\n")[0].split()))
+    parser.add_argument("--installed", action="store_true", help="run from a disk")
+    installed_disk = parser.parse_args().installed
     menu, _ = applications.configuration(PROFILE)
     installed = tomllib.loads(PROFILE.read_text())["applications"]
     pair = select_pair(installed, os.getenv("SMOKE_APPS", "").split(), workloads.REVIEWED)
@@ -132,7 +198,11 @@ def main():
     report = {"applications": [menu[d.app_id] for d in pair],
               "profile_sha256": hashlib.sha256(PROFILE.read_bytes()).hexdigest(),
               "inputs": {path: hashlib.sha256(data).hexdigest() for path, data in overlay.items()}}
-    apps.run("i01", "SOSI01", overlay, lambda *args: exercise(pair, *args), report, journal=False)
+    if installed_disk:
+        run_installed("SOSI01", overlay, pair, report)
+    else:
+        apps.run("i01", "SOSI01", overlay, lambda *args: exercise(pair, *args), report,
+                 journal=False)
     print("I01 passed 20 switches, interrupted launch, file integrity and selector recovery")
 
 

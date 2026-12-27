@@ -10,12 +10,22 @@ SPDX-License-Identifier: GPL-3.0-or-later
     a menu that can end the session and they start desktop programs that are not installed.
   -->
   <theme>
-    <!-- No minimize button. Without a taskbar, a minimized window looks lost. -->
+    <!-- No minimize button, because there is no taskbar. A window that an application hides by
+         itself comes back at once, see crates/selector/src/wayland.rs. -->
     <titlebar><layout>icon:max,close</layout></titlebar>
     <!-- For a window without an icon of its own, in place of labwc's -->
     <fallbackAppIcon>softwareos</fallbackAppIcon>
   </theme>
   <keyboard>
+    <keybind key="XF86AudioRaiseVolume">
+      <action name="Execute" command="wpctl set-volume --limit 1 @DEFAULT_AUDIO_SINK@ 5%+"/>
+    </keybind>
+    <keybind key="XF86AudioLowerVolume">
+      <action name="Execute" command="wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-"/>
+    </keybind>
+    <keybind key="XF86AudioMute">
+      <action name="Execute" command="wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"/>
+    </keybind>
     <keybind key="A-F4"><action name="Close" /></keybind>
     <keybind key="A-Tab"><action name="NextWindow" /></keybind>
     <keybind key="A-S-Tab"><action name="PreviousWindow" /></keybind>

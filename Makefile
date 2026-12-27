@@ -11,12 +11,12 @@ pending := upgrade-test:R04 recovery-test:R04 release-check:L01
 unavailable := $(foreach pair,$(pending),$(firstword $(subst :, ,$(pair))))
 
 .PHONY: help setup prerequisites check check-plan format lint test build clean vm vm-selector vm-graphics vm-hardening vm-blender vm-wireshark smoke graphics-test resolve iso rebuild-check $(unavailable)
-.PHONY: bench fixtures fixtures-verify image vm-image installer-preview vm-installer progress
-.PHONY: login-image vm-state vm-recovery vm-performance vm-start vm-hardware vm-network vm-software vm-windows hardware-iso
+.PHONY: bench fixtures fixtures-verify progress vm-installer vm-performance
+.PHONY: vm-start vm-hardware vm-network vm-software vm-sound vm-windows hardware-iso
 
 help:
-	@echo "Hardware: hardware-iso vm-start vm-hardware vm-network vm-software vm-windows"
-	@echo "Installed VM: image vm-image installer-preview vm-installer login-image vm-state vm-recovery vm-performance"
+	@echo "Hardware: hardware-iso vm-start vm-hardware vm-network vm-software vm-sound vm-windows"
+	@echo "Installed on a virtual disk: vm-installer vm-performance"
 	@echo "Update README: progress"
 	@echo "Development: bench setup check check-plan format lint test build clean vm vm-selector vm-graphics vm-hardening vm-blender vm-wireshark smoke graphics-test resolve iso rebuild-check"
 	@echo "Application fixtures: fixtures fixtures-verify"
@@ -105,6 +105,9 @@ vm-network:
 vm-software:
 	$(PYTHON) tests/vm/software.py
 
+vm-sound:
+	$(PYTHON) tests/vm/sound.py
+
 vm-windows:
 	$(PYTHON) tests/vm/windows.py
 
@@ -117,30 +120,11 @@ resolve:
 iso:
 	$(PYTHON) build/image.py
 
-image:
-	unshare --map-auto --map-root-user --net -- $(PYTHON) build/installed.py
-
-vm-image:
-	$(PYTHON) tests/vm/installed_boot.py
-
-installer-preview:
-	$(PYTHON) tests/vm/installer.py
-
 vm-installer:
-	$(PYTHON) tests/vm/installer.py --test
-
-login-image:
-	cargo build --locked --offline --release -p softwareos-selector --bin softwareos-selector
-	unshare --map-auto --map-root-user --net -- $(PYTHON) build/installed.py --login
-
-vm-state:
-	$(PYTHON) tests/vm/state.py
-
-vm-recovery:
-	$(PYTHON) tests/vm/recovery.py $(CASES)
+	$(PYTHON) tests/vm/installer.py $(CASES)
 
 vm-performance:
-	$(PYTHON) tests/vm/installed_smoke.py
+	$(PYTHON) tests/vm/smoke.py --installed
 
 rebuild-check:
 	$(PYTHON) build/image.py --compare

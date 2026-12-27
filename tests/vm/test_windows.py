@@ -55,15 +55,26 @@ class WindowRules(unittest.TestCase):
 
     def test_keyboard_closes_and_changes_windows(self):
         keys = {bind.get("key"): [action.get("name") for action in bind]
-                for bind in self.config.iter("keybind")}
+                for bind in self.config.iter("keybind")
+                if not bind.get("key").startswith("XF86Audio")}
         self.assertEqual(keys, {"A-F4": ["Close"], "A-Tab": ["NextWindow"],
                                 "A-S-Tab": ["PreviousWindow"]})
 
-    def test_nothing_starts_a_program_or_ends_the_session(self):
+    def test_volume_keys_work_and_no_other_program_starts(self):
+        started = [(bind.get("key"), action.get("command")) for bind in self.config.iter("keybind")
+                   for action in bind if action.get("name") == "Execute"]
+        output = "@DEFAULT_AUDIO_SINK@"
+        self.assertEqual(started, [
+            ("XF86AudioRaiseVolume", f"wpctl set-volume --limit 1 {output} 5%+"),
+            ("XF86AudioLowerVolume", f"wpctl set-volume {output} 5%-"),
+            ("XF86AudioMute", f"wpctl set-mute {output} toggle")])
+        self.assertEqual(len(self.config.findall(".//action[@name='Execute']")), len(started))
+
+    def test_nothing_ends_the_session(self):
         self.assertIsNone(self.config.find(".//default"), "labwc's defaults open menus")
         used = {action.get("name") for action in self.config.iter("action")}
-        self.assertLessEqual(used, {"Close", "Focus", "Move", "NextWindow", "PreviousWindow",
-                                    "Raise", "Resize", "ToggleMaximize"})
+        self.assertLessEqual(used, {"Close", "Execute", "Focus", "Move", "NextWindow",
+                                    "PreviousWindow", "Raise", "Resize", "ToggleMaximize"})
 
 
 class TitleBar(unittest.TestCase):

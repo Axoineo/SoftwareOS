@@ -6,6 +6,7 @@
 
 use super::flathub::Store;
 use super::install::{self, End, Start};
+use super::logo;
 use super::network::{self, Visit};
 use super::software::{Answer, Chooser, Here, List, Plan};
 use super::terminal::{self, Key, Keys, Page, Style};
@@ -103,7 +104,7 @@ impl<R: BufRead, W: Write> Way<'_, R, W> {
                 Some(_) => break Load::Failed(loader.reason()),
                 None => {}
             }
-            if changed | terminal::logo::refresh() {
+            if changed | logo::refresh() {
                 let mut page = Self::page("Choose your software");
                 page.body()
                     .text("Loading the list of software from Flathub...");
@@ -113,7 +114,7 @@ impl<R: BufRead, W: Write> Way<'_, R, W> {
                 page.show(self.out)?;
                 changed = false;
             }
-            if self.keys.next()? == Some(Key::Escape) {
+            if self.keys.wait()? == Some(Key::Escape) {
                 break Load::Canceled;
             }
         };
@@ -146,7 +147,7 @@ impl<R: BufRead, W: Write> Way<'_, R, W> {
             page.steps(Some(("Esc", self.leave)), Some(("Enter", "Try again")), &[]);
             page.show(self.out)?;
             loop {
-                match self.keys.next()? {
+                match self.keys.wait()? {
                     None | Some(Key::Escape) => return Ok(None),
                     Some(Key::Enter) => break,
                     Some(_) => {}
@@ -174,7 +175,7 @@ impl<R: BufRead, W: Write> Way<'_, R, W> {
         chooser.say(reason.unwrap_or_default());
         loop {
             chooser.page(terminal::size()).show(self.out)?;
-            let Some(key) = self.keys.next()? else {
+            let Some(key) = self.keys.wait()? else {
                 return Ok(None);
             };
             match chooser.press(key) {

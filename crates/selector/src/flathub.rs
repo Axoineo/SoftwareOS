@@ -114,6 +114,50 @@ fn taken(path: &Path) -> u64 {
 }
 
 /// The software of one person
+/// How an application wants to be started from a menu
+#[derive(Debug, Default, PartialEq, Eq)]
+pub struct Start {
+    /// The program in its sandbox, as an option of `flatpak run`
+    pub command: Option<String>,
+    pub words: Vec<String>,
+}
+
+/// The words of a line in a desktop file. Quotes hold a word with spaces together.
+fn words(line: &str) -> Vec<String> {
+    let mut words = Vec::new();
+    let mut word: Option<String> = None;
+    let (mut quoted, mut letters) = (false, line.chars());
+    while let Some(letter) = letters.next() {
+        match letter {
+            '"' => {
+                quoted = !quoted;
+                word.get_or_insert_default();
+            }
+            '\\' if quoted => word.get_or_insert_default().extend(letters.next()),
+            ' ' if !quoted => words.extend(word.take()),
+            _ => word.get_or_insert_default().push(letter),
+        }
+    }
+    words.extend(word);
+    words
+}
+
+/// Read the line that Flatpak has written into the application's desktop file. Only what the
+/// application itself gets is taken from it, and no other option of Flatpak.
+fn read_start(text: &str, id: &str) -> Start {
+    let line = text.lines().find_map(|line| line.strip_prefix("Exec="));
+    let mut all = words(line.unwrap_or_default()).into_iter();
+    let options: Vec<_> = all.by_ref().take_while(|word| word != id).collect();
+    let command = options.into_iter().find(|w| w.starts_with("--command="));
+    // Places for files that a person opens, such as "@@u %U @@"
+    let is_place = |word: &str| word.starts_with("@@") || word.len() == 2 && word.starts_with('%');
+    let words = all.filter(|word| !is_place(word));
+    Start {
+        command,
+        words: words.map(|word| word.replace("%%", "%")).collect(),
+    }
+}
+
 pub struct Store {
     home: PathBuf,
 }
@@ -188,6 +232,13 @@ impl Store {
         }
         let output = self.run(&["list", "--app", "--columns=application,name,version"])?;
         Ok(read_installed(&String::from_utf8_lossy(&output.stdout)))
+    }
+
+    /// Without a desktop file the application starts as its sandbox says.
+    pub fn start(&self, id: &str) -> Start {
+        let file = format!("exports/share/applications/{id}.desktop");
+        let text = fs::read_to_string(self.installation().join(file));
+        read_start(&text.unwrap_or_default(), id)
     }
 
     pub fn is_installed(&self, id: &str) -> bool {
@@ -333,6 +384,30 @@ pub fn is_connection(text: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_application_gets_the_words_of_its_desktop_file() {
+        let read = |line: &str| read_start(&format!("[Desktop Entry]\n{line}\n"), "io.mpv.Mpv");
+        let start = |command: &str, words: &[&str]| Start {
+            command: Some(format!("--command={command}")),
+            words: words.iter().map(|word| word.to_string()).collect(),
+        };
+        let line = "Exec=/usr/bin/flatpak run --branch=stable --arch=x86_64 --command=mpv \
+            --file-forwarding io.mpv.Mpv --player-operation-mode=pseudo-gui -- @@u %U @@";
+        assert_eq!(
+            read(line),
+            start("mpv", &["--player-operation-mode=pseudo-gui", "--"])
+        );
+        let line = "Exec=/usr/bin/flatpak run --share=network --command=\"my player\" io.mpv.Mpv \
+            --title \"100%% \\\"loud\\\"\" %f\nExec=/usr/bin/flatpak run io.mpv.Mpv --other";
+        assert_eq!(
+            read(line),
+            start("my player", &["--title", "100% \"loud\""])
+        );
+        for nothing in ["", "Name=mpv", "Exec=/usr/bin/other --command-line --all"] {
+            assert_eq!(read(nothing), Start::default(), "{nothing}");
+        }
+    }
 
     #[test]
     fn only_flatpaks_form_is_an_id() {

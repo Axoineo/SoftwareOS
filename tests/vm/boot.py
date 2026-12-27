@@ -58,9 +58,8 @@ def verify_iso(iso, expected):
 # adds only the kernel's errors, on both.
 SERIAL = "console=ttyS0,115200n8 loglevel=4 systemd.show_status=true"
 SCREEN = "console=ttyS0,115200n8 console=tty0 loglevel=4"
-BUSES = {"virtio": [], "nvme": ["nvme,drive=disk,serial=guest,bootindex=0"],
-         "sata": ["ide-hd,drive=disk,bootindex=0"],
-         "usb": ["qemu-xhci,id=xhci", "usb-storage,drive=disk,bus=xhci.0,bootindex=0"]}
+BUSES = {"virtio": "virtio-blk-pci", "nvme": "nvme", "sata": "ide-hd",
+         "usb": "usb-storage,bus=xhci.0"}
 
 
 def drive(path):
@@ -68,38 +67,42 @@ def drive(path):
     return str(path).replace(",", ",,")
 
 
-def qemu_command(media, rom, variables, accel, *, installed=False, persistent=False, usb=False,
-                 options=SERIAL, bus="virtio"):
+def disk_words(number, path, bus):
+    """A private disk that the guest may change. Its file grows only with what is written."""
+    name = f"disk{number}"
+    return ["-drive", f"if=none,id={name},format=raw,discard=unmap,detect-zeroes=unmap,"
+                      f"file={drive(path)}",
+            "-device", f"{BUSES[bus]},id={name},drive={name},serial={name}"]
+
+
+def qemu_command(media, rom, variables, accel, *, usb=False, disks=(), options=SERIAL):
+    """The words for a PC with the read-only image in its drive or on a stick. disks are pairs of a
+    file and a bus. Without an image the PC starts from them and gets the options."""
     if accel not in ("tcg", "kvm"):
         raise ValueError("ACCEL must be tcg or kvm")
-    if usb and (installed or persistent):
-        raise ValueError("USB tests use only a read-only live image")
-    if persistent and not installed:
-        raise ValueError("persistent writes require a disposable installed guest")
-    if usb:
-        target = f"if=none,id=stick,format=raw,readonly=on,file={drive(media)}"
-    elif installed:
-        snapshot = "off" if persistent else "on"
-        slot = "if=virtio" if bus == "virtio" else "if=none,id=disk"
-        target = f"{slot},format=raw,snapshot={snapshot},file={drive(media)}"
-    else:
-        target = f"if=ide,media=cdrom,format=raw,readonly=on,file={drive(media)}"
+    if not media and not disks:
+        raise ValueError("the PC has nothing to start from")
+    image = f"format=raw,readonly=on,file={drive(media)}"
+    # KVM's own interrupt controller sometimes loses the timer of the firmware, which then waits
+    # for it forever: about one start of five on Linux 7.3. QEMU's controller lost none of 69.
+    engine, processor = ("kvm,kernel-irqchip=split", "host") if accel == "kvm" else (accel, "max")
     return [
         "qemu-system-x86_64", "-no-user-config", "-nodefaults", "-no-reboot",
         "-run-with", "exit-with-parent=on",  # A test that is stopped leaves no guest behind.
-        "-machine", "q35", "-accel", accel, "-cpu", "host" if accel == "kvm" else "max",
+        "-machine", "q35", "-accel", engine, "-cpu", processor,
         "-m", "1536", "-smp", "2", "-nic", "none", "-monitor", "none",
         "-device", "VGA", "-display", "none", "-serial", "stdio",
-        "-boot", "order=c,strict=on" if installed or usb else "order=d,strict=on",
         "-sandbox", "on,obsolete=deny,elevateprivileges=deny,spawn=deny,resourcecontrol=deny",
         "-drive", f"if=pflash,unit=0,format=raw,readonly=on,file={drive(rom)}",
         "-drive", f"if=pflash,unit=1,format=raw,file={drive(variables)}",
+        "-device", "qemu-xhci,id=xhci",
+        *([] if not media else ["-drive", f"if=none,id=stick,{image}", "-device",
+                                "usb-storage,drive=stick,bus=xhci.0,removable=on"] if usb
+          else ["-drive", f"if=ide,media=cdrom,{image}"]),
+        *(word for number, disk in enumerate(disks) for word in disk_words(number, *disk)),
         *(["-smbios", "type=11,value=io.systemd.stub.kernel-cmdline-extra=" + drive(options)]
-          if installed else []),
-        *(word for device in (BUSES[bus] if installed else []) for word in ("-device", device)),
-        "-drive", target,
-    ] + (["-device", "qemu-xhci,id=xhci", "-device",
-          "usb-storage,drive=stick,bus=xhci.0,removable=on"] if usb else [])
+          if disks else []),
+    ]
 
 
 # The firmware prints this when it starts the loader, which then shows no menu until Esc.
@@ -129,16 +132,15 @@ def edit(options=b""):
     return b"\x0e" * ENTRY_LINE + b"\x05" + CONSOLE + options + b"\x18"
 
 
-def observe(proc, log, timeout, options=b"", goal=None, fatal=FATAL, menu_timeout=None):
+def observe(proc, log, timeout, options=b"", goal=None, fatal=FATAL, *, installed=False):
     """Drive GRUB over COM1, keeping one deadline even if the guest goes silent.
 
     Open the hidden menu with Esc. Append kernel options for this boot and wait for goal instead of
-    the serial login.
+    the serial login. An installed disk shows no menu.
     """
-    started = time.monotonic()
-    deadline = started + min(timeout, menu_timeout or timeout)
+    deadline = time.monotonic() + timeout
     tail = b""
-    stage = "UEFI menu"
+    stage = "boot file" if installed else "UEFI menu"
     keys = b""
     next_key = 0
     with selectors.DefaultSelector() as selector:
@@ -162,6 +164,8 @@ def observe(proc, log, timeout, options=b"", goal=None, fatal=FATAL, menu_timeou
             tail = (tail + chunk)[-16384:]
             if any(text in tail for text in fatal):
                 raise RuntimeError(f"guest failed while waiting for {stage}")
+            if stage == "boot file" and LOADER in tail:
+                stage = "serial login"
             if stage == "UEFI menu":
                 if MENU not in tail:
                     if not keys and LOADER in tail:
@@ -169,14 +173,14 @@ def observe(proc, log, timeout, options=b"", goal=None, fatal=FATAL, menu_timeou
                         keys, next_key = b"\x1b" * 60, time.monotonic() + SCREEN_DELAY
                     continue
                 stage, keys, tail = "GRUB editor", b"e", b""
-                deadline = started + timeout
                 next_key = time.monotonic() + LATE_ESC
             elif stage == "GRUB editor" and ENTRY in tail:
                 stage, keys, tail = "Linux kernel", edit(options), b""
                 next_key = time.monotonic() + SCREEN_DELAY
             elif stage == "Linux kernel" and not keys and b"Linux version " in tail:
                 stage, tail = "serial login", tail.split(b"Linux version ", 1)[1]
-            if stage == "serial login" and (goal in tail if goal else LOGIN.search(tail)):
+            if (installed or stage == "serial login") and (goal in tail if goal
+                                                           else LOGIN.search(tail)):
                 return
     raise TimeoutError(f"no {stage} within {timeout}s")
 

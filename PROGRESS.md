@@ -46,7 +46,7 @@ The [standing handoff procedure](docs/handoffs/README.md) lets Opus take indepen
 
 **Passed on 23 December 2026** · Started `d02/installer-preview` after fetching origin and fast-forwarding main to `5bc9d74`. It includes both D01 and the H01 corrections in `949f46e`. The H01 fixture isolation and replacement catalog regressions pass. Hardware qualification remains open. Opus owns the independent D03 preference work in [the handoff](docs/handoffs/D02.md).
 
-The [installer](docs/adr/0009.md) uses the reviewed 20 GiB D01 image from `out/d01/build-myx_miw5/`, SHA-256 `1ffbc6864050140bd56b8fed96df4c3aca70e0bd3f73c55535ed32693d8b5b9b`. The [worker commands](DEVELOPMENT.md#d02-installer-preview) created fresh virtual targets. The package lock, selector and source image are unchanged.
+The [installer](docs/adr/0009.md) uses the reviewed 20 GiB D01 image from `out/d01/build-myx_miw5/`, SHA-256 `1ffbc6864050140bd56b8fed96df4c3aca70e0bd3f73c55535ed32693d8b5b9b`. The [worker commands](DEVELOPMENT.md#i02-installation-on-virtual-disks) created fresh virtual targets. The package lock, selector and source image are unchanged.
 
 | KVM scenario | Observation |
 | --- | --- |
@@ -65,7 +65,7 @@ The power-cut test covers interruption during the body copy. A failure during th
 
 ## D01 · Installed disk
 
-**Passed on 23 December 2026** on `d01/installed-image` from `8185c04`. The builder used the [I01](#i01--one-boot-live-integration) private ISO and the same reviewed inventory of 484 live packages. ISO SHA-256 was `e71e54f851ff768412c7f20cb72335eb84bfcb99f7103e94a7a5d544b5d9e8ac`. The profile, application manifests and lock are unchanged. [ADR 0008](docs/adr/0008.md) records the layout and test key policy. See the [build and VM commands](DEVELOPMENT.md#d01-installed-disk).
+**Passed on 23 December 2026** on `d01/installed-image` from `8185c04`. The builder used the [I01](#i01--one-boot-live-integration) private ISO and the same reviewed inventory of 484 live packages. ISO SHA-256 was `e71e54f851ff768412c7f20cb72335eb84bfcb99f7103e94a7a5d544b5d9e8ac`. The profile, application manifests and lock are unchanged. [ADR 0008](docs/adr/0008.md) records the layout and test key policy. See the [build and VM commands](DEVELOPMENT.md#i02-installation-on-virtual-disks).
 
 - `make image DISK_MIB=18177` rejected the disk before allocation. The minimum is 18178 MiB. See `out/d01/undersized.log`.
 - The 20 GiB trial disk in `out/d01/trial/` has SHA-256 `9069d288f2702c0f6fbd7b056dec1e36757eec68e4b070d44ea454109c7d243e`. Both EFI signatures passed verification. The initial log reader expected a suppressed kernel banner. It now checks the initramfs, integrity setup, mount and shutdown messages.
@@ -500,7 +500,7 @@ The automated run did not pass. Tesseract read “Wireshark” as “Uireshark�
 
 ## D03 · Preference state · Opus
 
-**23 December 2026** on `d03/user-state` from `5bc9d74`, following the brief in Codex's D02 handoff. This covers only the unprivileged preference part of D03. [The module](profiles/installed/state/preferences.py) creates, migrates, repairs and updates one account's preferences in `$XDG_CONFIG_HOME/softwareos`. It uses a versioned, application-independent schema, atomic saves with a previous copy, a writer lock and a fixed error contract with exit codes. It runs as the session account, refuses root and never opens anything outside its folder. Application IDs are opaque. The [handoff](docs/handoffs/D03.md) gives the interface, schema, error contract and requests for Codex.
+**23 December 2026** on `d03/user-state` from `5bc9d74`, following the brief in Codex's D02 handoff. This covers only the unprivileged preference part of D03. [The module](https://github.com/Axoineo/SoftwareOS/blob/5357657271f8ee53155e0596648dd6e188cf33e9/profiles/installed/state/preferences.py) creates, migrates, repairs and updates one account's preferences in `$XDG_CONFIG_HOME/softwareos`. It uses a versioned, application-independent schema, atomic saves with a previous copy, a writer lock and a fixed error contract with exit codes. It runs as the session account, refuses root and never opens anything outside its folder. Application IDs are opaque. The [handoff](docs/handoffs/D03.md) gives the interface, schema, error contract and requests for Codex.
 
 **Unit evidence** — 61 new tests use temporary homes holding project files and another program's settings, and prove those keep their bytes, inode and modification time. They cover first use, including six simultaneous first uses. They cover repeated runs that write nothing, 25 invalid changes and 32 damaged documents, newer schemas shown read-only or not at all, and injected migrations. A child is killed with SIGKILL before each of the 35 disk changes in first use, update, migration and repair, then again with a half-written file, giving 70 states. Each recovers. EROFS, EACCES, EPERM, ENOSPC, EDQUOT and EIO are injected at each save step. Six forked writers run with a reader, and links, FIFOs and foreign or writable folders are refused. An audit hook checks every path touched during a session with 28 IDs. Where unprivileged namespaces work, a private 128 KiB tmpfs gives real ENOSPC for blocks and inodes and a bind mount gives EROFS. Each of 48 deliberate faults planted in a scratch copy of the module failed at least one test. The first run caught 46, and the two weak tests were strengthened.
 
@@ -550,7 +550,7 @@ The automated run did not pass. Tesseract read “Wireshark” as “Uireshark�
 
 ## I02 · Inventory comparison · Opus
 
-**24 December 2026** on `i02/inventory-compare` from `62e2243`, item 2 of the standing Opus assignment on the coordination board and preparation for I02. [The comparison](tools/compare_inventory.py) reads saved B02 package lists, saved pacman databases in D01's installed layout and the lock offline. It reports missing, extra, drifted, duplicate, build-only and malformed entries, and links a D01 or D03 `build.json` and B02's `SHA256SUMS` to the lock, ISO and files. It mounts, extracts, builds and boots nothing. The [handoff](docs/handoffs/I02-inventory.md) documents the expected differences and the procedure for I02 qualification.
+**24 December 2026** on `i02/inventory-compare` from `62e2243`, item 2 of the standing Opus assignment on the coordination board and preparation for I02. [The comparison](https://github.com/Axoineo/SoftwareOS/blob/5357657271f8ee53155e0596648dd6e188cf33e9/tools/compare_inventory.py) reads saved B02 package lists, saved pacman databases in D01's installed layout and the lock offline. It reports missing, extra, drifted, duplicate, build-only and malformed entries, and links a D01 or D03 `build.json` and B02's `SHA256SUMS` to the lock, ISO and files. It mounts, extracts, builds and boots nothing. The [handoff](docs/handoffs/I02-inventory.md) documents the expected differences and the procedure for I02 qualification.
 
 **Unit evidence** — 66 new tests use synthetic lists, databases, locks, build records and checksum files. They include symbolic links, pipes and paths swapped between check and open, untrusted text with terminal escapes and contract tests against the checked-in lock and the B02 and D01 source. Of 50 faults planted in a scratch copy of the tool, the tests caught 49. The remaining one is equivalent. Read-only runs on saved files matched B02 build `z_uxju44` and the D01 build made from it, and reported the five firmware packages a newer lock adds.
 
@@ -560,7 +560,7 @@ The automated run did not pass. Tesseract read “Wireshark” as “Uireshark�
 
 ## I02 · Recovery matrix · Opus
 
-**24 December 2026** on `i02/recovery-plan` from `62e2243`, item 3 of the standing Opus assignment on the coordination board and preparation for I02. [The recovery matrix](docs/installation/recovery-matrix.md) maps each credible failure of the D01 disk, the D02 installer and D03 login and state to its evidence, the effect on data, the gaps and a check that repeats on disposable media. It proposes six guest checks for I02 and lists nine gaps for review, led by the lack of any way to reach `/home` after a root verification failure. The [handoff](docs/handoffs/I02-recovery.md) holds the requests for Codex.
+**24 December 2026** on `i02/recovery-plan` from `62e2243`, item 3 of the standing Opus assignment on the coordination board and preparation for I02. [The recovery matrix](https://github.com/Axoineo/SoftwareOS/blob/5357657271f8ee53155e0596648dd6e188cf33e9/docs/installation/recovery-matrix.md) maps each credible failure of the D01 disk, the D02 installer and D03 login and state to its evidence, the effect on data, the gaps and a check that repeats on disposable media. It proposes six guest checks for I02 and lists nine gaps for review, led by the lack of any way to reach `/home` after a root verification failure. The [handoff](docs/handoffs/I02-recovery.md) holds the requests for Codex.
 
 **Unit evidence** — 10 new tests cover recovery paths no existing test reached. A retry after an interrupted install completes an exact copy with the same image, and stops before any header with another image or after a partial header write. A first-boot enrollment cut before its commit enrolls again. 11 failed preconditions or damaged account state refuse before any prompt, write or mount. A full or read-only `/var` at first boot fails closed and enrolls after repair, and an enrolled account needs no write to `/var`. Login falls back to defaults when the preference store cannot open its folder. 19 faults were planted in scratch copies of the product code. The new file caught all 19 and the existing D02 and D03 suites caught one.
 
@@ -570,7 +570,7 @@ The automated run did not pass. Tesseract read “Wireshark” as “Uireshark�
 
 ## I02 · Installed disk size report · Opus
 
-**24 December 2026** on `i02/size-report` from `62e2243`, a self-identified gap after the standing Opus list. I02 needs a size calculation and ADR 0008 asks for measured installed footprints. [The size report](tools/installed_size.py) reads a saved raw disk offline and read-only, checks both GPTs against `build/disk.py`'s plan and reports FAT32, ext4 and dm-verity use per partition. The minimum disk is 18178 MiB. Both saved 20 GiB development disks, D01 `build-myx_miw5` and D03 `build-pjdwm69k`, matched the plan. Their root uses 5861 of 8192 MiB (72 %) and the SHA-256 tree 64.5 of 128 MiB. The [handoff](docs/handoffs/I02-size.md) has the full table and the size formula.
+**24 December 2026** on `i02/size-report` from `62e2243`, a self-identified gap after the standing Opus list. I02 needs a size calculation and ADR 0008 asks for measured installed footprints. [The size report](https://github.com/Axoineo/SoftwareOS/blob/5357657271f8ee53155e0596648dd6e188cf33e9/tools/installed_size.py) reads a saved raw disk offline and read-only, checks both GPTs against `build/disk.py`'s plan and reports FAT32, ext4 and dm-verity use per partition. The minimum disk is 18178 MiB. Both saved 20 GiB development disks, D01 `build-myx_miw5` and D03 `build-pjdwm69k`, matched the plan. Their root uses 5861 of 8192 MiB (72 %) and the SHA-256 tree 64.5 of 128 MiB. The [handoff](docs/handoffs/I02-size.md) has the full table and the size formula.
 
 **Unit evidence** — 30 new tests use sparse disks whose GPT, FAT32, ext4 and dm-verity headers the tests write. They cover damaged and inconsistent tables and file systems, 300 random metadata changes, unreadable paths, a read-only open within a fixed read budget and the command line. All 34 faults planted in a scratch copy of the tool were caught, 6 of them after new tests.
 
@@ -592,7 +592,7 @@ The automated run did not pass. Tesseract read “Wireshark” as “Uireshark�
 
 ## I02 · Installed settings · Opus
 
-**24 December 2026** on `i02/installed-settings` from `62e2243`, a self-identified gap after the standing Opus list. I02 compares the installed and live systems. [The settings page](docs/installation/live-settings.md) lists all 17 live files, 15 kept and 2 removed, and every change the installed builder makes for the D01 and D03 disks. [The test](tests/build/test_installed_settings.py) checks both tables against the real builder code, so a new setting cannot reach an installed disk unlisted.
+**24 December 2026** on `i02/installed-settings` from `62e2243`, a self-identified gap after the standing Opus list. I02 compares the installed and live systems. [The settings page](https://github.com/Axoineo/SoftwareOS/blob/5357657271f8ee53155e0596648dd6e188cf33e9/docs/installation/live-settings.md) lists all 17 live files, 15 kept and 2 removed, and every change the installed builder makes for the D01 and D03 disks. [The test](https://github.com/Axoineo/SoftwareOS/blob/5357657271f8ee53155e0596648dd6e188cf33e9/tests/build/test_installed_settings.py) checks both tables against the real builder code, so a new setting cannot reach an installed disk unlisted.
 
 **Found** — The installed tty1 loses the live restart policy, so six quick Ctrl+D presses end the only console until a restart. The restart prompt still speaks of a live session and says that no disk was changed. Both are expected failures with a proposed change in the [handoff](docs/handoffs/I02-settings.md). The volatile journal and the serial-only boot console need a decision before an installed disk runs on a PC.
 
@@ -602,7 +602,7 @@ The automated run did not pass. Tesseract read “Wireshark” as “Uireshark�
 
 ## I02 · Installed performance plan · Opus
 
-**24 December 2026** on `i02/performance-plan` from `62e2243`, a self-identified gap after the standing Opus list. I02 asks for the installed performance suite, but `make smoke` adds its workloads and observer through a live overlay that a verified root does not have. [The plan](docs/installation/performance-run.md) gives every file a place in the home folder, proposes a run on a private disk copy and moves result checks to after power-off.
+**24 December 2026** on `i02/performance-plan` from `62e2243`, a self-identified gap after the standing Opus list. I02 asks for the installed performance suite, but `make smoke` adds its workloads and observer through a live overlay that a verified root does not have. [The plan](https://github.com/Axoineo/SoftwareOS/blob/5357657271f8ee53155e0596648dd6e188cf33e9/docs/installation/performance-run.md) gives every file a place in the home folder, proposes a run on a private disk copy and moves result checks to after power-off.
 
 **Tried without a guest** — With programs copied read-only from a saved D03 disk and run in an isolated sandbox, Blender built and rendered the A01 project from the home folder and the reviewed colour check passed. Files placed in a copy of the home partition left a clean file system. The observer's user service passed the disk's own systemd check. The [handoff](docs/handoffs/I02-performance.md) lists the runner changes for Codex.
 
@@ -610,7 +610,7 @@ The automated run did not pass. Tesseract read “Wireshark” as “Uireshark�
 
 ## I02 · Deployment record · Opus
 
-**24 December 2026** on `i02/deployment-record` from `02b81e5`, a self-identified gap. I02 must document a known-good deployment and recovery steps, but nothing said what a deployment is or showed that a build record, its disk and the saved guest runs belong together. [The record](docs/installation/deployment-record.md) defines a deployment, says when one is known-good, has a blank sheet for I02 and gives recovery steps for virtual disks. [The check](tools/check_deployment.py) compares build records, saved disks and D01, D02 and D03 reports offline and read-only, including every block of the root and hash tree.
+**24 December 2026** on `i02/deployment-record` from `02b81e5`, a self-identified gap. I02 must document a known-good deployment and recovery steps, but nothing said what a deployment is or showed that a build record, its disk and the saved guest runs belong together. [The record](https://github.com/Axoineo/SoftwareOS/blob/5357657271f8ee53155e0596648dd6e188cf33e9/docs/installation/deployment-record.md) defines a deployment, says when one is known-good, has a blank sheet for I02 and gives recovery steps for virtual disks. [The check](https://github.com/Axoineo/SoftwareOS/blob/5357657271f8ee53155e0596648dd6e188cf33e9/tools/check_deployment.py) compares build records, saved disks and D01, D02 and D03 reports offline and read-only, including every block of the root and hash tree.
 
 **Saved disks** — The D03 login build `build-pjdwm69k` and its D01 sibling `build-myx_miw5` are `CONSISTENT` with the merged lock and three saved runs. Both installed roots hold the lock's 484 packages. Both used D03 installations still hold the exact root, hash tree and boot files they were installed with.
 
@@ -626,7 +626,7 @@ The automated run did not pass. Tesseract read “Wireshark” as “Uireshark�
 
 ## I02 · Recovery test runner · Opus
 
-**24 December 2026** on `i02/deployment-record`, a self-identified gap. I02 asks for data recovery tests, and the recovery matrix only proposed them. [The runner](tests/vm/recovery.py) sets up an account, preferences and a project on a private copy of a login disk, then restores or damages further copies while no guest runs, boots them and compares the user's files byte for byte.
+**24 December 2026** on `i02/deployment-record`, a self-identified gap. I02 asks for data recovery tests, and the recovery matrix only proposed them. [The runner](https://github.com/Axoineo/SoftwareOS/blob/5357657271f8ee53155e0596648dd6e188cf33e9/tests/vm/recovery.py) sets up an account, preferences and a project on a private copy of a login disk, then restores or damages further copies while no guest runs, boots them and compares the user's files byte for byte.
 
 **Passed in guests on 24 December 2026** — All five cases passed on the first attempt, 16:04 to 16:14, with KVM on private copies of the saved D03 disk. The user's files were identical every time, and the serial logs show the intended cause of each refusal. See `out/i02/recovery-jdzzy7d0/`. Two gaps were confirmed on real screens. After a refused boot the screen shows only the firmware's logo, because messages go only to the serial port. The restart prompt says that no disk was changed, although an installed system does change its disk.
 
@@ -642,9 +642,9 @@ The automated run did not pass. Tesseract read “Wireshark” as “Uireshark�
 
 ## I02 · Installed performance runner · Opus
 
-**24 December 2026** on `i02/performance-runner` from `7a0d93e`, a self-identified gap. I02 asks for the installed performance suite, but the live runner adds its files through an overlay that an installed disk does not have. [The runner](tests/vm/installed_smoke.py) runs the unchanged live suite on a private copy of a login disk. It places the suite's files in the home folder between two boots and reads the results while the guest runs, from a copy of the home partition with its journal applied.
+**24 December 2026** on `i02/performance-runner` from `7a0d93e`, a self-identified gap. I02 asks for the installed performance suite, but the live runner adds its files through an overlay that an installed disk does not have. [The runner](https://github.com/Axoineo/SoftwareOS/blob/5357657271f8ee53155e0596648dd6e188cf33e9/tests/vm/installed_smoke.py) runs the unchanged live suite on a private copy of a login disk. It places the suite's files in the home folder between two boots and reads the results while the guest runs, from a copy of the home partition with its journal applied.
 
-**Passed in a guest on 24 December 2026** — The second attempt passed in 641 seconds with KVM on the saved D03 disk, as long as the saved live run. It made 21 launches and 20 switches with one interrupted launch, one boot and one selector process. The files were unchanged after every launch and after the power-off, and memory use at the selector did not grow. See the [results](docs/installation/performance-run.md#first-guest-run) and `out/i02/performance-kg6bp1ow/`. These are guest results on one development disk, not PC performance.
+**Passed in a guest on 24 December 2026** — The second attempt passed in 641 seconds with KVM on the saved D03 disk, as long as the saved live run. It made 21 launches and 20 switches with one interrupted launch, one boot and one selector process. The files were unchanged after every launch and after the power-off, and memory use at the selector did not grow. See the [results](https://github.com/Axoineo/SoftwareOS/blob/5357657271f8ee53155e0596648dd6e188cf33e9/docs/installation/performance-run.md#first-guest-run) and `out/i02/performance-kg6bp1ow/`. These are guest results on one development disk, not PC performance.
 
 **Failed first attempt** — Tesseract left out the button row of a complete save dialog, because an installed system lists more volumes beside it. The shared reader now reads a screen a second time, in a mode for scattered text, when an expected word is missing.
 
@@ -671,7 +671,7 @@ The automated run did not pass. Tesseract read “Wireshark” as “Uireshark�
 
 **Guests** — All nine cases of `make vm-recovery` passed on 24 December on a login disk built from `049f653`. Every refused start named its reason on the screen, and the disk started as an NVMe, SATA and USB disk. `make vm-state` and `make vm-performance` passed on the same disk, with 20 switches in 652 seconds. `make vm-image` and `make vm-installer` passed on the storage-check disk of the same image. The old disk stayed without a login after 30 quick exits.
 
-**Sheet of the pair** — The [deployment record](docs/installation/deployment-record.md#sheet-for-i02) asks for these values. Two cells are empty, so this pair is not known-good.
+**Sheet of the pair** — The [deployment record](https://github.com/Axoineo/SoftwareOS/blob/5357657271f8ee53155e0596648dd6e188cf33e9/docs/installation/deployment-record.md#sheet-for-i02) asks for these values. Two cells are empty, so this pair is not known-good.
 
 | Value | Login disk | Storage-check disk |
 | --- | --- | --- |
@@ -807,11 +807,26 @@ Blender, Wireshark and GIMP from Flathub ran in a SoftwareOS guest and on the te
 **27 December 2026** on `c02/software-list` from `962df6b`. No second person has reviewed this.
 
 - **Rule** — [ADR 0015](docs/adr/0015.md): rules decide what can run, nothing loads unasked, and every application gets the same few rights in a sandbox. 2,573 of Flathub's 3,477 applications can be chosen today. A search finds the others too and says why they cannot.
-- **First start** — Network, list, check page, download, start screen. One primary application is required, and it comes first. Later `A` on the start screen adds and removes software. Every key of the [design](docs/proposals/first-run.md#download-and-installation) works, with Skip and Cancel among them.
+- **First start** — Network, list, check page, download, start screen. One primary application is required, and it comes first. Later `A` on the start screen adds and removes software. Every key of the [design](docs/proposals/first-run.md#while-software-installs) works, with Skip and Cancel among them.
 - **Image** — The public image contains no application. It is 0.8 GB in place of 3.2 GB. The private test image keeps Blender and Wireshark for the tests of other tickets.
 - **Guests** — A small copy of Flathub in a network of its own tested the first start, later changes, a cut connection, a full disk and a server that fails. The real GIMP, Blender and Wireshark from Flathub opened from the start screen and left nothing behind.
 - **Memory** — In a guest the start screen leaves all but 168 MiB to applications, and before all but 236 to 249 MiB. The kernel kept 80 MiB free that no program could use. The programs themselves need as much as before. The guest test fails above the goal of 200 MiB.
 - **Found on the way** — Flatpak lets an application talk to services of the system even when it is told not to. Each application now has a message bus that leads nowhere else.
-- **Test PC** — In the [run](docs/hardware/h01-2026-12-27.md) of 27 December GIMP and GNOME Calculator were loaded from Flathub at 1.3 MB/s and worked. The graphics check reported a failure, most likely because its window was closed by hand. A guest gives the same words after such a click. This is not changed yet.
+- **Test PC** — In the [run](docs/hardware/h01-2026-12-27.md) of 27 December GIMP and GNOME Calculator were loaded from Flathub at 1.3 MB/s and worked. The graphics check reported a failure, most likely because its window was closed by hand. A guest gives the same words after such a click. The check now accepts it.
 
 **Gaps** — One PC and two applications. The message for a wrong password has not been seen again. There is no sound, no update of installed software and no list on an installed disk yet. See the [handoff](docs/handoffs/C02-software.md).
+
+## I02 · Installation on a disk · Opus
+
+**27 December 2026** on `i02/installed-software` from `5357657`. Everything ran on virtual disks. No second person has reviewed this.
+
+- **Installation** — [ADR 0016](docs/adr/0016.md) replaces the former disk builder, installer and login. A person installs from the start screen of the stick, and the disk gets the same system bit by bit. Installing again keeps the files. The seven cases of the [installer test](tests/vm/installer.py) damage, cut, exchange and repair virtual disks.
+- **Inventory** — The builder and the image audit now compare every file with its package, and the installer test compares the disk with the stick. This found 13 damaged driver files in the public images of 27 December, which no earlier test had noticed. The [builder](docs/adr/0012.md) no longer uses the option that caused it.
+- **Size, performance and recovery** — See the [record](docs/installation/deployment-record.md), the [performance run](docs/installation/performance-run.md) and the [matrix](docs/installation/recovery-matrix.md).
+- **Sound and a terminal** — [ADR 0017](docs/adr/0017.md). Sound runs only while something needs it, with a screen for the output and the volume. `T` opens a terminal.
+- **From the test PC** — The [reported problems](docs/hardware/h01-2026-12-27.md#reported-afterwards) with their causes. An application that cannot open gets a second start without the graphics card and a reason in words, and a hidden window comes back by itself.
+- **Real applications** — Ten applications from Flathub opened in guests, Firefox, Brave and LibreOffice among them.
+
+**Ticket** — I02 is done with this evidence, and the README counts 17 of 26 tickets. Its acceptance asks for a documented known-good deployment, the size calculation and the recovery steps, without unapproved writes to a real disk. It does not ask for an installation on a real disk, which is still open.
+
+**Gaps** — No real disk has been written, and the first one needs the maintainer's approval. Nothing of this has run on the test PC yet. Why Firefox did not open there and why the PC once stayed on is not known. See the [handoff](docs/handoffs/I02-installation.md).

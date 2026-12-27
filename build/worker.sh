@@ -60,6 +60,7 @@ if grep -F 'command not found' /work/pacman.log; then exit 1; fi
 rm -rf "$system/usr/share/libalpm"
 find "$system/etc" -name '*.pacnew' -delete
 find "$system/var/log" -type f -delete
+rm -r "$system/var/log/journal"
 find "$system"/{boot,var/tmp} -mindepth 1 -delete
 
 # What the system says about itself
@@ -67,12 +68,16 @@ pacman --query --dbpath /work/database > "$out/pkglist.x86_64.txt"
 install -m 0644 "$out/pkglist.x86_64.txt" "$system/usr/share/softwareos/packages"
 bsdtar --zstd -cf "$out/database.tar.zst" -C /work/database local
 printf 'IMAGE_ID=%s\nIMAGE_VERSION=%s\n' "$name" "$version" >> "$system/etc/os-release"
-# Every start is a first start and makes a new number.
+# A start from a stick or a disc is always a first start and makes a new number. The start file
+# writes the number of an installed system.
 rm -f "$system/etc/machine-id"
 install -m 0444 <(echo uninitialized) "$system/etc/machine-id"
 # A PC with a wrong clock starts at this date at the earliest.
 touch --date="@$1" "$system/usr/lib/clock-epoch"
 install -d -m 0750 -o 1000 -g 1000 "$system/home/live"
+# Only a first start applies the presets by itself. An installed system has none.
+systemctl --root "$system" preset-all
+systemctl --root "$system" --global preset-all
 # The image already has the library cache and the log catalog. Without these two marks of
 # systemd-update-done(8), newer than /usr, every start builds both again from the slow stick.
 touch "$system"/{etc,var}/.updated
@@ -86,8 +91,29 @@ install -m 0644 "${kernel[0]}/vmlinuz" "$medium/softwareos/vmlinuz"
 mkinitcpio -n --nopost -t /tmp -c /profile/start/mkinitcpio.conf -D /profile/start \
     -D /usr/lib/initcpio -r "$system" -k "${kernel[0]##*/}" -g "$medium/softwareos/initrd.img"
 
-mkfs.erofs --quiet -U 00000000-0000-0000-0000-000000000000 "${compression[@]}" -E ztailpacking \
-    "$medium/softwareos/system.erofs" "$system"
+# The system's file system, and behind it the hashes that let the kernel check each block of it on a
+# disk, see dm-verity(7). The last hash of all of them stands for the whole system.
+image=$medium/softwareos/system.erofs
+number=00000000-0000-0000-0000-000000000000
+mkfs.erofs --quiet -U "$number" "${compression[@]}" "$image" "$system"
+# Version 1.9.4 damaged a few files without a word when the option ztailpacking was set. Kernel
+# modules for sound were among them. So every file is unpacked and compared here.
+fsck.erofs --extract=/work/unpacked "$image"
+diff -r --no-dereference "$system" /work/unpacked
+rm -rf /work/unpacked
+blocks=$(( $(stat -c %s "$image") / 4096 ))
+veritysetup format --uuid "$number" --salt - --data-blocks "$blocks" \
+    --hash-offset $((blocks * 4096)) --root-hash-file /work/hash "$image" "$image"
+
+# The boot file of an installed system. It starts only the system with this hash. The installer
+# reads the hash from the text file.
+settings="softwareos.system=$(< /work/hash) softwareos.blocks=$blocks"
+echo "$settings" > "$medium/softwareos/system.txt"
+settings+=" drm.panic_screen=user quiet splash"
+python3 -IB /uki.py --stub "$system/usr/lib/systemd/boot/efi/linuxx64.efi.stub" \
+    --kernel "$medium/softwareos/vmlinuz" --initrd "$medium/softwareos/initrd.img" \
+    --release "$system/etc/os-release" --settings "$settings" \
+    --entry 'safe graphics' "$settings nomodeset" "$medium/softwareos/boot.efi"
 # Only this namespace can delete files of other owners.
 rm -rf "$system" /work/database
 

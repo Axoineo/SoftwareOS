@@ -70,9 +70,10 @@ def type_text(monitor, text):
 LONGEST_MENU = 20  # Entries to look at before giving up
 # Letters Tesseract confuses on the console font. Applied to both sides, so a term still
 # has to match everywhere else.
-OCR_CONFUSIONS = str.maketrans({"w": "u", "j": "u", "m": "n"})
+OCR_CONFUSIONS = str.maketrans({"w": "u", "j": "u", "y": "u", "m": "n"})
 # Any of these on screen means the selector or session reported a failure.
-FAILURES = ("not ready", "selection disabled", "graphics failed", "session failed")
+FAILURES = ("not ready", "selection disabled", "graphics failed", "session failed",
+            "did not open", "crashed (signal")
 
 
 def normalize(text):
@@ -97,17 +98,20 @@ def read_frame(frame, wanted):
 def screen(monitor, folder, label, expected, timeout, reject=(), read=read_frame, pause=1):
     """Wait until the guest display contains every expected term.
 
-    Any FAILURES text, or an application's own error text in reject, fails at once.
+    Any FAILURES text, or an application's own error text in reject, fails at once, unless the
+    step expects it.
     """
     deadline = time.monotonic() + timeout
     frame = folder / f"{label}.png"
     wanted = [normalize(term) for term in expected]
+    failures = [term for term in (*FAILURES, *reject)
+                if not any(normalize(term) in part for part in wanted)]
     while True:
         selector.request(monitor, "screendump", filename=str(frame.resolve()), format="png")
         text = read(frame, wanted)
         frame.with_suffix(".txt").write_text(text)
         seen = normalize(text)
-        if failed := [term for term in (*FAILURES, *reject) if normalize(term) in seen]:
+        if failed := [term for term in failures if normalize(term) in seen]:
             raise RuntimeError(f"{failed[0]}, see {frame}")
         if all(term in seen for term in wanted):
             print(f"Passed {label}", flush=True)
@@ -195,10 +199,22 @@ def overlay_path(guest):
     return f"/{UPPER}{guest}"
 
 
+def place(disk, guest):
+    """Where debugfs finds a file of the guest: the image and the path in it. A string is the home
+    partition of an installed disk, `file?offset=bytes`. Everything else is the overlay disk."""
+    path = overlay_path(guest)
+    if isinstance(disk, str):
+        if not guest.startswith("/home/"):
+            raise ValueError(f"{guest} is not in the home partition")
+        return disk, guest.removeprefix("/home")
+    return str(disk.resolve()), path
+
+
 def present(disk, guest):
     """Check for a previous output. debugfs can exit zero even on a broken disk."""
-    path = overlay_path(guest)
-    result = subprocess.run(["debugfs", "-R", f"stat {path}", str(disk)],
+    overlay_path(guest)
+    image, path = place(disk, guest)
+    result = subprocess.run(["debugfs", "-R", f"stat {path}", image],
                             env=dict(os.environ, LC_ALL="C"), capture_output=True,
                             check=True, text=True, timeout=15)
     if result.stdout.startswith("Inode:"):
@@ -213,12 +229,12 @@ def read_back(disk, folder, guest, verify, timeout):
 
     Writeback can lag behind the application, so retry until verify stops raising.
     """
-    path = overlay_path(guest)
+    image, path = place(disk, guest)
     target = folder / Path(guest).name
     deadline = time.monotonic() + timeout
     while True:
         target.unlink(missing_ok=True)
-        subprocess.run(["debugfs", "-R", f"dump {path} {target.name}", str(disk.resolve())],
+        subprocess.run(["debugfs", "-R", f"dump {path} {target.name}", image],
                        cwd=folder, check=True, capture_output=True, timeout=15)
         try:
             return verify(target.read_bytes())
@@ -321,10 +337,28 @@ class Guest:
         for key in keys:
             press(self.monitor, key)
 
+    def type(self, text):
+        type_text(self.monitor, text)
+
+    def text(self):
+        return self.ask("console")["text"]
+
     def sees(self, label, *texts, timeout=60, reject=()):
         """Wait for a text on the console. The helper reads it there, so no letter gets lost."""
         screen(self.monitor, self.folder, label, texts, timeout, reject,
-               read=lambda *_: self.ask("console")["text"], pause=0.2)
+               read=lambda *_: self.text(), pause=0.2)
+
+    def welcome(self, timeout=60):
+        """The first page of an image without software. Installing on a disk is the other choice."""
+        self.sees("welcome", "> try softwareos", "install on a disk", timeout=timeout)
+        self.press("ret")
+
+    def starts(self, timeout=60):
+        """From the first page to the start screen, without a network and without software"""
+        self.welcome(timeout)
+        self.sees("network", "continue without software")
+        self.press("esc")
+        self.sees("start", "no software is installed yet")
 
     def loses(self, label, word, *texts):
         """Wait until a word has left the screen, which still shows the others."""
@@ -339,23 +373,15 @@ class Guest:
         selector.request(self.monitor, "set_link", name="cable", up=connected)
 
 
-class FirmwareStall(Exception):
-    """The guest firmware stopped before it loaded anything from the ISO."""
-
-
-def guest(command, folder, label, timeout, qmp, drive):
+def guest(command, folder, label, timeout, qmp, drive, **watch):
+    """Start QEMU and drive the guest as soon as boot.observe() has seen it start."""
     with (folder / "serial.log").open("wb", buffering=0) as log, \
             (folder / "qemu.log").open("wb") as errors, \
             subprocess.Popen(command, cwd=folder, stdin=subprocess.PIPE,
                              stdout=subprocess.PIPE, stderr=errors) as proc:
         try:
-            try:
-                boot.observe(proc, log, timeout, f" {CHANGES}={label}".encode() if label else b"",
-                             menu_timeout=timeout // 4)
-            except TimeoutError:
-                if b"BdsDxe: loading" not in (folder / "serial.log").read_bytes():
-                    raise FirmwareStall() from None
-                raise
+            boot.observe(proc, log, timeout, f" {CHANGES}={label}".encode() if label else b"",
+                         **watch)
             monitor = Monitor(qmp, time.monotonic() + 15)
             try:
                 drive(monitor)
@@ -400,20 +426,9 @@ def run(ticket, label, inputs, workflow, report=None, *, journal=True, devices=N
     timeout = 120 if accel == "kvm" else 540
     started = time.monotonic()
     try:
-        for attempt in range(3):
-            shutil.copyfile(template, nvram)
-            try:
-                guest(command, folder, label, timeout, qmp,
-                      lambda monitor: result.update(
-                          workflow(monitor, folder, disk, 600 if accel == "tcg" else 180)))
-                break
-            except FirmwareStall:
-                # OVMF sometimes stops under KVM before reading the ISO. Keep the log.
-                (folder / "serial.log").rename(folder / f"serial-stall{attempt + 1}.log")
-                result["firmware_stalls"] = attempt + 1
-                print(f"Firmware stalled before loading the ISO, attempt {attempt + 1}", flush=True)
-        else:
-            raise RuntimeError("firmware never loaded the ISO in three attempts")
+        shutil.copyfile(template, nvram)
+        guest(command, folder, label, timeout, qmp, lambda monitor: result.update(
+            workflow(monitor, folder, disk, 600 if accel == "tcg" else 180)))
         result["status"] = "passed"
     except Exception as error:
         result["error"] = str(error)

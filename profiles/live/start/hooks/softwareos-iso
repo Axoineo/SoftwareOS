@@ -2,9 +2,10 @@
 # SPDX-FileCopyrightText: Copyright © 2026 Axoineo
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-# Starts SoftwareOS from its medium, a stick or a disc. The PC reads the system from there as long
-# as it runs. All changes stay in memory. Ventoy finds its place in the start by the end of this
-# file's name.
+# Starts SoftwareOS from its medium, a stick or a disc, or from the disk that it is installed on.
+# The PC reads the system from there as long as it runs. Changes to the system stay in memory. A
+# disk also keeps /var and /home. Ventoy finds its place in the start by the end of this file's
+# name.
 
 # init sources every hook into its own shell. All boot failures and break= requests call this
 # function, which upstream defines as a root shell without a password.
@@ -15,8 +16,12 @@ launch_interactive_shell() {
         echo
         echo "SoftwareOS could not start."
         [ -z "$reason" ] || echo "$reason"
-        echo "No disk of this PC was changed. Try another USB port, or write the image to the"
-        echo "stick again and compare its checksum."
+        if [ -n "$(getarg softwareos.system)" ]; then
+            echo "Start this PC from a stick with SoftwareOS and install it again. Your files can stay."
+        else
+            echo "No disk of this PC was changed. Try another USB port, or write the image to the"
+            echo "stick again and compare its checksum."
+        fi
         printf '\n\033[7m Enter \033[0m Restart\n'
         read -r _ || sleep 30
     } 0</dev/console 1>/dev/console 2>/dev/console
@@ -35,21 +40,84 @@ stop() {
     launch_interactive_shell
 }
 
-# Mounts the system on the folder that init then starts. The three folders below it stay behind in
-# the start file, so the running system shows one file system and no technical ones.
-mount_system() {
-    local device changes
-
-    # A slow stick can take a while. Each try waits ten seconds.
+# A slow stick or disk can take a while. Each try waits ten seconds.
+find_device() {
     for _ in 1 2 3; do
-        device="$(resolve_device "UUID=$(getarg softwareos.medium)")" && break
+        device="$(resolve_device "$1")" && [ -b "$device" ] && return
     done
-    [ -b "$device" ] || stop "The PC cannot find the USB stick or disc with SoftwareOS."
+    return 1
+}
 
-    mkdir /medium /system /changes
+open_medium() {
+    find_device "UUID=$(getarg softwareos.medium)" ||
+        stop "The PC cannot find the USB stick or disc with SoftwareOS."
     mount -r "$device" /medium || stop "The PC cannot read the USB stick or disc."
     mount -r -t erofs -o loop /medium/softwareos/system.erofs /system ||
         stop "The system on the USB stick or disc is missing or damaged."
+}
+
+# The partition of this disk that has the given line in the kernel's list, as a folder of sysfs
+partition() {
+    local entry
+
+    for entry in "$disk"/*/uevent; do
+        if grep -qx "$1" "$entry"; then
+            echo "${entry%/*}"
+            return
+        fi
+    done
+    return 1
+}
+
+# A partition of the disk holds the same file as the medium. The hashes at its end let the kernel
+# check every part that it reads, and the boot file knows the first hash. A damaged part cannot be
+# read, like a broken place of the disk. Everything else goes on, so nobody loses unsaved work.
+open_disk() {
+    local hash blocks id
+
+    hash="$(getarg softwareos.system)"
+    blocks="$(getarg softwareos.blocks)"
+    # The boot loader says which disk it came from, in four bytes of flags and UTF-16. Everything
+    # else has to come from there too, because another disk with SoftwareOS may be connected.
+    id="$(tail -c +5 /sys/firmware/efi/efivars/LoaderDevicePartUUID-* |
+        sed 's/\x00//g; y/ABCDEF/abcdef/')"
+    find_device "PARTUUID=$id" || stop "The PC cannot find the disk that it started from."
+    # A disk that comes late is found by a link, but sysfs only has the kernel's names.
+    device="$(readlink -f "$device")"
+    disk="$(readlink -f "/sys/class/block/${device##*/}/..")"
+    # The partition has the first half of the hash as its number.
+    id="${hash:0:8}-${hash:8:4}-${hash:12:4}-${hash:16:4}-${hash:20:12}"
+    device="$(partition "PARTUUID=$id")" || stop "The disk has no system for its boot file."
+    device="/dev/${device##*/}"
+    dmsetup create softwareos --readonly --table "0 $((blocks * 8)) verity 1 $device $device \
+        4096 4096 $blocks $((blocks + 1)) sha256 $hash -" &&
+        mount -r -t erofs /dev/mapper/softwareos /system ||
+        stop "The system on the disk is damaged."
+}
+
+# systemd checks and mounts these two. The number of the first one also becomes the number of this
+# installation, which programs use to tell one PC from another.
+keep_files() {
+    local state home
+
+    state="$(partition PARTNAME=state)" && home="$(partition PARTNAME=home)" ||
+        stop "The disk has no place for your files."
+    printf '/dev/%s %s ext4 nosuid,nodev,errors=remount-ro 0 2\n' \
+        "${state##*/}" /var "${home##*/}" /home > "$1/etc/fstab"
+    sed -n 's/-//g; s/^PARTUUID=//p' "$state/uevent" > "$1/etc/machine-id"
+}
+
+# Mounts the system on the folder that init then starts. The three folders below it stay behind in
+# the start file, so the running system shows one file system and no technical ones.
+mount_system() {
+    local changes device disk
+
+    mkdir /medium /system /changes
+    if [ -n "$(getarg softwareos.system)" ]; then
+        open_disk
+    else
+        open_medium
+    fi
 
     # A file system with this label keeps the changes. The tests in virtual PCs use one.
     changes="$(getarg softwareos.changes)"
@@ -60,5 +128,6 @@ mount_system() {
     fi
     mkdir -p /changes/upper /changes/work
     mount -t overlay -o lowerdir=/system,upperdir=/changes/upper,workdir=/changes/work \
-        softwareos "$1" || stop "The PC cannot use the system on the USB stick or disc."
+        softwareos "$1" || stop "The PC cannot use the system on the USB stick, disc or disk."
+    [ -z "$disk" ] || keep_files "$1"
 }

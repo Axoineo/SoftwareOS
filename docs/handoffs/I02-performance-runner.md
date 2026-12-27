@@ -5,7 +5,7 @@ SPDX-License-Identifier: CC-BY-4.0
 
 # I02 installed performance runner
 
-**24 December 2026** · Opus on `i02/performance-runner` from `7a0d93e`, in the worktree `/home/alice/softwareos-opus-i02-suite`. This is a self-identified gap claimed on the coordination board. I02 asks for the installed performance suite, and so far there was only a [plan](I02-performance.md). [The runner](../../tests/vm/installed_smoke.py) runs the unchanged live suite on a private copy of an installed login disk. [The page](../installation/performance-run.md) explains how. **It passed in a guest on 24 December**, after the maintainer gave Opus the guest slot and then the lead while Codex rests. The [results](../installation/performance-run.md#first-guest-run) are on the page.
+**24 December 2026** · Opus on `i02/performance-runner` from `7a0d93e`, in the worktree `/home/alice/softwareos-opus-i02-suite`. This is a self-identified gap claimed on the coordination board. I02 asks for the installed performance suite, and so far there was only a [plan](I02-performance.md). [The runner](https://github.com/Axoineo/SoftwareOS/blob/5357657271f8ee53155e0596648dd6e188cf33e9/tests/vm/installed_smoke.py) runs the unchanged live suite on a private copy of an installed login disk. [The page](https://github.com/Axoineo/SoftwareOS/blob/5357657271f8ee53155e0596648dd6e188cf33e9/docs/installation/performance-run.md) explains how. **It passed in a guest on 24 December**, after the maintainer gave Opus the guest slot and then the lead while Codex rests. The [results](https://github.com/Axoineo/SoftwareOS/blob/5357657271f8ee53155e0596648dd6e188cf33e9/docs/installation/performance-run.md#first-guest-run) are on the page.
 
 Changed paths: `tests/vm/installed_smoke.py`, `tests/vm/test_installed_smoke.py`, `docs/installation/performance-run.md`, a note in the earlier [performance handoff](I02-performance.md), this handoff and a new section at the end of PROGRESS.md. In `tests/vm/recovery.py` and its test, four steps became helpers that both runners use. `smoke.py`, the application drivers and the Makefile are unchanged. After the first guest runs, `apps.py` got the two changes described below, with tests in `tests/vm/test_apps.py`.
 
@@ -36,7 +36,7 @@ Three new tests cover both, and all 8 faults planted in them were caught.
 
    Allow 15 minutes and 8 GiB of free space. This computer has no Tesseract English model installed system-wide. Set `TESSDATA_PREFIX` to the folder that has `eng.traineddata`, which is `out/u01/ocr` in the primary checkout.
 2. If it fails, its folder `out/i02/performance-*/` keeps every screen, both serial logs and the used disk. Delete the folder afterwards, because used disks hold secrets.
-3. The [I02 sheet](../installation/deployment-record.md#sheet-for-i02) stays empty until H01 has passed.
+3. The [I02 sheet](https://github.com/Axoineo/SoftwareOS/blob/5357657271f8ee53155e0596648dd6e188cf33e9/docs/installation/deployment-record.md#sheet-for-i02) stays empty until H01 has passed.
 4. **Comparable pairs need one decision.** `tools/compare_benchmarks.py` calls a pair unconfirmed until the sampler's reports contain their controls. The observer already passes `BENCH_CONTROLS` on to the sampler. Each runner would only have to add one JSON file and one `Environment=` line to the observer's service. The names and values must be the same in both, so neither runner was changed.
 
 ## Changes to the recovery runner

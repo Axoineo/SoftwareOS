@@ -4,10 +4,10 @@
 """Use the window buttons of every live application with a mouse, as a person does.
 
 Every application opens a second window with Ctrl+O. Alt+Tab must switch to the main window and
-back in at least one of them. The close button must close the second window alone. The main
-window must then maximize, move and change its size, and its own close button must end the
-session. The other runners use only the keyboard, so they passed while every button was dead on
-the H01 test PC.
+back in at least one of them. The close button must close the second window alone. A window that
+the application hides must come back by itself. The main window must then maximize, move and change
+its size, and its own close button must end the session. The other runners use only the keyboard,
+so they passed while every button was dead on the H01 test PC.
 """
 from pathlib import Path
 import re
@@ -17,6 +17,7 @@ import time
 from typing import NamedTuple
 
 import apps
+import window_guest
 
 ROOT = Path(__file__).resolve().parents[2]
 # labwc's default theme: the title bar colour of the window in use, and the size of a button.
@@ -112,7 +113,8 @@ def drag(monitor, display, start, by):
     button(monitor, False)
 
 
-def exercise(monitor, folder, app_id, name, timeout):
+def exercise(guest, folder, app_id, name, timeout):
+    monitor = guest.monitor
     folder.mkdir()
     apps.select(monitor, folder, name)
     apps.screen(monitor, folder, "started", READY.get(app_id, [name.lower()]), timeout)
@@ -142,6 +144,9 @@ def exercise(monitor, folder, app_id, name, timeout):
     click_button(second, 1)
     expect(monitor, folder, "second window closed", 20, lambda bar: bar == main)
 
+    guest.look(f"{app_id} hidden", "hide")
+    expect(monitor, folder, "back by itself", 20, lambda bar: bar == main)
+
     click(monitor, display, *title(main), times=2)
     other = expect(monitor, folder, "double click", 20, lambda bar: bar.width != main.width)
     click_button(other, 2)
@@ -164,10 +169,10 @@ def exercise(monitor, folder, app_id, name, timeout):
 
 
 def workflow(monitor, folder, _disk, timeout):
-    apps.handshake(monitor)
+    guest = apps.Guest(monitor, folder)
     catalog = apps.selector.reviewed()
     ids = [path.stem for path in apps.selector.selected(ROOT / "profiles/live/applications.toml")]
-    seen = {key: exercise(monitor, folder / key, key, catalog[key]["name"], timeout) for key in ids}
+    seen = {key: exercise(guest, folder / key, key, catalog[key]["name"], timeout) for key in ids}
     if not any(result["switched"] for result in seen.values()):
         raise RuntimeError("Alt+Tab did not reach another window in any application")
     return {"windows": seen}
@@ -175,7 +180,7 @@ def workflow(monitor, folder, _disk, timeout):
 
 if __name__ == "__main__":
     try:
-        apps.run("windows", "SOSWIN", {}, workflow)
+        apps.run("windows", "SOSWIN", apps.helper(window_guest), workflow, devices=apps.line)
     except (KeyError, OSError, RuntimeError, ValueError, subprocess.SubprocessError) as error:
         sys.exit(f"Window VM failed: {error}")
     print("Every window button works with a mouse")

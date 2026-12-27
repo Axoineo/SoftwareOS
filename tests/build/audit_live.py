@@ -7,6 +7,7 @@ Also requires SoftwareOS's own name everywhere (docs/adr/0012.md). Reads files o
 Run by inspect_iso.py in a user namespace that maps the image owners.
 """
 from fnmatch import fnmatch
+import gzip
 import hashlib
 import os
 from pathlib import Path
@@ -23,14 +24,21 @@ NO_LOGIN = {"/usr/bin/nologin", "/usr/bin/false"}
 # Units started through a *.wants or *.requires link that listen, recur or were enabled
 # under /etc. A package adding another one fails here until somebody reviews it.
 REVIEWED = {
-    "getty@tty1.service", "remote-fs.target", "softwareos-network.socket",
-    "softwareos-slow-start.timer", "systemd-tmpfiles-clean.timer",
+    "fstrim.timer", "getty@tty1.service", "remote-fs.target", "softwareos-installer.socket",
+    "softwareos-network.socket", "softwareos-slow-start.timer", "systemd-tmpfiles-clean.timer",
     "dbus.socket", "dm-event.socket", "systemd-ask-password.socket",
     "systemd-coredump.socket", "systemd-creds.socket", "systemd-hostnamed.socket",
     "systemd-journalctl.socket", "systemd-journald-dev-log.socket", "systemd-journald.socket",
     "systemd-logind-varlink.socket", "systemd-mute-console.socket",
     "systemd-pcrextend.socket", "systemd-udevd-kernel.socket",
     "systemd-udevd-varlink.socket", "systemd-userdbd.socket",
+}
+# The same for the services of the person's account. Those of systemd itself only listen in the
+# person's own folder.
+REVIEWED_USER = {
+    "pipewire-pulse.socket", "pipewire.socket", "wireplumber.service", "dbus.socket",
+    "systemd-ask-password.socket", "systemd-importd.socket", "systemd-journalctl.socket",
+    "systemd-machined.socket", "systemd-storage-fs.socket",
 }
 # Whoever may send a message to one of these names starts its program as root.
 REVIEWED_BUS_NAMES = {
@@ -82,6 +90,10 @@ PUBLIC_TEST_KEYS = frozenset((
 # The public CA list in Java format has a keystore file name.
 PUBLIC = ("etc/ca-certificates/extracted/java-cacerts.jks",)
 START_HOOK = "softwareos-iso"
+# Files of packages that the build changes: the accounts, the list of shells and what the profile
+# has its own version of
+CHANGED = frozenset(("etc/group", "etc/gshadow", "etc/issue", "etc/login.defs", "etc/passwd",
+                     "etc/plymouth/plymouthd.conf", "etc/shadow", "etc/shells"))
 # The system whose packages SoftwareOS uses, by its names and its package manager's
 OTHER_SYSTEM = re.compile(rb"arch[ _-]?linux|archiso|\bpacman\b|\blibalpm\b|^arch\.conf$",
                           re.IGNORECASE)
@@ -115,6 +127,33 @@ def accounts(root):
             yield f"administrative group {row[0]} has members"
 
 
+def enabled(root, scope, reviewed):
+    """What starts by itself, and what the packages' own presets could add"""
+    etc, vendor = root / "etc/systemd", root / "usr/lib/systemd"
+    for base in (etc / scope, vendor / scope):
+        for pattern in ("*.wants/*", "*.requires/*"):
+            for link in base.glob(pattern):
+                name = link.name
+                if link.parent.name.startswith(("initrd", "factory-reset", "system-update")):
+                    continue
+                if not link.is_symlink():
+                    yield f"systemd ignores {name} in {link.parent.name}, because it is not a link"
+                watched = base == etc / scope or name.endswith((".socket", ".timer"))
+                if watched and name not in reviewed:
+                    yield f"unreviewed unit {name} in {link.parent.name}"
+    # The builder applies the presets, and systemd does it again at every start from a stick. The
+    # first match across sorted names wins.
+    presets = {path.name: path for base in (vendor, etc)
+               for path in (base / f"{scope}-preset").glob("*.preset")}
+    first = presets[min(presets)].read_text() if presets else ""
+    rules = [line.split() for line in first.splitlines() if line and line[0] not in "#;"]
+    if rules[-1:] != [["disable", "*"]]:
+        yield f"vendor presets can enable {scope} services at first boot"
+    for action, name, *_ in rules[:-1]:
+        if action != "disable" and name.replace("@.", "@tty1.") not in reviewed:
+            yield f"unreviewed preset {name}"
+
+
 def services(root):
     etc = root / "etc/systemd"
     masked = set()
@@ -125,32 +164,11 @@ def services(root):
             if not path.is_symlink() or os.readlink(path) != "/dev/null":
                 yield f"{name} is not masked"
             masked.add(name)
-    for base in (etc / "system", root / "usr/lib/systemd/system"):
-        local = base == etc / "system"
-        for pattern in ("*.wants/*", "*.requires/*"):
-            for link in base.glob(pattern):
-                name = link.name
-                if link.parent.name.startswith(("initrd", "factory-reset", "system-update")):
-                    continue
-                if not link.is_symlink():
-                    yield f"systemd ignores {name} in {link.parent.name}, because it is not a link"
-                watched = local or name.endswith((".socket", ".timer"))
-                if watched and name not in masked | REVIEWED:
-                    yield f"unreviewed unit {name} in {link.parent.name}"
+    yield from enabled(root, "system", masked | REVIEWED)
+    yield from enabled(root, "user", REVIEWED_USER)
     for path in (root / "usr/share/dbus-1/system-services").glob("*"):
         if path.stem not in REVIEWED_BUS_NAMES:
             yield f"unreviewed service {path.stem} on the system's message bus"
-    # systemd applies presets on each live boot. The first match across sorted names wins.
-    presets = {path.name: path for base in (root / "usr/lib/systemd/system-preset",
-                                            etc / "system-preset")
-               for path in base.glob("*.preset")}
-    first = presets[min(presets)].read_text() if presets else ""
-    rules = [line.split() for line in first.splitlines() if line and line[0] not in "#;"]
-    if rules[-1:] != [["disable", "*"]]:
-        yield "vendor presets can enable services at first boot"
-    for action, name, *_ in rules[:-1]:
-        if action != "disable" and name.replace("@.", "@tty1.") not in REVIEWED:
-            yield f"unreviewed preset {name}"
     for path in etc.rglob("*.conf"):
         text = path.read_text()
         if "autologin" in text and path != etc / "system/getty@tty1.service.d/selector.conf":
@@ -325,6 +343,29 @@ def package_files(database):
     return packages
 
 
+def altered(root, database):
+    """Compare each file with the checksum that its package has for it. A tool that writes the
+    image can damage files, and nothing would say so before somebody needs them."""
+    compared = 0
+    for record in (database / "local").glob("*/mtree"):
+        for line in gzip.decompress(record.read_bytes()).splitlines():
+            found = re.match(rb"\./(\S+) .*\bsha256digest=([0-9a-f]{64})\b", line)
+            if not found:
+                continue
+            # Unusual characters stand there as three octal digits.
+            name = os.fsdecode(re.sub(rb"\\([0-7]{3})", lambda code: bytes([int(code[1], 8)]),
+                                      found[1]))
+            path = root / name
+            if name in CHANGED or path.is_symlink() or not path.is_file():
+                continue
+            compared += 1
+            with path.open("rb") as stream:
+                if hashlib.file_digest(stream, "sha256").hexdigest() != found[2].decode():
+                    yield f"/{name} differs from its package"
+    if not compared:
+        yield "no file could be compared with its package"
+
+
 def application_owners(packages, manifests):
     """Require each application's program to come from its main package."""
     for path in manifests:
@@ -389,7 +430,8 @@ if __name__ == "__main__":
     packages, manifests = package_files(database), image.live_manifests(private)
     problems = audit(live) + sorted(set(start_file(early)))
     problems += [*firmware_notices(live, packages), *application_owners(packages, manifests),
-                 *caches(live), *start_picture(live, early), *software(live)]
+                 *caches(live), *start_picture(live, early), *software(live),
+                 *sorted(altered(live, database))]
     if not test_data_matches(live, Path(sys.argv[4]) if private else None):
         problems.append("unexpected or altered test data")
     if not catalog_matches(live, [path.name for path in manifests]):

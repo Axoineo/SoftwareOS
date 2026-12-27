@@ -308,6 +308,11 @@ class WorkflowTests(unittest.TestCase):
 
 
 class OverlayTests(unittest.TestCase):
+    def test_the_home_partition_of_an_installed_disk_is_read_as_one(self):
+        with patch.object(wireshark.apps, "present", return_value=False) as present:
+            wireshark.Workflow("disk.raw?offset=1048576", "out").output(None)
+        self.assertEqual(present.call_args.args[0], "disk.raw?offset=1048576")
+
     @unittest.skipUnless(shutil.which("mke2fs") and shutil.which("debugfs")
                          and shutil.which("unshare"), "needs e2fsprogs and unshare")
     def test_shared_present_refuses_stale_output_on_a_real_overlay(self):

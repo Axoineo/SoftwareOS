@@ -227,13 +227,13 @@ def similar(a, b):
 class Workflow:
     """Repeat A02 in one booted guest. Each run saves and checks a new file.
 
-    disk is the guest's overlay image, built with inputs(). folder holds the evidence,
+    disk is what apps.place() takes, with the files of inputs(). folder holds the evidence,
     one subfolder per run. A failed run leaves the guest in an unknown state, so the
     workflow then refuses further runs.
     """
 
     def __init__(self, disk, folder):
-        self.disk, self.folder = Path(disk), Path(folder)
+        self.disk, self.folder = disk, Path(folder)
         self.saved, self.results, self.failure = [], [], None
 
     def output(self, saved):

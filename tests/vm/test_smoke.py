@@ -50,6 +50,16 @@ class PairTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "duplicate"):
                 smoke.inputs(self.pair)
 
+    def test_a_disk_asks_for_the_password_first(self):
+        with (tempfile.TemporaryDirectory() as tmp, patch.object(smoke.apps, "handshake"),
+              patch.object(smoke.apps, "type_text") as typed,
+              patch.object(smoke.apps, "screen") as screen):
+            screen.side_effect = lambda *_: self.assertFalse(typed.called)
+            typed.side_effect = InterruptedError
+            with self.assertRaises(InterruptedError):
+                smoke.exercise(self.pair, "monitor", Path(tmp), "disk", 1, "secret")
+            typed.assert_called_once_with("monitor", "secret\n")
+
     def exercise(self, changed=None):
         def sample(disk, stage, number):
             result = {"boot_id": "one", "selector_pid": 23, "selector_start_ticks": 91}

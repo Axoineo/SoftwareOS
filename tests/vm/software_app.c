@@ -119,6 +119,7 @@ int main(void) {
     say("portal", answers(path, "org.freedesktop.portal.Flatpak"));
     snprintf(path, sizeof path, "%s/systemd/private", run);
     say("manager", reach(path) >= 0);
+    say("sound", reach("/run/flatpak/pulse/native") >= 0);
     fclose(report);
     sleep(10);
     snprintf(path, sizeof path, "%s/Documents/%s", home, id);

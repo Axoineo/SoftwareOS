@@ -1,0 +1,18 @@
+# SPDX-FileCopyrightText: Copyright © 2026 Axoineo
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+# Only a system that runs from a stick or a disc can be installed.
+[Unit]
+Description=Installation from the start screen
+ConditionKernelCommandLine=softwareos.medium
+
+# Any program of the live user can ask for the installation. It can do no more than that, because
+# the installer reads its answers from the keyboard.
+[Socket]
+ListenStream=/run/softwareos/installer
+SocketUser=live
+SocketMode=0600
+FlushPending=yes
+
+[Install]
+WantedBy=sockets.target

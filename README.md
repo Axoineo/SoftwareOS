@@ -12,7 +12,7 @@ SPDX-License-Identifier: CC-BY-4.0
 
 # SoftwareOS
 
-**First public ISO · v1.0** `████████████████░░░░░░░░░░` **62%** · 16 of 26 tickets complete
+**First public ISO · v1.0** `█████████████████░░░░░░░░░` **65%** · 17 of 26 tickets complete
 
 **Maximum performance. Minimum overhead.**
 
@@ -22,7 +22,7 @@ At the first start users connect to the internet and choose their software from 
 
 **v0.1 internal demo** · The live ISO boots in a UEFI virtual machine. In [one boot](PROGRESS.md#i01--one-boot-live-integration), the selector completed 20 switches between two applications and recovered from a forced crash. The saved project and capture stayed intact. Rebooting discards the live session.
 
-**Installer preview** · The [VM installer](DEVELOPMENT.md#d02-installer-preview) confirms the destination and checks its identity before writing. [Two independent installations](PROGRESS.md#d03--installed-login-and-persistence) booted through UEFI, authenticated a local user and kept a project, menu order and favorite across reboot. Both recovered from full and read-only home storage. The [login preview](DEVELOPMENT.md#d03-installed-login) supports disposable virtual disks only. The live image also [passed on a real PC](docs/hardware/h01-2026-12-25.md).
+**Installation preview** · `I` on the start screen [installs SoftwareOS on a whole disk](docs/adr/0016.md). It names the disk and asks before it erases anything. This has been [tested on virtual disks](DEVELOPMENT.md#i02-installation-on-virtual-disks) only. The live image also [passed on a real PC](docs/hardware/h01-2026-12-25.md).
 
 **Public release** · No public ISO is available yet. Hardware support, installation, updates and distribution review remain open. See the [release milestones](ROADMAP.md#when-can-we-share-an-image) and [development build instructions](DEVELOPMENT.md#b02-locked-live-image).
 
@@ -32,10 +32,10 @@ At the first start users connect to the internet and choose their software from 
 | --- | --- |
 | ![The start picture: HP's logo, a loading circle and the SoftwareOS logo on black](docs/images/start.png) | ![The network page lists Ethernet and a Wi-Fi network with a lock](docs/images/network.png) |
 | **Start.** The PC maker's logo comes from the PC's own firmware. | **Network.** Nothing connects before you choose it. |
-| ![The list of software with a search, versions, download sizes and the choice of GIMP and Inkscape](docs/images/software.png) | ![The start screen lists GIMP, Blender and Wireshark and names its keys below](docs/images/start-screen.png) |
+| ![The list of software with a search, versions, download sizes and the choice of GIMP and Inkscape](docs/images/software.png) | ![The start screen lists GIMP, Blender, Firefox and LibreOffice and names its keys below](docs/images/start-screen.png) |
 | **Software.** Choose from what can run. Everything comes from Flathub. | **Start screen.** Choose an application and press Enter. |
 
-The development image of 26 December 2026 in a virtual machine, with the firmware logo of the HP test PC. HP does not make, support or endorse SoftwareOS.
+Development images of 26 and 27 December 2026 in a virtual machine, with the firmware logo of the HP test PC. HP does not make, support or endorse SoftwareOS.
 
 ## Design
 
