@@ -43,9 +43,8 @@ Use the latest board assignments first. Skip completed, claimed or blocked items
 
 | Order | Independent work | Evidence and ownership |
 | --- | --- | --- |
-| 1 | H01 evidence review | In `tools/check_hardware_evidence.py`, check saved schema 1 reports offline. Test same-GPU attribution, incomplete evidence, display transitions, malformed input and privacy. A reviewer decides physical qualification. |
-| 2 | I02 inventory preparation | Compare existing live, installed and locked package inventories offline in `tools/compare_inventory.py`. Test version differences, additions, omissions, duplicates, ordering and malformed data. Use only the interfaces already merged. |
-| 3 | I02 recovery preparation | Map D01–D03 recovery coverage and remaining risks in `docs/installation/recovery-matrix.md`. Add reproducible tests for real gaps using synthetic inputs. Leave the installed run and acceptance until the prerequisites pass. |
+| 1 | Sources and licenses of a public image | Work through the [release checklist](../RELEASING.md) for the packages of one lock. List what each license asks for, where the exact source of every package is, and what is missing. Publishing and downloads need the maintainer. |
+| 2 | R01 preparation | Describe the signed release manifest of R01 and test it offline with test keys: expired, replayed, malformed, modified and of another architecture. Never use a production key. |
 
 Use separate branches, dedicated tests and named handoffs. When this list runs out, return to [the selection procedure](#take-the-next-task). Compare the earliest active or ready ticket's acceptance criteria with its actual evidence. If waiting for physical results, work on an uncovered failure, fixture or offline check based on merged interfaces. Record what would fail or remain unverified without the change. A future ticket's preparation cannot advance its status. If no independent work remains, record the blockers and the next command. Never create milestones or duplicate checks to fill time.
 

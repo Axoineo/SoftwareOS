@@ -111,7 +111,7 @@ def exercise(proc, folder, graphics=False):
 
     if graphics:
         keys(proc, "g")
-        screen(proc, folder, "window", ["test window"], 100)
+        screen(proc, folder, "window", ["graphics check is running"], 100)
         screen(proc, folder, "restored", ["ready", "graphics passed", "scope clean"], 360)
         keys(proc, "r")
         screen(proc, folder, "keyboard", ["ready", "reload requested"], 25)
