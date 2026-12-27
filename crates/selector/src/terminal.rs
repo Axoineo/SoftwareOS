@@ -290,6 +290,7 @@ fn length(parts: &[(Style, String)]) -> usize {
 pub type Hint = (&'static str, &'static str);
 
 fn shown((key, action): &Hint) -> Line {
+    debug_assert!(key.chars().all(|letter| logo::KEYS.contains(letter)));
     vec![
         (Style::Key, format!(" {key} ")),
         (Style::Plain, format!(" {action}")),
@@ -644,10 +645,15 @@ impl Page {
             let mut place = margin;
             for (index, (style, text)) in line.iter().enumerate() {
                 let left = if index == 0 { margin } else { 0 };
+                let key = (*style == Style::Key).then(|| logo::key(text)).flatten();
+                let (code, text) = match &key {
+                    Some(key) => ("", key),
+                    None => (style.code(), text),
+                };
                 match style {
                     // The color reaches both edges of the screen.
-                    Style::Brand => write!(out, "{}{:left$}{text}\x1b[K", style.code(), "")?,
-                    _ => write!(out, "{:left$}{}{text}", "", style.code())?,
+                    Style::Brand => write!(out, "{code}{:left$}{text}\x1b[K", "")?,
+                    _ => write!(out, "{:left$}{code}{text}", "")?,
                 }
                 write!(out, "\x1b[0m")?;
                 if *style == Style::Current {
