@@ -110,6 +110,12 @@ fn terminal() -> Command {
     command
 }
 
+/// Foot ends with the status of its shell, and that is the status of the last command in it.
+/// Only 230 is a failure of foot itself.
+fn is_of_the_last_command(ending: &graphics::Ending) -> bool {
+    matches!(ending, graphics::Ending::Failed(status) if status.code().is_some_and(|c| c != 230))
+}
+
 /// The name of an application, its program and another way to start it if this one fails
 fn application(id: &str) -> Result<(String, Command, Option<Command>)> {
     if id == "terminal" {
@@ -162,6 +168,9 @@ fn main() -> Result<()> {
             report.twice = true;
         }
     }
+    if id == "terminal" && report.opened && is_of_the_last_command(&report.ending) {
+        report.ending = graphics::Ending::Closed;
+    }
     println!("{}", report.describe(&name));
     Ok(())
 }
@@ -174,6 +183,21 @@ mod tests {
     fn the_terminal_does_not_open_the_start_screen_again() {
         let command = terminal();
         assert!(command.get_args().any(|word| word == "SHELL=/usr/bin/bash"));
+    }
+
+    #[test]
+    fn a_failed_command_is_no_failure_of_the_terminal() {
+        use std::os::unix::process::ExitStatusExt;
+        let failed = |raw| graphics::Ending::Failed(std::process::ExitStatus::from_raw(raw));
+        for (raw, expected) in [
+            (127 << 8, true),
+            (130 << 8, true),
+            (230 << 8, false),
+            (11, false),
+        ] {
+            assert_eq!(is_of_the_last_command(&failed(raw)), expected, "{raw}");
+        }
+        assert!(!is_of_the_last_command(&graphics::Ending::Closed));
     }
 
     #[test]
