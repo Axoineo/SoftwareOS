@@ -5,7 +5,7 @@ SPDX-License-Identifier: CC-BY-4.0
 
 # Software from Flathub, and an image without applications
 
-**27 December 2026** · Opus on `c02/software-list` from `origin/main` `962df6b`, in the worktree `/home/alice/softwareos-opus-first-run`. This is step 4 of the [first-run design](../proposals/first-run.md#software-list). **No second reviewer has looked at this work, and it has not run on a real PC.** C02 is not in the backlog yet, so the release bar does not change.
+**27 December 2026** · Opus on `c02/software-list` from `origin/main` `962df6b`, in the worktree `/home/alice/softwareos-opus-first-run`. This is step 4 of the [first-run design](../proposals/first-run.md#software-list). **No second reviewer has looked at this work.** It ran on the [test PC](../hardware/h01-2026-12-27.md) on the same day. C02 is not in the backlog yet, so the release bar does not change.
 
 ## What changed
 
@@ -64,14 +64,15 @@ Both images come from the same lock and have Mesa's Vulkan drivers. The public o
 
 ## Limits
 
-- The PC has not run it. Its Wi-Fi stick is slower than a guest's network, and a graphics card needs Flatpak's own driver, which is part of the size on the list.
-- Only Blender, GIMP and Wireshark from Flathub have run. For the other 2,570 the rules expect it.
+- One PC has run it once, with GIMP and GNOME Calculator. No recording shows its start time or the message for a wrong password.
+- Only Blender, GIMP, Wireshark and GNOME Calculator from Flathub have run. For the others the rules expect it, and the list says so for Calculator too.
 - No sound, no updates, no links between applications. [ADR 0015](../adr/0015.md#consequences-and-limits) lists them.
 - An installed disk still shows only applications of the image. It has no network page and no list yet, so the public image would have nothing to start there.
 - Flathub's key in the image expires on 14 June 2027.
 
 ## Next
 
-1. A run on the test PC with its Wi-Fi stick: a first start, a small application, and GIMP or Blender if the memory is enough. The public image is on the maintainer's USB stick, read back and equal.
-2. Updates of installed applications, with ticket F01.
-3. Sound, with a review of its own.
+1. The [findings of the run on the test PC](../hardware/h01-2026-12-27.md#findings): the graphics check calls a window that a person closed a failure, and an application with its own title bar can hide its window.
+2. The message for a wrong password with a real router, at the next run on a PC.
+3. Updates of installed applications, with ticket F01.
+4. Sound, with a review of its own.

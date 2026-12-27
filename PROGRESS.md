@@ -812,5 +812,6 @@ Blender, Wireshark and GIMP from Flathub ran in a SoftwareOS guest and on the te
 - **Guests** — A small copy of Flathub in a network of its own tested the first start, later changes, a cut connection, a full disk and a server that fails. The real GIMP, Blender and Wireshark from Flathub opened from the start screen and left nothing behind.
 - **Memory** — In a guest the start screen leaves all but 168 MiB to applications, and before all but 236 to 249 MiB. The kernel kept 80 MiB free that no program could use. The programs themselves need as much as before. The guest test fails above the goal of 200 MiB.
 - **Found on the way** — Flatpak lets an application talk to services of the system even when it is told not to. Each application now has a message bus that leads nowhere else.
+- **Test PC** — In the [run](docs/hardware/h01-2026-12-27.md) of 27 December GIMP and GNOME Calculator were loaded from Flathub at 1.3 MB/s and worked. The graphics check reported a failure, most likely because its window was closed by hand. A guest gives the same words after such a click. This is not changed yet.
 
-**Gaps** — Nothing of this has run on the test PC. There is no sound, no update of installed software and no list on an installed disk yet. See the [handoff](docs/handoffs/C02-software.md).
+**Gaps** — One PC and two applications. The message for a wrong password has not been seen again. There is no sound, no update of installed software and no list on an installed disk yet. See the [handoff](docs/handoffs/C02-software.md).

@@ -5,7 +5,7 @@ SPDX-License-Identifier: CC-BY-4.0
 
 # First start, network and software from the internet
 
-**Proposed for review on 24 December 2026.** After the [first run on a real PC](../hardware/h01-2026-12-24.md) the maintainer asked for a faster and quieter start and for software from the internet. They also asked to compare these ideas with the plan before any code, and then chose the recommended route. Everything in it is built and has run in guests: a [quiet start](#start) with a picture and without the copy into memory, [SoftwareOS's own name](#name) in place of Arch's, the [network on request](#network-and-first-start), the [software list](#software-list) with [its installation](#while-software-installs) and the [image without applications](#image-without-applications). The start and the network have also run on the test PC. Installing on a real disk and the comparison with other systems are still ahead. The [backlog](../../SoftwareOS/backlog.json) and the release count are unchanged.
+**Proposed for review on 24 December 2026.** After the [first run on a real PC](../hardware/h01-2026-12-24.md) the maintainer asked for a faster and quieter start and for software from the internet. They also asked to compare these ideas with the plan before any code, and then chose the recommended route. Everything in it is built and has run in guests: a [quiet start](#start) with a picture and without the copy into memory, [SoftwareOS's own name](#name) in place of Arch's, the [network on request](#network-and-first-start), the [software list](#software-list) with [its installation](#while-software-installs) and the [image without applications](#image-without-applications). The start, the network and the software list have also run on the test PC. Installing on a real disk and the comparison with other systems are still ahead. The [backlog](../../SoftwareOS/backlog.json) and the release count are unchanged.
 
 ## Comparison
 
@@ -291,8 +291,8 @@ Every new part still has to pay for itself. Network, Flatpak and the start pictu
 | --- | --- | --- | --- |
 | 1 | New, B03 | Fast and quiet start, built. The second run on the test PC showed it and closed H01. | Done |
 | 2 | F01's pilot, moved forward | [Measured](#what-the-pilot-found). Updates and going back to an older version stay with F01. | Done. Flatpak adds 30 packages, 16 MB to load and 75 MB on disk. The three applications with their libraries take 5.1 GB. |
-| 3 | New, N01 | Network on request, [built](../handoffs/N01-network.md). It connected on the test PC. | A look at the message for a wrong password there, together with step 4 |
-| 4 | New, C02 | A source for the software list, the first start and the ISO without applications, [built](../handoffs/C02-software.md). It has not run on the test PC. | A run there with its Wi-Fi stick |
+| 3 | New, N01 | Network on request, [built](../handoffs/N01-network.md). It connected on the test PC. | A look at the message for a wrong password there |
+| 4 | New, C02 | A source for the software list, the first start and the ISO without applications, [built](../handoffs/C02-software.md). It [ran on the test PC](../hardware/h01-2026-12-27.md) with GIMP and GNOME Calculator. | [Two small changes](../hardware/h01-2026-12-27.md#findings) which that run asks for |
 | 5 | I02, then the first real disk | Daily use becomes possible | H01 and the maintainer's approval |
 | 6 | R01 to R05, I03 | Signed system updates | 3 and 5 |
 
