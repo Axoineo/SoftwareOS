@@ -82,6 +82,8 @@ open_disk() {
     id="$(tail -c +5 /sys/firmware/efi/efivars/LoaderDevicePartUUID-* |
         sed 's/\x00//g; y/ABCDEF/abcdef/')"
     find_device "PARTUUID=$id" || stop "The PC cannot find the disk that it started from."
+    # A disk that comes late is found by a link, but sysfs only has the kernel's names.
+    device="$(readlink -f "$device")"
     disk="$(readlink -f "/sys/class/block/${device##*/}/..")"
     # The partition has the first half of the hash as its number.
     id="${hash:0:8}-${hash:8:4}-${hash:12:4}-${hash:16:4}-${hash:20:12}"

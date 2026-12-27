@@ -58,6 +58,12 @@ class InstalledStartTests(unittest.TestCase):
             f"/dev/nvme0n1p2 /dev/nvme0n1p2         4096 4096 1000 1001 sha256 {HASH} -]",
             "mount -r -t erofs /dev/mapper/softwareos /system", "nvme0n1"])
 
+    def test_a_late_disk_is_found_by_its_link(self):
+        link = self.root / LOADER
+        link.symlink_to("/dev/nvme0n1p1")
+        found = self.run_hook(f"find_device() {{ device={link}; }}; open_disk; echo ${{disk##*/}}")
+        self.assertEqual(found[-1], "nvme0n1")
+
     def test_another_system_or_a_damaged_one_does_not_start(self):
         self.assertEqual(self.run_hook("broken=1; open_disk")[-1],
                          "stop The system on the disk is damaged.")
