@@ -40,13 +40,16 @@ def memory():
 
 
 def console():
-    """The text of the first console, without its frames"""
+    """The text of the first console, without its frames and without the letters of its keys, which
+    the start screen draws itself"""
     with open("/dev/vcsa1", "rb", buffering=0) as screen:
         _, columns = screen.read(2)
     with open("/dev/vcsu1", "rb", buffering=0) as screen:
         lines = iter(lambda: screen.read(4 * columns), b"")
         text = "\n".join(line.decode("utf-32-le").rstrip() for line in lines)
-    return "".join(" " if "\u2500" <= letter <= "\u257f" else letter for letter in text)
+    own = (("\u2500", "\u257f"), ("\uf000", "\uf0ff"))
+    return "".join(" " if any(first <= letter <= last for first, last in own) else letter
+                   for letter in text)
 
 
 def serve(answer):

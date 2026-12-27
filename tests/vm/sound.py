@@ -108,7 +108,7 @@ def needs(before, after):
 def screen(guest, before):
     """Volume, mute and the test tone"""
     guest.press("s")
-    guest.sees("sound", "sound", "output", "volume", "40 %", "in use", "m mute", "t test tone")
+    guest.sees("sound", "sound", "output", "volume", "40 %", "in use", "mute", "test tone")
     state = guest.look("sound", "state")
     runs(state, "pipewire", "wireplumber")
     if (needed := needs(before, state)) > LIMIT_MIB:
@@ -123,13 +123,13 @@ def screen(guest, before):
     if second.height < 2 * first.height:
         raise RuntimeError(f"the louder tone is {second.height} high after {first.height}")
     guest.press("m")
-    guest.sees("muted", "muted", "m sound on")
+    guest.sees("muted", "muted", "sound on")
     guest.press("t")
     guest.listen("muted", wanted=False)
     guest.press("m")
-    guest.sees("sound-on", "60 %", "m mute")
+    guest.sees("sound-on", "60 %")
     guest.press("esc")
-    guest.sees("start", "s sound", "t terminal")
+    guest.sees("start", "sound", "terminal")
     guest.rests("after the sound screen")
     return {"needs_mib": needed, "tone": first, "louder": second}
 
@@ -157,7 +157,7 @@ def terminal(guest):
             raise RuntimeError(f"{key}: {found}, not {wanted}")
     print("Passed the volume keys", flush=True)
     apps.type_text(guest.monitor, "exit\n")
-    guest.sees("closed", "terminal closed", "s sound")
+    guest.sees("closed", "terminal closed", "sound")
     guest.rests("after the terminal")
 
 

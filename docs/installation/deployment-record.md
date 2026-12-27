@@ -25,7 +25,17 @@ The installer copies the system and the boot file and changes neither. Every dis
 - **Space for a person.** The size of the disk minus 9218 MiB. A 256 GB disk leaves about 246 GB.
 - **Space for updates.** Each of the two systems has 4096 MiB. The table below shows how much of that the system of today needs.
 
-@SIZES@
+Measured by the case `whole` on a virtual disk of 16 GiB, right after the installation:
+
+| | MiB | Of its partition |
+| --- | --- | --- |
+| Image for the stick | 904 | |
+| `esp` with the loader and one boot file | 42 | 8 % |
+| `system-a` with the hashes | 808 | 20 % |
+| `state` | 25 | 5 % |
+| `home` without files or software | 210 | ext4's own tables and journal |
+
+A system could grow to five times its size before it no longer fits its partition. Applications do not count here, because they go to `home`.
 
 ## What was checked
 
