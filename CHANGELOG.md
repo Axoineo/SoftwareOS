@@ -7,6 +7,8 @@ SPDX-License-Identifier: CC-BY-4.0
 
 ## Unreleased
 
+- Added software from Flathub. The first start connects, lists what can run, and installs one primary application and any others. The image itself no longer contains an application. Each application runs in a sandbox with five folders of the user and no way to the system's services.
+- Added a network page for a cable and for Wi-Fi. Nothing connects before a person asks, and nothing accepts connections.
 - Made the live image with SoftwareOS's own builder in place of Archiso's tool. The running system has no package manager, the image is smaller, and its audit fails when a file name or text names another system. Added a start with safe graphics to the boot menu.
 - Gave the live image its own profile and name. It starts with the PC maker's logo, a loading circle and the SoftwareOS logo in place of a list of checks, and shows text only when an error stops the start. The boot menu stays hidden until someone presses Esc.
 - Hardened the live image. Removed recovery shells, network and SSH listeners, guest agents and set-ID programs. Added image and running guest checks.

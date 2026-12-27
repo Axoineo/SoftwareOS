@@ -84,7 +84,7 @@ class LiveRootTests(unittest.TestCase):
                    "qemu-guest-agent", "virtualbox-guest-utils-nox"}
         self.assertIn("python", lock["roots"])
         self.assertFalse(removed.intersection(lock["roots"]))
-        installed = {p["name"] for p in lock["packages"] if p["live"]}
+        installed = {p["name"] for p in lock["packages"] if p["live"] or p["test"]}
         self.assertFalse(removed.intersection(installed))
         self.assertTrue({"python", "libcap"} <= installed)
 
@@ -108,26 +108,44 @@ class LiveRootTests(unittest.TestCase):
         # The kernel's release, \r in this file, would name another system.
         self.assertEqual((system / "etc/issue").read_text(), "SoftwareOS (\\l)\n")
 
-    def test_license_notices_among_the_documentation_stay(self):
+    def check_extracted(self, names):
         rows = re.findall(r"^NoExtract = (.*)$",
                           (ROOT / "profiles/live/pacman.conf").read_text(), re.M)
         # The last match wins, so the exceptions have to follow the rule.
         patterns = " ".join(rows).split()
+        for name, wanted in names:
+            found = next((p for p in reversed(patterns) if fnmatchcase(name, p.removeprefix("!"))), "!")
+            self.assertEqual(found.startswith("!"), wanted, name)
 
-        def extracted(name):
-            for pattern in reversed(patterns):
-                if fnmatchcase(name, pattern.removeprefix("!")):
-                    return pattern.startswith("!")
-            return True
+    def test_nothing_of_flatpak_runs_as_root(self):
+        units, bus = "usr/lib/systemd", "usr/share/dbus-1"
+        self.check_extracted([(name, True) for name in (
+            "usr/bin/flatpak", "usr/lib/flatpak-portal", "usr/lib/libostree-1.so.1",
+            "usr/lib/libpolkit-gobject-1.so.0", "usr/lib/libaccountsservice.so.0", "usr/bin/gpg",
+            "usr/bin/gpg-connect-agent", "usr/share/flatpak/triggers/gtk-icon-cache.trigger",
+            f"{bus}/services/org.freedesktop.portal.Flatpak.service", f"{units}/system/iwd.service",
+            f"{bus}/system-services/org.freedesktop.login1.service")])
+        self.check_extracted([(name, False) for name in (
+            "usr/lib/flatpak-system-helper", "usr/lib/flatpak-session-helper", "usr/bin/pkexec",
+            "usr/lib/polkit-1/polkitd", "usr/lib/accounts-daemon", "usr/lib/ostree/ostree-remount",
+            f"{units}/system/flatpak-system-helper.service", f"{units}/system/polkit.service",
+            f"{units}/system/sockets.target.wants/polkit-agent-helper.socket",
+            f"{units}/system/accounts-daemon.service", f"{units}/user-environment-generators/60-flatpak",
+            f"{units}/system-generators/ostree-system-generator", f"{units}/user/flatpak-portal.service",
+            f"{units}/user/sockets.target.wants/gpg-agent.socket", f"{units}/system/dirmngr@.socket",
+            f"{bus}/services/org.freedesktop.Flatpak.service",
+            f"{bus}/system-services/org.freedesktop.Accounts.service",
+            f"{bus}/system-services/org.freedesktop.PolicyKit1.service",
+            f"{bus}/system-services/org.freedesktop.Flatpak.SystemHelper.service")])
 
-        for name, wanted in (
+    def test_license_notices_among_the_documentation_stay(self):
+        self.check_extracted((
                 ("usr/share/doc/acl/COPYING", True), ("usr/share/doc/embree4/LICENSE.txt", True),
                 ("usr/share/doc/libelf/AUTHORS", True), ("usr/share/doc/opensubdiv/license.html", True),
                 ("usr/share/doc/blender/license/license.md", True),
                 ("usr/share/doc/acl/CHANGES", False), ("usr/share/man/man1/ls.1.gz", False),
                 ("usr/include/stdio.h", False), ("usr/lib/libz.a", False), ("usr/lib/libz.so", True),
-                ("usr/share/licenses/zlib/LICENSE", True), ("etc/login.defs", False)):
-            self.assertEqual(extracted(name), wanted, name)
+                ("usr/share/licenses/zlib/LICENSE", True), ("etc/login.defs", False)))
 
     def test_residual_dumpcap_capability_fails_audit(self):
         with tempfile.TemporaryDirectory() as folder:

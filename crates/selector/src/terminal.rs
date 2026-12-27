@@ -359,6 +359,18 @@ impl Lines {
         self.row(vec![gap(left), (style, text)]);
     }
 
+    /// How much of something is done, as a bar over the whole width
+    pub fn bar(&mut self, done: u64, total: u64) {
+        let percent = (done.min(total) * 100).checked_div(total).unwrap_or(0);
+        let width = self.width.saturating_sub(6);
+        let full = width * percent as usize / 100;
+        self.row(vec![
+            (Style::Plain, "\u{2588}".repeat(full)),
+            (Style::Faint, "\u{2591}".repeat(width - full)),
+            (Style::Plain, format!(" {percent:>3} %")),
+        ]);
+    }
+
     /// Keys in one row, or in columns below each other if one row is too short for them
     fn hints(&mut self, hints: &[Hint]) {
         for space in [GAP, GAP - 1] {

@@ -327,9 +327,19 @@ fn scope() -> Result<PathBuf> {
 /// Scope for one reviewed application session. The selector starts exactly one at a time.
 pub const APP_SCOPE: &str = "softwareos-app.scope";
 
+/// Every process of the session except this one. Flatpak moves a sandbox into a scope of its own
+/// beside this one, and only one application runs at a time.
 fn others(procs: &Path) -> Result<Vec<String>> {
     let own = std::process::id().to_string();
-    Ok(fs::read_to_string(procs)?
+    let mut found = fs::read_to_string(procs)?;
+    let slice = procs.ancestors().nth(2).map(fs::read_dir);
+    for scope in slice.into_iter().flatten().flatten().flatten() {
+        if (scope.file_name().as_encoded_bytes()).starts_with(b"app-flatpak-") {
+            // A scope can end in this moment.
+            found += &fs::read_to_string(scope.path().join("cgroup.procs")).unwrap_or_default();
+        }
+    }
+    Ok(found
         .split_whitespace()
         .filter(|pid| *pid != own)
         .map(str::to_owned)
@@ -402,6 +412,12 @@ fn session_in(
             .env("NO_AT_BRIDGE", "1")
             .env("PATH", "/usr/bin")
             .env("LANG", "C.UTF-8")
+            // No application reaches the bus of the system. This is the bus that a sandbox gets
+            // for itself, and nothing of the system is on it.
+            .env(
+                "DBUS_SYSTEM_BUS_ADDRESS",
+                format!("unix:path={}/bus", dir.display()),
+            )
             .current_dir(home)
             .stdin(Stdio::null())
             .stdout(Stdio::null())
@@ -712,7 +728,7 @@ time.sleep(60)",
         let (base, procs) = sandbox("env")?;
         let home = base.join("home");
         DirBuilder::new().mode(0o700).create(&home)?;
-        let check = r#"test -z "$SECRET" && test "$PWD" = "$HOME" && test "$WAYLAND_DISPLAY" = wayland-0 && test -S "$XDG_RUNTIME_DIR/wayland-0" && test "$QT_QPA_PLATFORM" = wayland && test "$PATH" = /usr/bin && test ! -t 0"#;
+        let check = r#"test -z "$SECRET" && test "$PWD" = "$HOME" && test "$WAYLAND_DISPLAY" = wayland-0 && test -S "$XDG_RUNTIME_DIR/wayland-0" && test "$QT_QPA_PLATFORM" = wayland && test "$PATH" = /usr/bin && test "$DBUS_SYSTEM_BUS_ADDRESS" = "unix:path=$XDG_RUNTIME_DIR/bus" && test ! -t 0"#;
         let (ending, ..) = session_in(
             &procs,
             &base,

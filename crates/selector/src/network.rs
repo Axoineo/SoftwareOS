@@ -90,9 +90,21 @@ impl Place {
     }
 }
 
+/// Why the page opens
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Visit {
+    /// A person wants to see or to change the connection.
+    #[default]
+    Look,
+    /// Something needs the internet, so the page closes as soon as that works. Esc gives up, and
+    /// this says what happens then.
+    Need(&'static str),
+}
+
 /// How far the connection is that a person has asked for
 #[derive(Clone, Debug, PartialEq, Eq)]
 enum Work {
+    Checking,
     Connecting(Place),
     Disconnecting,
 }
@@ -113,9 +125,14 @@ struct Password {
 
 #[derive(Default)]
 struct Screen {
+    visit: Visit,
     places: Vec<Place>,
     current: usize,
     connected: Option<Place>,
+    /// Whether the person's connection waits for its cable or its router
+    waits: bool,
+    /// Whether the last check has reached the internet
+    works: bool,
     /// None without a Wi-Fi card, false if a switch has turned it off
     radio: Option<bool>,
     password: Option<Password>,
@@ -131,7 +148,7 @@ impl Screen {
     fn update(&mut self, lines: &[String]) {
         let before = self.places.get(self.current).cloned();
         let old = std::mem::take(&mut self.places);
-        (self.connected, self.radio) = (None, None);
+        (self.connected, self.radio, self.waits) = (None, None, false);
         let mut listed = false;
         for line in lines {
             let (place, connected) = match line.split(' ').collect::<Vec<_>>()[..] {
@@ -141,6 +158,10 @@ impl Screen {
                 ["wifi", state] => {
                     self.radio = Some(state != "blocked");
                     listed = state == "on";
+                    continue;
+                }
+                ["waits"] => {
+                    self.waits = true;
                     continue;
                 }
                 ["network", id, signal, ref mark @ ..] => match Wifi::parse(id, signal) {
@@ -252,10 +273,11 @@ impl Screen {
         let mut page = Page::new(size, "Network");
         if let Some(work) = &self.work {
             page.message(&match work {
+                Work::Checking => "Checking the connection...".into(),
                 Work::Connecting(place) => format!("Connecting to {}...", place.name()),
                 Work::Disconnecting => "Disconnecting...".into(),
             });
-            let cancel = matches!(work, Work::Connecting(_)).then_some(("Esc", "Cancel"));
+            let cancel = (*work != Work::Disconnecting).then_some(("Esc", "Cancel"));
             page.steps(cancel, None, &[]);
         } else {
             page.message(&self.notice);
@@ -266,7 +288,11 @@ impl Screen {
             keys.push(("R", "Refresh"));
             page.keys(&keys);
             let next = self.next().map(|word| ("Enter", word));
-            page.steps(Some(("Esc", "Back")), next, &[]);
+            let leave = match self.visit {
+                Visit::Look => "Back",
+                Visit::Need(leave) => leave,
+            };
+            page.steps(Some(("Esc", leave)), next, &[]);
         }
 
         let search = if self.searched { "" } else { "Searching..." };
@@ -410,8 +436,9 @@ fn ask(request: &str) -> io::Result<(UnixStream, Receiver<String>)> {
     Ok((stream, receiver))
 }
 
-/// Whether the internet works. A new connection may need a moment until names are found.
-fn internet() -> Receiver<String> {
+/// Whether the internet works, as one word: done or failed. A new connection may need a moment
+/// until names are found.
+pub fn reach() -> Receiver<String> {
     let (sender, receiver) = channel();
     thread::spawn(move || {
         let reached = (0..4).any(|attempt| {
@@ -528,14 +555,7 @@ impl<R: BufRead, W: Write> Session<'_, R, W> {
         match outcome {
             Outcome::Done(lines) => {
                 screen.update(&lines);
-                // The connection stays, also when nobody waits for this answer.
-                let works = self.wait(&internet(), true)?;
-                screen.notice = match works.as_deref() {
-                    Some([word]) if word == "done" => "The internet works.",
-                    None => "",
-                    _ => "Connected, but there is no internet.",
-                }
-                .into();
+                self.check(screen)?;
             }
             Outcome::Failed(word, lines) => {
                 screen.update(&lines);
@@ -547,6 +567,31 @@ impl<R: BufRead, W: Write> Session<'_, R, W> {
             Outcome::Canceled => return self.disconnect(screen, "Canceled."),
         }
         screen.work = None;
+        Ok(())
+    }
+
+    /// Find out whether the internet works. The connection stays, also when nobody waits for the
+    /// answer.
+    fn check(&mut self, screen: &mut Screen) -> io::Result<()> {
+        let answer = self.wait(&reach(), true)?;
+        screen.works = answer.as_deref().is_some_and(|words| words == ["done"]);
+        screen.notice = match answer {
+            None => "",
+            Some(_) if screen.works => "The internet works.",
+            Some(_) => "Connected, but there is no internet.",
+        }
+        .into();
+        Ok(())
+    }
+
+    /// The same for a connection that was there before
+    fn check_again(&mut self, screen: &mut Screen) -> io::Result<()> {
+        if screen.visit != Visit::Look && screen.connected.is_some() {
+            screen.work = Some(Work::Checking);
+            self.draw(screen)?;
+            self.check(screen)?;
+            screen.work = None;
+        }
         Ok(())
     }
 
@@ -569,7 +614,8 @@ impl<R: BufRead, W: Write> Session<'_, R, W> {
         let mut search: Option<Search> = None;
         let mut next = Instant::now();
         let (mut asked, mut changed) = (false, true);
-        loop {
+        self.check_again(screen)?;
+        while screen.visit == Visit::Look || !screen.works {
             if search.is_none() && Instant::now() >= next {
                 // A search interrupts a Wi-Fi connection for a moment, so only a person starts it.
                 let wifi = matches!(screen.connected, Some(Place::Wifi(_)));
@@ -585,7 +631,8 @@ impl<R: BufRead, W: Write> Session<'_, R, W> {
                 next = Instant::now() + RENEW;
                 changed = true;
             }
-            if changed {
+            // A graphics driver can still take over the console soon after the start.
+            if changed | terminal::logo::refresh() {
                 self.draw(screen)?;
             }
             let act = match self.keys.next()? {
@@ -603,7 +650,10 @@ impl<R: BufRead, W: Write> Session<'_, R, W> {
             search = None;
             next = Instant::now();
             match act {
-                Act::Search => (asked, screen.searched) = (true, false),
+                Act::Search => {
+                    (asked, screen.searched) = (true, false);
+                    self.check_again(screen)?;
+                }
                 Act::Connect(place, password) => {
                     self.connect(screen, place, password)?;
                 }
@@ -611,13 +661,22 @@ impl<R: BufRead, W: Write> Session<'_, R, W> {
                 Act::Back => return Ok(()),
             }
         }
+        Ok(())
     }
 }
 
-/// Show the networks until the person goes back, and return what to say in the menu.
-pub fn show(keys: &mut Keys<impl BufRead>, out: &mut impl Write) -> io::Result<String> {
+/// Show the networks until the person goes back. Returns whether the internet has answered, and
+/// what to say in the menu.
+pub fn show(
+    keys: &mut Keys<impl BufRead>,
+    out: &mut impl Write,
+    visit: Visit,
+) -> io::Result<(bool, String)> {
     let mut session = Session { keys, out };
-    let mut screen = Screen::default();
+    let mut screen = Screen {
+        visit,
+        ..Screen::default()
+    };
     match ask("state") {
         Ok((_stream, answer)) => screen.update(&answer.iter().collect::<Vec<_>>()),
         Err(_) => return Err(io::Error::other(DAMAGED)),
@@ -633,10 +692,11 @@ pub fn show(keys: &mut Keys<impl BufRead>, out: &mut impl Write) -> io::Result<S
         drop(stream);
     });
     result?;
-    Ok(match screen.connected {
-        None => "Network off".into(),
-        Some(_) => screen.status(),
-    })
+    let notice = match screen.connected {
+        None if !screen.waits => "Network off".into(),
+        _ => screen.status(),
+    };
+    Ok((screen.works, notice))
 }
 
 #[cfg(test)]

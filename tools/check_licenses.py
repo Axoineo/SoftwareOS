@@ -22,6 +22,8 @@ for name in files.decode().split("\0"):
     if not name or name.startswith(("vendor/", "third_party/")):
         continue
     path = Path(name)
+    if path.is_symlink():
+        continue  # It leads to a file of another package, which may be missing here.
     if path.suffix == ".md":
         expected = "CC-BY-4.0"
     elif path.suffix in {

@@ -152,13 +152,6 @@ The [runner](tests/vm/selector.py) opens the verified CD read-only in a fresh UE
 
 For a manual test, use the same disposable media settings. At tty1 check the live identity, seat and application list. Move with the arrow keys and press Enter to recheck the highlighted application and start it. Esc cancels and returns to the first entry. R reloads the catalog and stays on the same application. Letters act at once, without Enter. A malformed catalog disables selection. The supervisor tests exercise failure, replacement and retry with in-memory fixtures. No host catalog changes are needed.
 
-The [software list](docs/proposals/first-run.md#software-list) of the planned first start uses the same text screen. No image contains it yet. Try it in any terminal with a list from a file. The [example](crates/selector/examples/software/main.rs) describes the format. It downloads and installs nothing.
-
-```sh
-# Licensed under GPL-3.0-or-later
-cargo run --locked --offline -p softwareos-selector --example software -- "$LIST"
-```
-
 ## G01 graphics lifecycle
 
 Run the [graphics probe](docs/adr/0005.md) as an ordinary user. For the headless test use a systemd user session on cgroup v2, labwc with wlroots, GTK 3 development files, pkg-config, a C compiler and a font. No real display, input devices, graphics drivers or VM are needed for the headless backend. It defaults to `/usr/bin/labwc`. To use a trusted private extraction, set `G01_LABWC` and `G01_LIBDIR` to absolute paths for the executable and libraries. These variables apply only to the host example.
@@ -238,6 +231,8 @@ The runner verifies the copied payload before extending the file and attaches it
 Run `make vm-windows` with the same variables. It uses a virtual mouse to close, maximize, move and resize the windows of every application in the live profile.
 
 Run `make vm-network` to check the [network on request](docs/adr/0014.md). It needs no internet and sends nothing to it. QEMU plays the router at the end of the cable. For Wi-Fi the guest's kernel simulates two radios, and a second `iwd` in a namespace of its own plays the router. A real card can still behave differently, so the test PC's Wi-Fi stick needs a run on the PC. Results are in `out/n01/run-*/`, with `looks.json` for what ran, listened and was stored after each step.
+
+Run `make vm-software` with a public image from `make iso` to check [software from Flathub](docs/adr/0015.md). It chooses, installs, starts, changes and removes software on the console, with a cut connection, a full disk and a server that fails. It also runs once without a disk, as on a USB stick. Nothing goes to Flathub. The runner makes a small copy of it with four applications, signs it with a key of its own and serves it in a network that only the guest can reach. That needs `flatpak`, `ostree`, `gpg`, `openssl` and a C compiler with static libraries, and the kernel has to allow user namespaces. `--scenario` runs one part. Results are in `out/c02/run-*/`.
 
 On the live tty1 selector, press a letter. It acts at once.
 

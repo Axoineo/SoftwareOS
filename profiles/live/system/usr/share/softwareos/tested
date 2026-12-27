@@ -1,0 +1,9 @@
+# SPDX-FileCopyrightText: Copyright © 2026 Axoineo
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+# Applications of Flathub that ran on SoftwareOS in a test: opened a file, saved it and left
+# nothing behind when closed. One per line: ID, tested version and what a person should know
+# before the download, separated by tabs. docs/handoffs/F01-pilot.md has the evidence.
+org.blender.Blender	5.3	
+org.gimp.GIMP	3.2.8	
+org.wireshark.Wireshark	5.0.0	Opens saved recordings. It cannot record network traffic here.

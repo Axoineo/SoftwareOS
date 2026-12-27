@@ -5,7 +5,7 @@ SPDX-License-Identifier: CC-BY-4.0
 
 # First start, network and software from the internet
 
-**Proposed for review on 24 December 2026.** After the [first run on a real PC](../hardware/h01-2026-12-24.md) the maintainer asked for a faster and quieter start and for software from the internet. They also asked to compare these ideas with the plan before any code, and then chose the recommended route. Built so far are the [text screens](#software-list), a [quiet start](#start) with a picture and without the copy into memory, and [SoftwareOS's own name](#name) in place of Arch's. Nothing connects, downloads or installs software yet. The [decision records](../adr/0001.md), the [backlog](../../SoftwareOS/backlog.json) and the release count are unchanged.
+**Proposed for review on 24 December 2026.** After the [first run on a real PC](../hardware/h01-2026-12-24.md) the maintainer asked for a faster and quieter start and for software from the internet. They also asked to compare these ideas with the plan before any code, and then chose the recommended route. Everything in it is built and has run in guests: a [quiet start](#start) with a picture and without the copy into memory, [SoftwareOS's own name](#name) in place of Arch's, the [network on request](#network-and-first-start), the [software list](#software-list) with [its installation](#while-software-installs) and the [image without applications](#image-without-applications). The start, the network and the software list have also run on the test PC. Installing on a real disk and the comparison with other systems are still ahead. The [backlog](../../SoftwareOS/backlog.json) and the release count are unchanged.
 
 ## Comparison
 
@@ -14,15 +14,15 @@ SPDX-License-Identifier: CC-BY-4.0
 | A faster start | Yes | Built. The system no longer copies itself into memory. On the test PC that copy took 2 minutes and 8 seconds. It also no longer rebuilds a cache that the image already has, which took 12 seconds more at the stick's speed. |
 | The PC maker's logo, the SoftwareOS logo and a loading circle in place of text | Yes | Built with Plymouth, as in Fedora |
 | SoftwareOS's name wherever a person looks, not Arch's | Yes | Built, as Ubuntu does with Debian |
-| No applications in the ISO | Yes | 1.23 GB in place of 3.64 GB. A separate test image keeps Blender and Wireshark. |
-| Software from the internet | Yes, the [roadmap](../../ROADMAP.md) has it in phase 5 | Test the way of delivery now, because the system updates depend on it |
-| A list kept by SoftwareOS itself | Later | The PC takes Flathub's list and keeps a copy. |
-| `yay` as the source | **No** | Flatpak with Flathub, after a pilot with fixed limits |
-| A list of all available software | **Partly** | Show what passes fixed checks. A search also finds the rest and says why it is not available. |
-| A text screen for this list, not a graphical one | Yes, but the roadmap says "graphical selector" in phase 3 | Built. The roadmap line should follow. |
-| Connect to a network first | **Partly** | Ask for it first. The network stays off until a person connects. |
-| No way on without a primary application | **Partly** | Required, with one way on while there is no internet |
-| Cancel a download, and skip one | Yes | Cancel leads back to the list. Skip is only for the additional applications, because SoftwareOS needs a primary one. |
+| No applications in the ISO | Yes | Built. It has 0.8 GB. The separate test image keeps Blender and Wireshark and has 3.2 GB. |
+| Software from the internet | Yes, the [roadmap](../../ROADMAP.md) has it in phase 5 | Built with Flathub, after a test of this way of delivery |
+| A list kept by SoftwareOS itself | Later | Built without one. The PC takes Flathub's list and keeps a copy. |
+| `yay` as the source | **No** | Flatpak with Flathub. A pilot with fixed limits came first. |
+| A list of all available software | **Partly** | Built. It shows what passes fixed checks. A search also finds the rest and says why it is not available. |
+| A text screen for this list, not a graphical one | Yes. The roadmap said "graphical selector". | Built, and the roadmap follows |
+| Connect to a network first | **Partly** | Built. It comes first, and stays off until a person connects. |
+| No way on without a primary application | **Partly** | Built. Required, with one way on without software, for a PC that has no internet. |
+| Cancel a download, and skip one | Yes | Built. Cancel leads back to the list. Skip is only for the additional applications, because SoftwareOS needs a primary one. |
 | Everything from the USB stick | **No** | A live session keeps downloads in memory and loses them at shutdown. The full flow belongs to the installed system. |
 
 ## Start
@@ -60,11 +60,14 @@ These are single runs in a guest with software rendering, not on the test PC. Th
 
 ## Image without applications
 
-The tested system was rebuilt without the 240 packages that only Blender and Wireshark need. The system image shrinks from 3.55 to 1.13 GB, and the ISO from 3.64 to 1.23 GB. The same method reproduced the full system image within 0.01 %. These numbers belong to the image of 24 December. SoftwareOS's own builder has since made the image with the applications 0.45 GB smaller, and the one without them was not measured again. Wi-Fi firmware, the network and Flatpak will add roughly 0.2 GB.
+**Built on 26 December 2026.** Both images come from one lock and have the same programs otherwise.
 
-These sizes use the fast LZ4 compression of the test image. The public ISO uses LZMA, which made a sample of a tenth of the files 23 % smaller, so it should come to about 1 GB before those additions. Stronger compression also costs time at every read. Step 1 compares LZ4, zstd and LZMA by the time to the selector.
-
-H01, I01, I02 and Q01 need two known applications, so `make hardware-iso` keeps them. A selector without any application is new, because the [catalog](../adr/0003.md) refuses an empty list today.
+| | Public image, `make iso` | Private test image, `make hardware-iso` |
+| --- | --- | --- |
+| Applications | None. A person chooses them. | Blender and Wireshark, which H01, I01, I02 and Q01 need |
+| Packages, with their size on a disk | 282 with 1.8 GB | 493 with 6.0 GB |
+| Compression | LZMA, for a small download | LZ4, for quick builds |
+| ISO | 0.8 GB | 3.2 GB |
 
 ## Where software comes from
 
@@ -72,7 +75,7 @@ H01, I01, I02 and Q01 need two known applications, so `make hardware-iso` keeps 
 | --- | --- | --- |
 | AUR with `yay` | No | [ADR 0001](../adr/0001.md) excludes it. Build scripts from strangers run on the PC and install as administrator. In June 2026 [about 1,500 AUR packages](https://www.privacyguides.org/news/2026/06/12/around-1-500-aur-packages-compromised-with-rootkit-like-malware/) were taken over to steal credentials. It also needs `sudo` and a writable system, which SoftwareOS removed on purpose, and compilers, which are only there as long as Blender's packages ask for them. |
 | Arch packages with pacman | No | They are signed and fast, but they write into the system. An installed system is [read-only and verified](../adr/0008.md). Arch does not support new packages on an older system. |
-| Flathub with Flatpak | **Candidate** | Signed, installed without administrator rights into the user's home, independent of the system version and separated from other files. |
+| Flathub with Flatpak | **Chosen** | Signed, installed without administrator rights into the user's home, independent of the system version and separated from other files. |
 | One signed image for each application, built by SoftwareOS | Fallback | Full control and native speed. Every application needs its own builds, tests and hosting, so the list stays short. |
 
 [KDE Linux](https://kde.org/linux) has the same split: a read-only system made from Arch packages, with applications from Flathub.
@@ -140,22 +143,23 @@ The list is alphabetical. The arrow keys, Page Up, Page Down, Home and End move 
 
 The keys follow [the rule for all text screens](../adr/0013.md): Esc goes back, on the left of the last row, and Enter continues, in the middle. Enter opens a second page with everything that was chosen and what it needs. If nothing was chosen, it takes the highlighted application, which is all that most people need. Enter installs from there, and no download starts before that.
 
-[The screen](../../crates/selector/examples/software/list.rs) and its tests are built, and [the start screen](../../crates/selector/src/main.rs) uses the same parts. No image contains the list yet, because it has no source of software. A [trial program](../../crates/selector/examples/software/main.rs) shows it in any terminal with a list from a file. The console font has no Asian or accented letters, so 13 of 3,397 names appear in plain letters.
+**Built on 26 December 2026.** [One program](../../tools/flathub.py) loads the list and applies the rules, and [the screen](../../crates/selector/src/software.rs) shows it. The console font has no Asian or accented letters, so a few names appear in plain letters.
 
 | Label | Applications | Rule |
 | --- | --- | --- |
-| Tested | None yet | A SoftwareOS test opened, saved, closed and reopened a file with this version |
-| Should run | 1,949 | Speaks Wayland, uses maintained libraries, stays inside its sandbox and does not ask for every device |
-| Should run with fewer rights | 561 | The same, but it asks for every device (434), for programs outside its sandbox (97) or for both (30). It gets neither. GIMP, Firefox and Kdenlive would run without cameras and other devices, for example. |
-| Not available yet, found only by a search | 887 | 706 need X11, for example Krita, VLC and KiCad. 174 use libraries without support and 7 have no window. |
+| Tested | 3 | A test on SoftwareOS opened, saved and closed a file with this version. With another version the list names the tested one. |
+| Should run | 2,570 | It speaks Wayland and uses maintained libraries |
+| Not available yet, found only by a search | 904 | 661 need X11, for example Krita, VLC and KiCad. 214 use libraries without support and 29 have no window. |
 
-- **From Flathub, with a copy on the PC.** After connecting, the PC loads Flathub's index and descriptions, about 13 MB together, applies the rules itself and keeps the result, about 0.2 MB. Later it asks for changes when someone opens the list, at most once a day. New versions arrive that way without work on our side. Without internet the copy still opens and shows its date, and downloads wait.
-- **Rules, not a list by hand.** Fedora had its own short list of Flathub applications and [gave it up](https://fedoraproject.org/wiki/Changes/UnfilteredFlathub), because people were confused by the small choice. Flatpak can also [hold a filter](https://docs.flatpak.org/en/latest/flatpak-command-reference.html) with the IDs that passed, so nothing else installs even if the screen has a fault.
+Of the 2,573 that can run, 1,067 would like to play or record sound, 483 want cameras or other devices, 126 want programs outside their sandbox and 66 want to print. They get none of it, and the list says so for each of them. GIMP asks for every device, for example, and works without them.
+
+- **From Flathub, with a copy on the PC.** After connecting, the PC loads Flathub's index and descriptions, about 13 MB together, applies the rules itself and keeps the result with the index, 9 MB. Later it asks for changes when someone opens the list, at most once a day. New versions arrive that way without work on our side. Without internet the copy still opens and shows its date, and downloads wait.
+- **Rules, not a list by hand.** Fedora had its own short list of Flathub applications and [gave it up](https://fedoraproject.org/wiki/Changes/UnfilteredFlathub), because people were confused by the small choice.
 - **A list of our own can come later.** A daily job would apply the same rules and publish one small signed file. Each PC would load 0.2 MB in place of 13 MB, and "Tested" marks could change without a new image. It needs a signing key, a fixed address and someone who looks after it. The maintainer decided to wait. The screen and the rules would stay the same.
 - **This PC counts too.** An application that does not fit into the free space or memory cannot be chosen, and the list says why.
-- **Data never becomes a command.** The selector passes one application ID with a fixed pattern to one fixed program, which checks it again. Flatpak checks the signature with a key from the image. Every device and programs outside the sandbox stay forbidden, whatever an application asks for. `flatpak run` can take both rights away at the start.
+- **Data never becomes a command.** The selector passes one application ID with a fixed pattern to one fixed program, which checks it again. Flatpak checks the signature with a key from the image. Every application gets the same [few rights](../adr/0015.md#what-an-application-can-reach), whatever it asks for.
 
-Two additions would open more of the list. They should start only when an application needs them, and were not part of the pilot. Xwayland is a download of 2 MB for 656 of the 706 applications. PipeWire is 22 MB for the 1,541 that use sound.
+Two additions would open more of the list. They should start only when an application needs them. Xwayland is a download of 2 MB for most of the 661 applications that need X11. PipeWire is 22 MB for those that use sound.
 
 ## Name
 
@@ -179,7 +183,7 @@ The image audit reads every file name and every text in the system and fails whe
 
 ## Network and first start
 
-[ADR 0006](../adr/0006.md) keeps the network off and asks for a separate review before that changes. The proposal keeps its idea: nothing connects until a person asks for it, and nothing can connect to the PC. **Built on 26 December 2026** with `iwd`, as [ADR 0014](../adr/0014.md) describes. The test PC's Wi-Fi stick has not run it yet.
+[ADR 0006](../adr/0006.md) keeps the network off and asks for a separate review before that changes. The proposal keeps its idea: nothing connects until a person asks for it, and nothing can connect to the PC. **Built on 26 December 2026** with `iwd`, as [ADR 0014](../adr/0014.md) describes. It ran [on the test PC](../hardware/h01-2026-12-26.md) on the same day.
 
 1. **Connect.** A cable needs no settings, and its parts are already in the image. Wi-Fi shows a list of names, strongest first, and asks for the password of the chosen one. The screen then says that it connects, or why it could not: a wrong password, no answer from the router or no internet behind it. On the USB stick the password stays in memory and is gone after shutdown. An installed disk needs a place for it that only the system can read.
 2. **Choose.** One primary application is required. More are optional.
@@ -191,7 +195,7 @@ Every later start goes straight to the selector and needs no network.
 
 ### While software installs
 
-**Agreed with the maintainer on 26 December 2026, not built yet.** One text screen lists every chosen application with its state: Waiting, Downloading, Installing, Ready, Skipped or Failed. Below stand one bar, the size, the speed and the time left. The keys follow [the rule for all text screens](../adr/0013.md).
+**Agreed with the maintainer and built on 26 December 2026.** One text screen lists every chosen application with its state: Waiting, Downloading, Installing, Ready, Skipped or Failed. Below stand one bar, the size, the speed and the time left. The keys follow [the rule for all text screens](../adr/0013.md).
 
 | Situation | Keys |
 | --- | --- |
@@ -207,15 +211,15 @@ Every later start goes straight to the selector and needs no network.
 - **Nothing opens unasked.** If everything ends by itself, the screen waits with "Ready". An application that opens hours later would take memory with nobody there.
 - **The primary application gets the whole PC.** While it runs, the other downloads wait. They go on when it closes.
 
-**Done when** a guest has shown every row of the table, a cut connection and a full disk, and no part of a skipped or canceled application is left behind.
+A guest has shown every row of the table, a cut connection and a full disk, and no part of a skipped or canceled application stayed behind. The [handoff](../handoffs/C02-software.md) has the evidence.
 
 ### Switch, add and remove later
 
-**Proposed on 26 December 2026.** The start screen is the place for all three, so nobody has to learn a second one.
+**Built on 26 December 2026.** The start screen is the place for all three, so nobody has to learn a second one.
 
-- **Switch.** Save, close the application, and the start screen is back with every installed one. The arrow keys and Enter start the next. One application runs at a time, because it should get the whole PC. That already works with the two applications of the test image. Alt+Tab switches between the windows of the running one.
-- **Add.** `A` Add software opens the same list. Installed applications are marked there. If the network is off, its page comes first. The check page and the install screen are the same as at the first start, only without the demand for a primary application.
-- **Remove, and change the primary one.** The same list does both. Before removing it names the space that becomes free. Saved files always stay.
+- **Switch.** Save, close the application, and the start screen is back with every installed one. The arrow keys and Enter start the next. One application runs at a time, because it should get the whole PC. Alt+Tab switches between the windows of the running one.
+- **Add.** `A` Add or remove opens the same list. Installed applications are marked there. If the list is not on the PC yet, the network page comes first, and otherwise only before a download. The check page and the install screen are the same as at the first start.
+- **Remove, and change the primary one.** The same list does both. A mark that goes away removes an application, and the page names the space that becomes free. On the second page `P` makes another one the primary. Saved files always stay.
 
 Two applications side by side, for example to copy between them, are not possible this way. They exchange saved files. If that turns out to be too little, it needs a decision of its own, because it gives up part of the promise.
 
@@ -260,16 +264,16 @@ Users and sponsors will ask why they should leave an established distribution. A
 
 | | SoftwareOS so far | Ubuntu and Fedora | Expectation |
 | --- | --- | --- | --- |
-| Memory in use before an application starts | About 250 MiB at the text screen, in a guest | Ubuntu 26.04 with GNOME: [894 MiB in a guest](https://computingforgeeks.com/desktop-environment-ram-usage/), counted the same way | The clearest lead, about 600 MiB |
-| ISO | About 1.4 GB without applications, estimated | [Ubuntu 26.10](https://releases.ubuntu.com/26.10/) 6.2 GB, [Fedora 45](https://dl.fedoraproject.org/pub/fedora/linux/releases/45/Workstation/x86_64/iso/) 2.7 GB | Smaller, but the applications come on top |
-| Kernel to the first screen | 4.6 s in a guest | 11.2 s to the panel for Ubuntu in the guest above | Probably faster. Only a run on one PC can say. |
+| Memory in use before an application starts | 168 MiB at the text screen, in a guest | Ubuntu 26.04 with GNOME: [894 MiB in a guest](https://computingforgeeks.com/desktop-environment-ram-usage/), counted the same way | The clearest lead, about 700 MiB. A part of it is a smaller reserve, see below. |
+| ISO | 0.8 GB without applications | [Ubuntu 26.10](https://releases.ubuntu.com/26.10/) 6.2 GB, [Fedora 45](https://dl.fedoraproject.org/pub/fedora/linux/releases/45/Workstation/x86_64/iso/) 2.7 GB | Smaller, but the applications come on top |
+| Kernel to the first screen | 4.6 s in a guest with the test image, about 0.7 s more with the public one | 11.2 s to the panel for Ubuntu in the guest above | Probably faster. Only a run on one PC can say. |
 | Rendering time | 3.9 % slower with Flathub's Blender than with the image's own | Not measured | About the same everywhere |
 | Start of an application | Blender 1.5 s slower from Flathub | Not measured | No lead |
-| Choice of software, hardware and habits | 2,510 of Flathub's 3,397 applications, one PC tested | Far ahead | They stay ahead |
+| Choice of software, hardware and habits | 2,573 of Flathub's 3,477 applications, one PC tested | Far ahead | They stay ahead |
 
-**The own goal is not met yet.** [BENCHMARKS.md](../../BENCHMARKS.md) asks for less than 200 MiB at the selector. Step 4 should find the missing 50 MiB and add a guest test that fails above a fixed limit, so that the system cannot grow unnoticed.
+**The own goal is met in a guest.** [BENCHMARKS.md](../../BENCHMARKS.md) asks for less than 200 MiB at the selector. It was 236 to 249 MiB, and with step 4 it is 168 MiB. The programs did not become smaller. The kernel kept 80 MiB free that no program could use, and it now keeps [a smaller reserve](../../profiles/live/system/etc/sysctl.d/60-softwareos.conf). `make vm-software` fails above 200 MiB, so that the system cannot grow unnoticed. The test PC has not been measured yet.
 
-Until then every new part has to pay for itself. Network, Flatpak and the start picture each have a limit above or get one in their ticket, and a part that misses it does not go in.
+Every new part still has to pay for itself. Network, Flatpak and the start picture each have a limit above or get one in their ticket, and a part that misses it does not go in.
 
 ## What would change
 
@@ -278,8 +282,8 @@ Until then every new part has to pay for itself. Network, Flatpak and the start 
 | [ADR 0001](../adr/0001.md) | None. AUR and programs from anywhere stay out. |
 | [ADR 0003](../adr/0003.md) | From a closed list to one reviewed source with fixed rules |
 | [ADR 0006](../adr/0006.md) | From no network to a network on request |
-| [ADR 0007](../adr/0007.md) | A second fixed way to start an application, through Flatpak, with a private bus and a cleanup that follows the application's own scope |
-| [Roadmap](../../ROADMAP.md) | Phase 3 says "graphical selector". It becomes the text screen. |
+| [ADR 0007](../adr/0007.md) | A second fixed way to start an application, through Flatpak, with a private bus and a cleanup that follows the application's own scope. [ADR 0015](../adr/0015.md) records it. |
+| [Roadmap](../../ROADMAP.md) | Phase 3 says text screens in place of a graphical selector |
 | [Benchmarks](../../BENCHMARKS.md) | Ubuntu and Fedora join minimal Arch as systems to compare with |
 | [Update proposal](application-updates.md) | The pilot answers its third point and moves F01 even earlier |
 
@@ -287,8 +291,8 @@ Until then every new part has to pay for itself. Network, Flatpak and the start 
 | --- | --- | --- | --- |
 | 1 | New, B03 | Fast and quiet start, built. The second run on the test PC showed it and closed H01. | Done |
 | 2 | F01's pilot, moved forward | [Measured](#what-the-pilot-found). Updates and going back to an older version stay with F01. | Done. Flatpak adds 30 packages, 16 MB to load and 75 MB on disk. The three applications with their libraries take 5.1 GB. |
-| 3 | New, N01 | Network on request, [built](../handoffs/N01-network.md). It connected on the test PC. | One more look at the message for a wrong password there |
-| 4 | New, C02 | A source for the software list, the first start and the ISO without applications | 2 and 3 |
+| 3 | New, N01 | Network on request, [built](../handoffs/N01-network.md). It connected on the test PC. | A look at the message for a wrong password there |
+| 4 | New, C02 | A source for the software list, the first start and the ISO without applications, [built](../handoffs/C02-software.md). It [ran on the test PC](../hardware/h01-2026-12-27.md) with GIMP and GNOME Calculator. | [Two small changes](../hardware/h01-2026-12-27.md#findings) which that run asks for |
 | 5 | I02, then the first real disk | Daily use becomes possible | H01 and the maintainer's approval |
 | 6 | R01 to R05, I03 | Signed system updates | 3 and 5 |
 
@@ -304,11 +308,10 @@ Until then every new part has to pay for itself. Network, Flatpak and the start 
 2. "Continue without software" exists while there is no internet.
 3. The order above and its four ticket changes.
 
-**Still open.** Each download needs a yes of its own. The maintainer gave it for Plymouth and for the pilot's three applications on 25 December. The next ones are for the network in step 3. The first real disk needs one too. The [terminal](#a-simple-terminal) is open as well.
+**Still open.** Each download needs a yes of its own. The maintainer gave it for Plymouth and for the pilot's three applications on 25 December. The five packages for the network followed on 26 December. The first real disk needs a yes too. The [terminal](#a-simple-terminal) is open as well.
 
 ## Limits of this comparison
 
-- The counts come from Flathub's list of 15 December and Arch's lists of 23 December 2026, both already on the development PC. An application that breaks several rules is counted once. "Asks for every device" and "asks for programs outside its sandbox" count only when nothing else is against it.
-- Only Blender, Wireshark and GIMP from Flathub have run on SoftwareOS, in a virtual machine. For every other application "should run" is a rule, not a result. That also holds for Firefox and Kdenlive with fewer rights.
+- The counts come from Flathub's list of 26 December and Arch's lists of 23 December 2026. An application that breaks several rules is counted once.
+- Only Blender, Wireshark and GIMP from Flathub have run on SoftwareOS, in a virtual machine. For every other application "should run" is a rule, not a result.
 - Sizes from Arch count what a system without applications still needs. Sizes from Flathub include the libraries and graphics drivers of the version that each application uses.
-- The PC maker's logo was read from the test PC's firmware. The start picture itself has not run there.

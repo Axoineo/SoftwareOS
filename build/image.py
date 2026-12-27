@@ -17,7 +17,12 @@ import tempfile
 from resolve import LOCK, OUT, PROFILE, ROOT, digest, package_roots, resolve, verify_file
 from applications import selected
 
-HARDWARE_TOOLS = ("hardware.py", "hardware_console.py", "hardware_summary.py")
+HELPERS = ("flathub.py", "hardware.py", "hardware_console.py", "hardware_summary.py")
+# The image for everybody has no applications. The private test image also has those of
+# applications.toml and test data. It is large and written only once to a stick, so it trades size
+# for speed.
+PUBLIC, PRIVATE = "softwareos", "softwareos-hardware-test"
+COMPRESSION = {PUBLIC: ("-zlzma,109", "-C65536"), PRIVATE: ("-zlz4",)}
 # On the medium. build/worker.sh writes both, and the start file's hook looks for the first one.
 SYSTEM_FILE = "softwareos/system.erofs"
 START_FILE = "softwareos/initrd.img"
@@ -32,8 +37,18 @@ THEME_LOGOS = {"watermark.png": "plymouth-full-256.png", "bgrt-fallback.png": "p
 THEME_CIRCLE = ("throbber-*.png", "bullet.png", "entry.png", "lock.png")
 
 
-def live_manifests():
-    return selected(PROFILE / "applications.toml")
+def live_manifests(private=True):
+    """The applications that an image brings along."""
+    return selected(PROFILE / "applications.toml") if private else []
+
+
+def is_private(iso):
+    return iso.name.startswith(f"{PRIVATE}-")
+
+
+def contents(packages, private):
+    """The locked packages of one of the two images."""
+    return [p for p in packages if p["live"] or (private and p["test"])]
 
 
 # Everything here is either remote access, a hypervisor or cloud control channel, or
@@ -99,7 +114,7 @@ SESSION_PROGRAMS = ("softwareos-selector", "softwareos-graphics", "softwareos-ne
                     "softwareos-session", "softwareos-window")
 
 
-def install_session(tree, bindir):
+def install_session(tree, bindir, manifests):
     etc = tree / "etc"
     (etc / "passwd").write_text(
         "root:x:0:0::/root:/usr/bin/nologin\n"
@@ -113,14 +128,14 @@ def install_session(tree, bindir):
         shutil.copy(bindir / name, tree / "usr/bin" / name)
     catalog = tree / "usr/share/softwareos/catalog"
     catalog.mkdir(parents=True)
-    for manifest in live_manifests():
+    for manifest in manifests:
         shutil.copyfile(manifest, catalog / manifest.name)
     for name, source in PICTURES.items():
         (tree / name).parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(ROOT / "assets/branding" / source, tree / name)
     tools = tree / "usr/lib/softwareos"
     tools.mkdir(parents=True, exist_ok=True)
-    for name in HARDWARE_TOOLS:
+    for name in HELPERS:
         shutil.copyfile(ROOT / "tools" / name, tools / name)
 
 
@@ -146,36 +161,38 @@ def unpack(package, folder):
 
 
 def stage(worker, packages, bindir, test_inputs):
-    """Unpack the builder's tools, collect the live packages and prepare the system's tree."""
+    """Unpack the builder's tools, collect the image's packages and prepare the system's tree."""
+    private = test_inputs is not None
     repo = worker / "packages"
     repo.mkdir(parents=True)
     for package in packages:
         if package["tool"]:
             unpack(package, worker)
-        if package["live"]:
-            for suffix, field in (("", "sha256"), (".sig", "signature_sha256")):
-                dest = repo / (package["filename"] + suffix)
-                shutil.copyfile(OUT / "cache" / dest.name, dest)
-                verify_file(dest, package[field])
+    for package in contents(packages, private):
+        for suffix, field in (("", "sha256"), (".sig", "signature_sha256")):
+            dest = repo / (package["filename"] + suffix)
+            shutil.copyfile(OUT / "cache" / dest.name, dest)
+            verify_file(dest, package[field])
     tree = worker / "work/system"
     prepare(tree)
     plymouth, = (p["filename"] for p in packages if p["name"] == "plymouth")
     start_picture(tree, repo / plymouth)
-    install_session(tree, bindir)
-    checksums = None if test_inputs is None else install_test_inputs(tree, test_inputs)
+    install_session(tree, bindir, live_manifests(private))
+    checksums = install_test_inputs(tree, test_inputs) if private else None
     set_modes(tree)
     for name in ("grub", "start"):
         shutil.copytree(PROFILE / name, worker / "profile" / name)
     shutil.copyfile(PROFILE / "pacman.conf", worker / "profile/pacman.conf")
-    (worker / "profile/packages").write_text("\n".join(package_roots(PROFILE)) + "\n")
+    system, test = package_roots(PROFILE)
+    (worker / "profile/packages").write_text("\n".join(system + test * private) + "\n")
     shutil.copyfile(ROOT / "build/worker.sh", worker / "build.sh")
     shutil.copy(ROOT / "build/drop-privileges.sh", worker)
     return checksums
 
 
 def inventory(listing, packages):
-    """Return the image's package list if it holds exactly the live packages of the lock."""
-    expected = sorted(f"{p['name']} {p['version']}" for p in packages if p["live"])
+    """Return the image's package list if it holds exactly these packages of the lock."""
+    expected = sorted(f"{p['name']} {p['version']}" for p in packages)
     if not expected or sorted(listing.decode().splitlines()) != expected:
         raise ValueError("the image's package inventory differs from the lock")
     return listing
@@ -202,12 +219,10 @@ def build(lock, *, test_inputs=None):
     day = datetime.fromisoformat(lock["snapshot"]["core"]["date"]).replace(tzinfo=timezone.utc)
     folder = Path(tempfile.mkdtemp(prefix="build-", dir=OUT))
     print(f"Building in {folder}, see build.log", flush=True)
-    # The private image is large and written only once to a stick, so it trades size for speed.
-    name, compression = (("softwareos", "lzma,109") if test_inputs is None
-                         else ("softwareos-hardware-test", "lz4"))
+    name = PUBLIC if test_inputs is None else PRIVATE
     command = ["unshare", "--map-auto", "--map-root-user", "--mount", "--net", "--pid",
                "--fork", "--kill-child", "--uts", "--ipc", "--", "bash",
-               str(ROOT / "build/isolate.sh"), str(int(day.timestamp())), name, compression]
+               str(ROOT / "build/isolate.sh"), str(int(day.timestamp())), name, *COMPRESSION[name]]
     (folder / "command.txt").write_text(shlex.join(command) + "\n")
     worker = folder / "worker"
     target = folder / "cargo"
@@ -224,7 +239,8 @@ def build(lock, *, test_inputs=None):
     (worker / "work/out").rename(artifacts)
     shutil.rmtree(worker)
     iso, = artifacts.glob("softwareos-*-x86_64.iso")
-    listing = inventory((artifacts / "pkglist.x86_64.txt").read_bytes(), lock["packages"])
+    listing = inventory((artifacts / "pkglist.x86_64.txt").read_bytes(),
+                        contents(lock["packages"], is_private(iso)))
     if checksums is not None:
         (artifacts / "fixtures.sha256").write_text(checksums)
     shutil.copyfile(LOCK, artifacts / LOCK.name)

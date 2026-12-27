@@ -1,25 +1,34 @@
 // SPDX-FileCopyrightText: Copyright © 2026 Axoineo
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Ordinary-user console for the live image. It starts only the fixed graphics check and
-//! the session program for a confirmed, installed catalog entry.
+//! Ordinary-user console for the live image. It lets a person choose software from Flathub, and
+//! starts only the fixed graphics check and the session program for a confirmed, installed
+//! application.
 #![forbid(unsafe_code)]
 
 use std::io::{self, BufRead, IsTerminal, Write};
+use std::path::Path;
 use std::time::{Duration, Instant};
-use std::{fs, process::Command};
+use std::{env, fs, process::Command};
 
+mod add;
+mod flathub;
+use flathub::Store;
 mod hardware;
+mod install;
 mod network;
+use network::Visit;
 mod settings;
 use settings::Settings;
+mod software;
 mod supervisor;
 use supervisor::{Choice, State, Supervisor};
 mod terminal;
 use terminal::{ARROWS, Key, Keys, Page, Style, cell, window};
 
-/// Give the console's blue the brand color. Only tty1 understands this sequence.
-const PALETTE: &str = "\x1b]P40808ff";
+/// Give the console's blue the brand color, and its dark gray enough contrast to be read. Only
+/// tty1 understands these sequences.
+const PALETTE: &str = "\x1b]P40808ff\x1b]P8808080";
 
 fn live_session() -> io::Result<()> {
     let status = fs::read_to_string("/proc/self/status")?;
@@ -61,24 +70,34 @@ fn live_session() -> io::Result<()> {
     Ok(())
 }
 
-fn load(settings: &Settings) -> io::Result<Vec<Choice>> {
+/// Everything that can start: software of the image, then software from Flathub. The primary
+/// application comes first.
+fn load(settings: &Settings, store: &Store) -> io::Result<Vec<Choice>> {
     live_session()?;
-    let mut entries: Vec<_> = softwareos_catalog::load()?
-        .into_iter()
-        .map(Choice::from)
-        .collect();
+    let image = softwareos_catalog::load()?.into_iter().map(Choice::from);
+    let flathub = store.installed()?.into_iter().map(Choice::from);
+    let mut entries: Vec<_> = image.chain(flathub).collect();
     settings.arrange(&mut entries);
+    let primary = store.primary();
+    entries.sort_by_key(|entry| Some(&entry.id) != primary.as_ref());
+    if entries.is_empty() && !flathub::available() {
+        return Err(io::Error::other("Catalog is empty"));
+    }
     Ok(entries)
 }
 
-/// The version its makers gave an application. The package system stores "17:5.3.1-2" for
-/// release 5.3.1, with a counter of its own on both sides.
-fn release(version: &str) -> &str {
-    let version = version.split_once(':').map_or(version, |(_, rest)| rest);
-    version.rsplit_once('-').map_or(version, |(rest, _)| rest)
+/// What the start screen knows besides its list
+#[derive(Default)]
+struct Extra {
+    settings: Settings,
+    /// More software can be loaded.
+    more: bool,
+    /// Software from Flathub is only kept in memory.
+    memory: bool,
 }
 
-fn menu(supervisor: &Supervisor, notice: &str, settings: &Settings, size: (usize, usize)) -> Page {
+fn menu(supervisor: &Supervisor, notice: &str, extra: &Extra, size: (usize, usize)) -> Page {
+    let settings = &extra.settings;
     let mut page = Page::new(size, "Software");
     page.message(notice);
     let State::Ready { entries, current } = supervisor.state() else {
@@ -89,7 +108,14 @@ fn menu(supervisor: &Supervisor, notice: &str, settings: &Settings, size: (usize
         page.steps(None, Some(("Enter", "Try again")), &[]);
         return page;
     };
-    let mut keys = vec![(ARROWS, "Move"), ("R", "Reload")];
+    let mut keys = Vec::new();
+    if !entries.is_empty() {
+        keys.push((ARROWS, "Move"));
+        if extra.more {
+            keys.push(("A", "Add or remove"));
+        }
+        keys.push(("R", "Reload"));
+    }
     if settings.enabled {
         let order = if settings.alphabetical {
             "Sort by catalog"
@@ -106,10 +132,13 @@ fn menu(supervisor: &Supervisor, notice: &str, settings: &Settings, size: (usize
         keys.extend([("H", "Hardware report"), ("D", "Watch displays")]);
     }
     page.keys(&keys);
-    let entry = &entries[*current];
+    let Some(entry) = entries.get(*current) else {
+        page.body().text("No software is installed yet.");
+        page.steps(None, Some(("Enter", "Choose software")), &[]);
+        return page;
+    };
     let (detail, next) = if entry.missing.is_empty() {
-        let detail = format!("{} is ready to start.", entry.app.name);
-        (detail, "Start")
+        (format!("{} is ready to start.", entry.name), "Start")
     } else {
         let detail = format!("Missing packages: {}", entry.missing.join(", "));
         (detail, "Check again")
@@ -128,20 +157,22 @@ fn menu(supervisor: &Supervisor, notice: &str, settings: &Settings, size: (usize
         let entry = &entries[index];
         let state = match entry {
             _ if !entry.missing.is_empty() => "Missing",
-            _ if settings.pins.contains(entry.app.id) => "Pinned",
+            _ if settings.pins.contains(&entry.id) => "Pinned",
             _ => "",
         };
-        let version = entry.version.as_deref().map_or("", release);
         let (marker, style) = if index == *current {
             (">", Style::Current)
         } else {
             (" ", Style::Plain)
         };
         page.body()
-            .line(style, &columns(marker, entry.app.name, version, state));
+            .line(style, &columns(marker, &entry.name, &entry.version, state));
     }
     page.section("Details");
     page.body().text(&detail);
+    if extra.memory && flathub::is_id(&entry.id) {
+        page.body().text(software::MEMORY);
+    }
     page
 }
 
@@ -183,21 +214,14 @@ fn graphics_check() -> io::Result<String> {
     ))
 }
 
-/// Start a confirmed catalog entry. The session program checks the ID again.
-fn app_session(app: &softwareos_catalog::Application) -> io::Result<String> {
-    let result = in_scope(&[
-        "--unit=softwareos-app.scope",
-        "/usr/bin/softwareos-session",
-        app.id,
-    ])?;
-    if result.status.success() {
-        return Ok(last_lines(&result.stdout, 1));
+/// Start a confirmed application and return after its end. The session program checks the ID again.
+fn app_session(id: &str, name: &str) -> String {
+    let program = "/usr/bin/softwareos-session";
+    match in_scope(&["--unit=softwareos-app.scope", program, id]) {
+        Ok(result) if result.status.success() => last_lines(&result.stdout, 1),
+        Ok(result) => format!("{name} session failed - {}", last_lines(&result.stderr, 2)),
+        Err(error) => format!("{name} session failed - {error}"),
     }
-    Ok(format!(
-        "{} session failed - {}",
-        app.name,
-        last_lines(&result.stderr, 2)
-    ))
 }
 
 /// Show a page and wait for a key. A graphics driver can still take over the console soon after
@@ -234,13 +258,30 @@ fn main() -> io::Result<()> {
     page.body().text("Checking session and catalog...");
     page.show(&mut out)?;
 
-    let (mut settings, mut notice) = Settings::current();
-    let mut supervisor = Supervisor::new(|| load(&settings));
+    let home = env::var_os("HOME").unwrap_or_else(|| "/home/live".into());
+    let store = Store::new(Path::new(&home));
+    let (settings, mut notice) = Settings::current();
+    let mut extra = Extra {
+        settings,
+        more: flathub::available(),
+        memory: store.in_memory(),
+    };
+    let mut supervisor = Supervisor::new(|| load(&extra.settings, &store));
     // An Enter from the boot must not start the first application.
     keys.forget()?;
     let start = Instant::now();
+    // Nothing is here yet, so a person begins with choosing it.
+    let mut choose = extra.more && supervisor.is_empty();
     loop {
-        let show = || menu(&supervisor, &notice, &settings, terminal::size()).show(&mut out);
+        if std::mem::take(&mut choose) {
+            let first = supervisor.is_empty();
+            let mut start = |app: &flathub::Installed| Ok(app_session(&app.id, &app.name));
+            notice = add::run(&mut keys, &mut out, &store, first, &mut start)
+                .unwrap_or_else(|error| format!("Software failed - {error}"));
+            keys.forget()?;
+            supervisor = Supervisor::new(|| load(&extra.settings, &store));
+        }
+        let show = || menu(&supervisor, &notice, &extra, terminal::size()).show(&mut out);
         let Some(key) = ask(&mut keys, start, show)? else {
             return Ok(());
         };
@@ -250,36 +291,40 @@ fn main() -> io::Result<()> {
         };
         // Enter checks the catalog first, so say at once that the key was seen.
         let wait = match (key, letter, supervisor.current()) {
-            (Key::Enter, _, Some(entry)) => format!("Checking {}...", entry.app.name),
-            (_, 'g', Some(_)) => "Starting graphics check...".into(),
+            (Key::Enter, _, Some(entry)) => format!("Checking {}...", entry.name),
+            (_, 'g', _) if supervisor.is_ready() => "Starting graphics check...".into(),
             _ => String::new(),
         };
         if !wait.is_empty() {
-            menu(&supervisor, &wait, &settings, terminal::size()).show(&mut out)?;
+            menu(&supervisor, &wait, &extra, terminal::size()).show(&mut out)?;
         }
-        if letter == 'n' && network::available() {
-            notice = network::show(&mut keys, &mut out)
-                .unwrap_or_else(|error| format!("Network failed - {error}"));
+        if extra.more && (letter == 'a' || key == Key::Enter && supervisor.is_empty()) {
+            choose = true;
+            continue;
+        } else if letter == 'n' && network::available() {
+            notice = network::show(&mut keys, &mut out, Visit::Look).map_or_else(
+                |error| format!("Network failed - {error}"),
+                |(_, text)| text,
+            );
         } else if matches!(letter, 'h' | 'd') && hardware::available() {
             notice = match hardware::show(&mut keys, &mut out, letter == 'd') {
                 Ok(()) => "Hardware report closed".into(),
                 Err(error) => format!("Hardware report failed - {error}"),
             };
-        } else if letter == 'g' && supervisor.current().is_some() {
+        } else if letter == 'g' && supervisor.is_ready() {
             notice = graphics_check().unwrap_or_else(|e| format!("Graphics failed - {e}"));
-        } else if let Some(message) = settings.change(letter, supervisor.current()) {
+        } else if let Some(message) = extra.settings.change(letter, supervisor.current()) {
             notice = message;
         } else {
-            notice = supervisor.press(key, || load(&settings));
+            notice = supervisor.press(key, || load(&extra.settings, &store));
             let Some(app) = supervisor.take_launch() else {
                 continue;
             };
-            menu(&supervisor, &notice, &settings, terminal::size()).show(&mut out)?;
-            notice =
-                app_session(app).unwrap_or_else(|e| format!("{} session failed - {e}", app.name));
+            menu(&supervisor, &notice, &extra, terminal::size()).show(&mut out)?;
+            notice = app_session(&app.id, &app.name);
         }
         keys.forget()?;
-        supervisor.reload(|| load(&settings));
+        supervisor.reload(|| load(&extra.settings, &store));
     }
 }
 

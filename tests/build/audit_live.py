@@ -32,6 +32,16 @@ REVIEWED = {
     "systemd-pcrextend.socket", "systemd-udevd-kernel.socket",
     "systemd-udevd-varlink.socket", "systemd-userdbd.socket",
 }
+# Whoever may send a message to one of these names starts its program as root.
+REVIEWED_BUS_NAMES = {
+    "net.connman.ead", "net.connman.iwd", "org.freedesktop.Avahi", *(
+        f"org.freedesktop.{name}1" for name in (
+            "home", "hostname", "import", "locale", "login", "machine", "network", "oom",
+            "portable", "resolve", "systemd", "sysupdate", "timedate", "timesync"))}
+# What the software list needs of the packages, apart from libraries
+SOFTWARE = ("etc/ssl/certs/ca-certificates.crt", "usr/bin/bwrap", "usr/bin/dbus-run-session",
+            "usr/bin/flatpak", "usr/bin/gpg", "usr/lib/flatpak-portal",
+            "usr/share/dbus-1/services/org.freedesktop.portal.Flatpak.service")
 SECRET_NAMES = re.compile(
     r"ssh_host_.*_key|id_(rsa|dsa|ecdsa|ed25519)(_sk)?|authorized_keys2?|secring\.gpg"
     r"|private-keys-v1\.d|\.netrc|\.(bash|zsh|python)_history|.*\.(p12|pfx|jks|kdbx|cred)"
@@ -127,6 +137,9 @@ def services(root):
                 watched = local or name.endswith((".socket", ".timer"))
                 if watched and name not in masked | REVIEWED:
                     yield f"unreviewed unit {name} in {link.parent.name}"
+    for path in (root / "usr/share/dbus-1/system-services").glob("*"):
+        if path.stem not in REVIEWED_BUS_NAMES:
+            yield f"unreviewed service {path.stem} on the system's message bus"
     # systemd applies presets on each live boot. The first match across sorted names wins.
     presets = {path.name: path for base in (root / "usr/lib/systemd/system-preset",
                                             etc / "system-preset")
@@ -284,9 +297,20 @@ def audit(root, uid=0):
     return sorted({*accounts(root), *services(root), *files(root, uid)})
 
 
+def software(root):
+    """Require the programs and files that the software list uses."""
+    for name in SOFTWARE:
+        # The certificates are a link inside the system.
+        path = root / name
+        if path.is_symlink():
+            path = root / os.path.normpath(Path("/", name).parent / os.readlink(path)).lstrip("/")
+        if not path.is_file() or not path.stat().st_size:
+            yield f"the software list needs /{name}"
+
+
 def catalog_matches(root, expected):
     catalog = root / "usr/share/softwareos/catalog"
-    return (bool(expected) and catalog.is_dir() and not catalog.is_symlink()
+    return (catalog.is_dir() and not catalog.is_symlink()
             and sorted(p.name for p in catalog.iterdir()) == sorted(expected)
             and all(p.is_file() and not p.is_symlink() for p in catalog.iterdir()))
 
@@ -361,11 +385,12 @@ def test_data_matches(root, inventory, uid=0):
 
 if __name__ == "__main__":
     live, early, database = map(Path, sys.argv[1:4])
-    packages, manifests = package_files(database), list(image.live_manifests())
+    private = sys.argv[4] != "-"
+    packages, manifests = package_files(database), image.live_manifests(private)
     problems = audit(live) + sorted(set(start_file(early)))
     problems += [*firmware_notices(live, packages), *application_owners(packages, manifests),
-                 *caches(live), *start_picture(live, early)]
-    if not test_data_matches(live, None if sys.argv[4] == "-" else Path(sys.argv[4])):
+                 *caches(live), *start_picture(live, early), *software(live)]
+    if not test_data_matches(live, Path(sys.argv[4]) if private else None):
         problems.append("unexpected or altered test data")
     if not catalog_matches(live, [path.name for path in manifests]):
         problems.append("installed catalog differs from selected applications")

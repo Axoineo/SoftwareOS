@@ -286,14 +286,32 @@ fn sockets() -> impl Iterator<Item = Card> {
     cards.filter(|card| card.radio.is_none())
 }
 
+/// Whether a person has chosen the cable. It can be unplugged for a while.
+fn uses_cable() -> bool {
+    fs::symlink_metadata(CABLE[1]).is_ok()
+}
+
+/// Whether a person has connected to a Wi-Fi network. Its router can be off for a while.
+fn uses_wifi(folder: &Path) -> bool {
+    let mut files = fs::read_dir(folder).into_iter().flatten().flatten();
+    files.any(|file| {
+        let name = file.file_name();
+        [".open", ".psk"]
+            .iter()
+            .any(|kind| name.as_encoded_bytes().ends_with(kind.as_bytes()))
+    })
+}
+
 fn cable_connected() -> bool {
     sockets().any(|card| card.signal && has_address(&card.name)) && active(ADDRESSES[0])
 }
 
 fn state() {
     let (served, wireless) = (active(ADDRESSES[0]), active(RUNNING[0]));
+    let mut waits = uses_cable() || uses_wifi(Path::new(PASSWORDS));
     for card in cards(Path::new(CARDS)) {
         let connected = served && card.signal && has_address(&card.name);
+        waits &= !connected;
         let Some(path) = &card.radio else {
             if card.signal {
                 let state = if connected { "connected" } else { "ready" };
@@ -329,6 +347,9 @@ fn state() {
             };
             say(&format!("network {id} {signal}{mark}"));
         }
+    }
+    if waits {
+        say("waits");
     }
 }
 
@@ -502,10 +523,12 @@ fn off() -> Result<(), Reason> {
     stopped
 }
 
+/// A connection that the person has made stays until they end it, also while it waits for its
+/// cable or its router.
 fn close() -> Result<(), Reason> {
-    if cable_connected() {
+    if uses_cable() {
         systemctl("stop", &RUNNING[..1])
-    } else if radio().is_ok_and(|card| active(ADDRESSES[0]) && has_address(&card.name)) {
+    } else if uses_wifi(Path::new(PASSWORDS)) {
         Ok(())
     } else {
         off()
@@ -615,6 +638,9 @@ mod tests {
     fn stores_a_password_for_root_only() {
         let folder = std::env::temp_dir().join(format!("softwareos-net-{}", std::process::id()));
         fs::create_dir(&folder).unwrap();
+        // iwd's own note about radio channels is not a network.
+        fs::write(folder.join(".known_network.freq"), "").unwrap();
+        assert!(!uses_wifi(&folder));
         let lab = network("4c6162_psk");
         for _ in 0..2 {
             remember(&folder, &lab, " a\\b c ").unwrap();
@@ -623,7 +649,8 @@ mod tests {
         let text = fs::read_to_string(&file).unwrap();
         assert_eq!(text, "[Security]\nPassphrase=\\sa\\\\b\\sc\\s\n");
         assert_eq!(file.metadata().unwrap().permissions().mode() & 0o777, 0o600);
-        assert_eq!(fs::read_dir(&folder).unwrap().count(), 1);
+        assert_eq!(fs::read_dir(&folder).unwrap().count(), 2);
+        assert!(uses_wifi(&folder));
         fs::remove_dir_all(folder).unwrap();
     }
 

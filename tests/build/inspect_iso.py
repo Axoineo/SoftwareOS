@@ -25,10 +25,11 @@ MEDIUM = {BOOT_MENU, *LOADERS, KERNEL, image.START_FILE, image.SYSTEM_FILE, "EFI
 
 
 def check_repository(folder, packages):
+    """Require exactly these packages of the lock in the builder's signed repository."""
     db = folder / "softwareos.db.tar.gz"
     subprocess.run(["gpgv", "--keyring", folder / "repository.gpg",
                     folder / "softwareos.db.tar.gz.sig", db], check=True)
-    pending = {p["name"]: p for p in packages if p["live"]}
+    pending = {p["name"]: p for p in packages}
     with tarfile.open(db, "r:gz") as archive:
         for entry in archive:
             if not entry.isfile() or not entry.name.endswith("/desc"):
@@ -113,13 +114,13 @@ def check_system(iso, listing):
         override = "etc/systemd/system/getty@tty1.service.d/selector.conf"
         if read(override) != (PROFILE / "system" / override).read_bytes():
             raise ValueError("unexpected tty1 configuration")
-        for manifest in image.live_manifests():
+        for manifest in image.live_manifests(image.is_private(iso)):
             name = manifest.name
             if read(f"usr/share/softwareos/catalog/{name}") != manifest.read_bytes():
                 raise ValueError(f"catalog mismatch for {name}")
-        for name in image.HARDWARE_TOOLS:
+        for name in image.HELPERS:
             if read(f"usr/lib/softwareos/{name}") != (ROOT / "tools" / name).read_bytes():
-                raise ValueError(f"hardware helper differs from checkout: {name}")
+                raise ValueError(f"helper differs from checkout: {name}")
         programs = [f"usr/bin/{name}" for name in image.SESSION_PROGRAMS]
         expected = "".join(f"{hashlib.sha256(read(path)).hexdigest()}  {path}\n"
                            for path in programs)
@@ -149,8 +150,8 @@ def main_archive(data):
 
 def check_security(iso, filesystem, folder):
     fixtures = iso.parent / "fixtures.sha256"
-    hardware = iso.name.startswith("softwareos-hardware-test-")
-    if hardware != fixtures.is_file():
+    private = image.is_private(iso)
+    if private != fixtures.is_file():
         raise ValueError("private image name and test data inventory disagree")
     if problems := list(audit_live.boot_menu(read_medium(iso, BOOT_MENU))):
         raise ValueError("\n".join(problems))
@@ -169,7 +170,7 @@ fsck.erofs --extract="$2" --preserve --xattrs "$1" >/dev/null && python3 -B "$3"
     result = subprocess.run(
         ["unshare", "--map-auto", "--map-root-user", "--", "bash", "-c", script, "audit",
          filesystem, folder / "root", audit_live.__file__, early, database,
-         fixtures if hardware else "-"],
+         fixtures if private else "-"],
         stderr=subprocess.PIPE, text=True)
     if result.returncode:
         raise ValueError(f"live security policy\n{result.stderr.strip()}")
@@ -178,8 +179,8 @@ fsck.erofs --extract="$2" --preserve --xattrs "$1" >/dev/null && python3 -B "$3"
 def inspect(folder):
     if (folder / LOCK.name).read_bytes() != LOCK.read_bytes():
         raise ValueError("artifact lock differs from checkout")
-    packages = json.loads(LOCK.read_text())["packages"]
     iso, = folder.glob("softwareos-*-x86_64.iso")
+    packages = image.contents(json.loads(LOCK.read_text())["packages"], image.is_private(iso))
     listing = image.inventory((folder / "pkglist.x86_64.txt").read_bytes(), packages)
     check_repository(folder, packages)
     check_medium(iso)

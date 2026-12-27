@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 
 """Check the shared application VM toolkit offline, with no application named."""
+import base64
 import json
 from pathlib import Path
 import select
@@ -181,6 +182,16 @@ class DiskTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             with self.assertRaises(ValueError):
                 apps.overlay_disk(Path(tmp), "bad label", {})
+
+    def test_a_guest_without_a_disk_gets_its_inputs_from_the_firmware(self):
+        _, value = apps.firmware_files({"/srv/test/input.bin": b"\0fixture"})
+        lines = base64.b64decode(value.partition("tmpfiles.extra=")[2]).decode().splitlines()
+        self.assertEqual(len(lines), 1)
+        action, path, mode, user, group, _, data = lines[0].split()
+        # systemd-tmpfiles writes the file, also over one of the image, and decodes its data.
+        self.assertEqual((action, path, mode, user, group),
+                         ("f+~", "/srv/test/input.bin", "0644", "root", "root"))
+        self.assertEqual(base64.b64decode(data), b"\0fixture")
 
     @unittest.skipUnless(shutil.which("mke2fs") and shutil.which("debugfs")
                          and shutil.which("unshare"), "needs e2fsprogs and unshare")

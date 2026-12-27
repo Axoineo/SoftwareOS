@@ -5,7 +5,7 @@ SPDX-License-Identifier: CC-BY-4.0
 
 # H01 physical qualification
 
-H01 closes when a physical PC passes the qualified graphics and file workflows on the selected profile, with unsupported devices and GPU limitations recorded. See [the backlog](../../SoftwareOS/backlog.json) and the [H01 handoff](../handoffs/H01.md#closing-h01). This page is the procedure and a blank result sheet. Filled sheets for one PC: [24 December 2026](h01-2026-12-24.md), not qualified, and [25 December 2026](h01-2026-12-25.md), qualified. A later run on the same PC tried the [network with a real Wi-Fi card](h01-2026-12-26.md). Fill in a copy only with values measured on the machine. The sheet says where to read each value.
+H01 closes when a physical PC passes the qualified graphics and file workflows on the selected profile, with unsupported devices and GPU limitations recorded. See [the backlog](../../SoftwareOS/backlog.json) and the [H01 handoff](../handoffs/H01.md#closing-h01). This page is the procedure and a blank result sheet. Filled sheets for one PC: [24 December 2026](h01-2026-12-24.md), not qualified, and [25 December 2026](h01-2026-12-25.md), qualified. Two later runs on the same PC tried the [network with a real Wi-Fi card](h01-2026-12-26.md) and [software from Flathub](h01-2026-12-27.md). Fill in a copy only with values measured on the machine. The sheet says where to read each value.
 
 ## What counts as evidence
 

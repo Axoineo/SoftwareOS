@@ -27,18 +27,23 @@ class ClosureTests(unittest.TestCase):
         self.assertEqual(lock["schema"], 1)
         self.assertEqual(lock["snapshot"], self.pins)
         self.assertEqual(lock["archive"], resolve.snapshot_url(self.pins))
-        roots = resolve.package_roots()
-        self.assertEqual(lock["roots"], roots)
+        roots, test_roots = resolve.package_roots()
+        self.assertEqual((lock["roots"], lock["test_roots"]), (roots, test_roots))
         self.assertEqual(lock["builder"], resolve.BUILD_TOOLS)
         packages = lock["packages"]
         names = [p["name"] for p in packages]
         self.assertEqual(names, sorted(set(names)))
-        live, tools = ({p["name"] for p in packages if p[flag]} for flag in ("live", "tool"))
+        live, test, tools = ({p["name"] for p in packages if p[flag]}
+                             for flag in ("live", "test", "tool"))
         self.assertLessEqual(set(roots), live)
+        self.assertLessEqual(set(test_roots), live | test)
         self.assertLessEqual(set(lock["builder"]), tools)
-        self.assertEqual(live | tools, set(names))
-        # The image has neither a package manager nor a tool that makes start files.
-        self.assertFalse({"base", "pacman", "mkinitcpio", "archlinux-keyring"} & live)
+        self.assertFalse(live & test)
+        self.assertEqual(live | test | tools, set(names))
+        # No image has a package manager or a tool that makes start files, and only the private
+        # one has applications.
+        self.assertFalse({"base", "pacman", "mkinitcpio", "archlinux-keyring"} & (live | test))
+        self.assertLessEqual({"blender", "wireshark-qt"}, test)
         for package in packages:
             self.assertIn(package["repo"], self.pins)
             self.assertIn(package["arch"], ("any", "x86_64"))
@@ -71,7 +76,7 @@ class ClosureTests(unittest.TestCase):
                 (programs / name).chmod(0o775)
             root = programs / "system"
             image.prepare(root)
-            image.install_session(root, programs)
+            image.install_session(root, programs, image.live_manifests())
             # The checkout may be group-writable or hold a script without the right to run it.
             (root / "etc/issue").chmod(0o664)
             image.set_modes(root)
@@ -88,7 +93,7 @@ class ClosureTests(unittest.TestCase):
                                   ("system-generators", image.MASKED_GENERATORS)):
                 for name in names:
                     self.assertEqual((etc / "systemd" / folder / name).readlink(), Path("/dev/null"))
-            for name in image.HARDWARE_TOOLS:
+            for name in image.HELPERS:
                 helper = root / "usr/lib/softwareos" / name
                 self.assertEqual(helper.read_bytes(), (image.ROOT / "tools" / name).read_bytes())
                 self.assertEqual(helper.stat().st_mode & 0o777, 0o644)
@@ -184,11 +189,12 @@ class ClosureTests(unittest.TestCase):
             (profile / "applications.toml").write_text(f'applications = ["{manifest.stem}"]')
             (profile / "packages.x86_64").write_text("linux\n")
             packages = tomllib.loads(manifest.read_text())["packages"]
-            self.assertEqual(resolve.package_roots(profile), ["linux"] + sorted(set(packages) - {"linux"}))
+            self.assertEqual(resolve.package_roots(profile), (["linux"], sorted(set(packages) - {"linux"})))
             for name in image.SESSION_PROGRAMS:
                 (profile / name).touch()
             with patch.object(image, "PROFILE", profile):
-                image.install_session(profile, profile)
+                image.install_session(profile, profile, image.live_manifests())
+                self.assertEqual(image.live_manifests(private=False), [])
             catalog = profile / "usr/share/softwareos/catalog"
             self.assertEqual([p.name for p in catalog.iterdir()], [manifest.name])
             self.assertEqual((catalog / manifest.name).read_bytes(), manifest.read_bytes())
@@ -223,9 +229,15 @@ class ClosureTests(unittest.TestCase):
                 resolve.verify_signature("ring", set(), *args)
 
     def test_inventory_must_match_exact_live_versions(self):
-        packages = [{"name": "linux", "version": "1", "live": True},
-                    {"name": "pacman", "version": "2", "live": False}]
-        self.assertEqual(image.inventory(b"linux 1\n", packages), b"linux 1\n")
-        for listing in (b"", b"linux 2\n", b"linux 1\npacman 2\n", b"linux 1\nlinux 1\n"):
+        packages = [{"name": "blender", "version": "3", "live": False, "test": True},
+                    {"name": "linux", "version": "1", "live": True, "test": False},
+                    {"name": "pacman", "version": "2", "live": False, "test": False}]
+        public, private = (image.contents(packages, private) for private in (False, True))
+        self.assertEqual(image.inventory(b"linux 1\n", public), b"linux 1\n")
+        self.assertEqual(image.inventory(b"blender 3\nlinux 1\n", private), b"blender 3\nlinux 1\n")
+        for listing in (b"", b"linux 2\n", b"linux 1\npacman 2\n", b"linux 1\nlinux 1\n",
+                        b"blender 3\nlinux 1\n"):
             with self.assertRaisesRegex(ValueError, "inventory"):
-                image.inventory(listing, packages)
+                image.inventory(listing, public)
+        with self.assertRaisesRegex(ValueError, "inventory"):
+            image.inventory(b"linux 1\n", private)

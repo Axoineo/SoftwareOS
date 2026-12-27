@@ -37,7 +37,7 @@ The selector, installation, updates, recovery, hardware support and performance 
 
 | Phase | Outcome | Evidence needed |
 | --- | --- | --- |
-| 3 · Native interface · v0.2 | Graphical selector, floating Control Center and hardware controls | Keyboard and mouse operation, restored focus and measured overhead when open and closed |
+| 3 · Native interface · v0.2 | Text screens for the start, the network and the software, a floating Control Center and hardware controls | Keyboard and mouse operation, restored focus and measured overhead when open and closed |
 | 4 · Performance · v0.3 | Activate services on demand and manage workloads with cgroups v2 | Repeated comparisons against equivalent minimal Arch systems |
 | 5 · Application management · v0.4 | Reviewed catalog, install, removal and updates | Compatible versions selectable, failures recoverable and user files preserved |
 | 6 · Installation · v0.5 | H01, D01–D03 and I02 qualify hardware, storage, login and persistent state | Disposable disk recovery first, then documented results on real hardware |

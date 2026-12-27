@@ -1,5 +1,6 @@
 # SPDX-FileCopyrightText: Copyright © 2026 Axoineo
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-# Install the packages declared by these reviewed applications.
+# The reviewed applications of the private test image, which its tests need without a network. In
+# the image for everybody people choose their software from Flathub.
 applications = ["blender", "wireshark"]

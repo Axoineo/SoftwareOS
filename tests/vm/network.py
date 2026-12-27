@@ -7,33 +7,22 @@ QEMU plays a router at the end of the cable. network_guest.py plays one with Wi-
 for Flathub's server, so the test does not depend on it and sends nothing to it.
 """
 import argparse
-import json
-from pathlib import Path
-import socket
 import subprocess
 import sys
 import time
 
 import apps
 import network_guest as router
-import selector
 
 LABEL = "SOFTWAREOSN01"
-UNITS = "/etc/systemd/system"
 LIMIT_MIB = 20  # ADR 0014
 # Where the two routers are. Each guest finds Flathub's server behind one of them.
 CARD = "52:54:00:12:34:56"
 CABLE, WIFI = "10.0.2", router.ROUTER.rsplit(".", 1)[0]
-INPUTS = {
-    "/srv/network_guest.py": Path(router.__file__).read_bytes(),
-    f"{UNITS}/network-test.service":
-        b"[Service]\nExecStart=/usr/bin/python3 -IB /srv/network_guest.py\n",
-    f"{UNITS}/multi-user.target.d/network-test.conf": b"[Unit]\nWants=network-test.service\n",
-}
 
 
 def inputs(server):
-    return INPUTS | {"/etc/hosts": f"127.0.0.1 localhost\n{server} dl.flathub.org\n".encode()}
+    return apps.helper(router) | apps.hosts(server)
 
 
 def devices(folder):
@@ -41,21 +30,12 @@ def devices(folder):
     return ["-chardev", "null,id=flathub",
             "-netdev", f"user,id=net,restrict=on,guestfwd=tcp:{CABLE}.100:443-chardev:flathub",
             "-object", f"filter-dump,id=wire,netdev=net,file={folder}/cable.pcap",
-            "-device", f"e1000e,netdev=net,id=cable,mac={CARD}",
-            "-chardev", f"socket,id=look,path={folder}/look.sock,server=on,wait=off",
-            "-device", "virtio-serial",
-            "-device", "virtserialport,chardev=look,name=org.softwareos.network"]
+            "-device", f"e1000e,netdev=net,id=cable,mac={CARD}", *apps.line(folder)]
 
 
-class Guest:
-    def __init__(self, monitor, folder):
-        self.monitor, self.folder, self.looks = monitor, folder, {}
-        self.line = socket.socket(socket.AF_UNIX)
-        self.line.settimeout(30)
-        self.line.connect(str(folder / "look.sock"))
-        self.answers = self.line.makefile("rb")
-        # The firmware also uses the cable, before SoftwareOS starts.
-        self.start = 24
+class Guest(apps.Guest):
+    # The firmware also uses the cable, before SoftwareOS starts.
+    start = 24
 
     def capture(self):
         return (self.folder / "cable.pcap").read_bytes()
@@ -63,15 +43,6 @@ class Guest:
     def sent(self):
         """Count what went out through the cable since the start screen."""
         return sent(self.capture(), self.start)
-
-    def look(self, label, command="look"):
-        self.line.sendall(command.encode() + b"\n")
-        state = json.loads(self.answers.readline())
-        self.looks[label] = state
-        (self.folder / "looks.json").write_text(json.dumps(self.looks, indent=1) + "\n")
-        if "error" in state:
-            raise RuntimeError(f"{label}: {state['error']}")
-        return state
 
     def until_router(self, label, word):
         for _ in range(30):
@@ -82,25 +53,6 @@ class Guest:
                 break
             time.sleep(1)
         raise TimeoutError(f"the test's router never said {word}: {state['router']}")
-
-    def press(self, *keys):
-        for key in keys:
-            apps.press(self.monitor, key)
-
-    def sees(self, label, *texts, timeout=60, reject=()):
-        apps.screen(self.monitor, self.folder, label, texts, timeout, reject)
-
-    def loses(self, label, word, *texts):
-        """Wait until a word has left the screen, which still shows the others."""
-        for _ in range(15):
-            self.sees(label, *texts)
-            if word not in (self.folder / f"{label}.txt").read_text().lower():
-                return
-            time.sleep(1)
-        raise TimeoutError(f"{word} never left {label}.png")
-
-    def plug(self, connected):
-        selector.request(self.monitor, "set_link", name="cable", up=connected)
 
 
 def problems(state, place=None, page=False):
@@ -145,14 +97,14 @@ def sent(capture, at=24):
     return count
 
 
-def settled(guest, label, text, place=None):
-    """Check the guest after the page has closed, which stops its services in the background."""
+def settled(guest, label, text, place=None, page=False):
+    """Check the guest after its services have started or stopped in the background."""
     for _ in range(20):
         state = guest.look(label)
-        if not problems(state, place):
+        if not problems(state, place, page):
             break
         time.sleep(0.5)
-    check(state, text, place)
+    check(state, text, place, page)
     return state
 
 
@@ -167,7 +119,6 @@ def observed(steps):
     """Keep what the guest says about itself when a step fails."""
     def workflow(monitor, folder, _disk, timeout):
         guest = Guest(monitor, folder)
-        apps.handshake(monitor)
         try:
             guest.sees("ready", "details", "ready to start", timeout=timeout)
             guest.start = len(guest.capture())
@@ -192,12 +143,21 @@ def by_cable(guest, before):
     check(guest.look("plugged"), "a cable alone connects nothing", page=True)
     guest.press("home", "ret")
     guest.sees("cable", "connected to ethernet", "the internet works")
-    check(guest.look("cable"), "the cable is in use", CABLE, page=True)
+    # The page searches for Wi-Fi networks again after it has connected.
+    settled(guest, "cable", "the cable is in use", CABLE, page=True)
     guest.press("esc")
     guest.sees("menu", "ready to start", "connected to ethernet")
     state = settled(guest, "menu", "the cable alone is in use", CABLE)
     if not guest.sent():
         raise RuntimeError("the record of the cable is empty")
+    # It stays the person's connection while the cable is loose, also after a look at the page.
+    guest.plug(False)
+    guest.press("n")
+    guest.sees("loose", "not connected")
+    guest.press("esc")
+    guest.sees("waits", "ready to start", "not connected")
+    guest.plug(True)
+    settled(guest, "again", "the cable is in use again", CABLE)
     # The Wi-Fi networks are there again as well.
     guest.press("n")
     guest.sees("back", "connected to ethernet", "disconnect", router.NAME)

@@ -117,9 +117,22 @@ class Match(Case):
     def test_saved_live_list_matches_lock(self):
         result = self.compare({"live": self.pkglist()}, self.lock())
         self.assertEqual(result["verdict"], "MATCH")
-        self.assertEqual(result["lock"], {"live": 6, "build_only": 2})
+        self.assertEqual(result["lock"], {"live": 6, "test": 0, "build_only": 2})
         self.assertEqual(self.codes(result), [])
         self.assertEqual(tool.EXIT[result["verdict"]], 0)
+
+    def test_each_image_is_compared_with_its_own_packages(self):
+        document = lock_document()
+        document["packages"] += [
+            {"name": name, "version": "1-1", "live": False, "test": True} for name in ("draw", "qt")]
+        lock, both = self.lock(document), {**LIVE, "draw": "1-1", "qt": "1-1"}
+        for entries, wrong in ((LIVE, []), (both, []),
+                               ({**LIVE, "draw": "1-1"}, [("missing", "qt", None, "1-1")]),
+                               ({**LIVE, "rust": "1:1.92.0-1"},
+                                [("build-only-package", "rust", "1:1.92.0-1", None)])):
+            result = self.compare({"live": self.pkglist(entries)}, lock)
+            self.assertEqual(self.rows(result, "live"), wrong)
+            self.assertEqual(result["lock"], {"live": 6, "test": 2, "build_only": 2})
 
     def test_installed_database_matches_lock(self):
         result = self.compare({"installed": self.database()}, self.lock())
@@ -733,8 +746,8 @@ class Boundaries(unittest.TestCase):
         """The formats this tool reads are still the ones the builders write."""
         image = (ROOT / "build/image.py").read_text()
         self.assertIn('artifacts / "pkglist.x86_64.txt"', image)
-        self.assertIn("expected = sorted(f\"{p['name']} {p['version']}\" for p in packages "
-                      "if p[\"live\"])", image)
+        self.assertIn("expected = sorted(f\"{p['name']} {p['version']}\" for p in packages)", image)
+        self.assertIn('if p["live"] or (private and p["test"])]', image)
         installed = (ROOT / "build/installed.py").read_text()
         self.assertIn("inventory((tree / PACKAGE_LIST).read_bytes()", installed)
         self.assertIn('"lock_sha256": digest(LOCK)', installed)

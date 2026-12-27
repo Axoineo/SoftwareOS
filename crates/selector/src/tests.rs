@@ -3,42 +3,19 @@
 
 use super::*;
 
-use softwareos_catalog::Application;
-
-const EDITOR: Application = Application {
-    id: "editor",
-    name: "Editor",
-    packages: &["editor"],
-    executable: "/usr/bin/editor",
-    profile: "graphics",
-};
-const VIEWER: Application = Application {
-    id: "viewer",
-    name: "Viewer",
-    packages: &["viewer-ui", "viewer-data"],
-    executable: "/usr/bin/viewer",
-    profile: "documents",
-};
-const PLAYER: Application = Application {
-    id: "player",
-    name: "Player",
-    packages: &["player"],
-    executable: "/usr/bin/player",
-    profile: "media",
-};
+fn choice(name: &str, version: &str, missing: &[&'static str]) -> Choice {
+    Choice {
+        id: name.to_lowercase(),
+        name: name.into(),
+        version: version.into(),
+        missing: missing.to_vec(),
+    }
+}
 
 fn catalog() -> io::Result<Vec<Choice>> {
     Ok(vec![
-        Choice {
-            app: &EDITOR,
-            version: Some("4.5-1".into()),
-            missing: vec![],
-        },
-        Choice {
-            app: &VIEWER,
-            version: None,
-            missing: vec!["viewer-ui", "viewer-data"],
-        },
+        choice("Editor", "4.5", &[]),
+        choice("Viewer", "", &["viewer-ui", "viewer-data"]),
     ])
 }
 
@@ -48,11 +25,11 @@ fn bad_catalog() -> io::Result<Vec<Choice>> {
 }
 
 fn screen(supervisor: &Supervisor, notice: &str) -> String {
-    menu(supervisor, notice, &Settings::default(), (25, 80)).plain()
+    menu(supervisor, notice, &Extra::default(), (25, 80)).plain()
 }
 
 fn current(supervisor: &Supervisor) -> &str {
-    supervisor.current().unwrap().app.id
+    &supervisor.current().unwrap().id
 }
 
 #[test]
@@ -91,18 +68,17 @@ fn preferences_reorder_available_choices_without_changing_their_launch_state() {
         ..Settings::default()
     };
     settings.arrange(&mut items);
-    assert_eq!(items[0].app.id, "editor");
+    assert_eq!(items[0].id, "editor");
     settings.pins.insert("absent".into());
     settings.pins.insert("editor".into());
     settings.arrange(&mut items);
     assert_eq!(items.len(), 2);
-    let text = menu(
-        &Supervisor::new(|| Ok(items)),
-        "Storage full",
-        &settings,
-        (25, 80),
-    )
-    .plain();
+    let mut extra = Extra {
+        settings,
+        ..Extra::default()
+    };
+    let supervisor = Supervisor::new(|| Ok(items));
+    let text = menu(&supervisor, "Storage full", &extra, (25, 80)).plain();
     for term in [
         "Software",
         "Pinned",
@@ -112,13 +88,13 @@ fn preferences_reorder_available_choices_without_changing_their_launch_state() {
     ] {
         assert!(text.contains(term), "{term}");
     }
-    settings.pins = ["viewer".into()].into();
+    extra.settings.pins = ["viewer".into()].into();
     let mut items = catalog().unwrap();
-    settings.arrange(&mut items);
-    assert_eq!(items[0].app.id, "viewer");
+    extra.settings.arrange(&mut items);
+    assert_eq!(items[0].id, "viewer");
     assert!(!items[0].missing.is_empty());
     assert_eq!(
-        settings.change('p', None),
+        extra.settings.change('p', None),
         None,
         "a broken catalog has no pin"
     );
@@ -138,11 +114,7 @@ fn live_menu_does_not_expose_or_save_installed_preferences() {
 #[test]
 fn single_alternative_application_can_be_selected_and_rechecked() {
     fn alternative() -> io::Result<Vec<Choice>> {
-        Ok(vec![Choice {
-            app: &PLAYER,
-            version: None,
-            missing: vec!["player"],
-        }])
+        Ok(vec![choice("Player", "", &["player"])])
     }
     let mut supervisor = Supervisor::new(alternative);
     let text = screen(&supervisor, "");
@@ -173,7 +145,6 @@ fn console_shows_versions_missing_dependencies_and_keys() {
     ] {
         assert!(text.contains(label), "{label}");
     }
-    assert!(!text.contains("4.5-1"));
     supervisor.press(Key::Down, catalog);
     let text = screen(&supervisor, "");
     assert!(text.contains("> Viewer") && text.contains("Enter Check again"));
@@ -189,7 +160,7 @@ fn versions_appear_as_their_makers_wrote_them() {
         ("1.2", "1.2"),
         ("", ""),
     ] {
-        assert_eq!(super::release(stored), shown);
+        assert_eq!(supervisor::release(stored), shown);
     }
 }
 
@@ -224,7 +195,7 @@ fn keyboard_selects_cancels_and_checks_availability() {
     assert!(supervisor.take_launch().is_none());
     supervisor.press(Key::Up, catalog);
     assert_eq!(supervisor.press(Key::Enter, catalog), "Starting Editor");
-    assert_eq!(supervisor.take_launch().map(|app| app.id), Some("editor"));
+    assert_eq!(supervisor.take_launch().unwrap().id, "editor");
     assert!(supervisor.take_launch().is_none(), "a launch is taken once");
 }
 
@@ -294,17 +265,56 @@ fn confirm_rechecks_id_instead_of_reusing_position() {
     supervisor.press(Key::Char('r'), reversed);
     assert_eq!(current(&supervisor), "editor");
     supervisor.press(Key::Enter, catalog);
-    assert_eq!(supervisor.take_launch().map(|app| app.id), Some("editor"));
+    assert_eq!(supervisor.take_launch().unwrap().id, "editor");
 }
 
 #[test]
-fn empty_catalog_and_terminal_control_bytes_fail_safely() {
-    let mut supervisor = Supervisor::new(|| Ok(vec![]));
-    assert!(screen(&supervisor, "").contains("Catalog is empty"));
+fn terminal_control_bytes_fail_safely() {
+    let mut supervisor = Supervisor::new(catalog);
     supervisor.press(Key::Char('r'), || {
         Err(io::Error::other("\x1b[31munsafe\r\n"))
     });
     let text = screen(&supervisor, "\x1b[2Jnotice");
     assert!(text.contains("[31munsafe") && text.contains("[2Jnotice"));
     assert!(!text.contains(['\x1b', '\r']));
+}
+
+#[test]
+fn software_from_flathub_is_added_from_the_start_screen() {
+    let mut extra = Extra {
+        more: true,
+        ..Extra::default()
+    };
+    let mut empty = Supervisor::new(|| Ok(vec![]));
+    assert!(empty.is_empty() && empty.current().is_none());
+    let text = menu(&empty, "", &extra, (25, 80)).plain();
+    assert!(text.contains("No software is installed yet."));
+    assert!(text.contains("Enter Choose software") && text.contains("G Graphics check"));
+    // The graphics check needs no application, and other keys say what to do.
+    assert!(empty.is_ready());
+    for key in [Key::Up, Key::Escape, Key::Char('x')] {
+        let message = empty.press(key, || Ok(vec![]));
+        assert_eq!(message, "Press Enter to choose software", "{key:?}");
+    }
+    assert!(!text.contains("Move") && !text.contains("Add or remove"));
+    let installed = || {
+        let mut items = catalog()?;
+        items.push(Choice::from(flathub::Installed {
+            id: "org.gimp.GIMP".into(),
+            name: "GIMP".into(),
+            version: "3.2-beta".into(),
+        }));
+        Ok(items)
+    };
+    let mut supervisor = Supervisor::new(installed);
+    assert!(!supervisor.is_empty());
+    supervisor.press(Key::End, installed);
+    let text = menu(&supervisor, "", &extra, (25, 80)).plain();
+    assert!(text.contains("A Add or remove") && text.contains("GIMP is ready to start."));
+    assert!(text.contains("3.2-beta") && !text.contains(software::MEMORY));
+    supervisor.press(Key::Enter, installed);
+    assert_eq!(supervisor.take_launch().unwrap().id, "org.gimp.GIMP");
+    extra.memory = true;
+    let text = menu(&supervisor, "", &extra, (25, 80)).plain();
+    assert!(text.contains(software::MEMORY), "{text}");
 }

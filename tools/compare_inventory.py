@@ -315,7 +315,8 @@ class Lock:
     def __init__(self, path):
         data = read_file(path)
         self.sha256 = hashlib.sha256(data).hexdigest()
-        self.live, self.build_only, self.problems = {}, set(), []
+        # test holds what only the private test image has. Older locks do not tell them apart.
+        self.live, self.test, self.build_only, self.problems = {}, {}, set(), []
         packages = parse_json(data).get("packages")
         if not isinstance(packages, list):
             packages = []
@@ -323,17 +324,24 @@ class Lock:
             if not isinstance(package, dict) or not isinstance(package.get("name"), str) or \
                     not isinstance(package.get("version"), str) or \
                     not isinstance(package.get("live"), bool) or \
+                    not isinstance(package.get("test", False), bool) or \
                     not NAME.fullmatch(package["name"]) or \
                     not VERSION.fullmatch(package["version"]):
                 self.problems.append(("lock-malformed", f"package {index + 1}"))
-            elif package["name"] in self.live or package["name"] in self.build_only:
+            elif package["name"] in self.live.keys() | self.test.keys() | self.build_only:
                 self.problems.append(("lock-malformed", package["name"]))
             elif package["live"]:
                 self.live[package["name"]] = package["version"]
+            elif package.get("test"):
+                self.test[package["name"]] = package["version"]
             else:
                 self.build_only.add(package["name"])
         if not self.live:
             self.problems.append(("lock-malformed", "packages"))
+
+    def image(self, entries):
+        """The packages of the image that has these entries, the public or the test image."""
+        return self.live | self.test if self.test.keys() & entries.keys() else self.live
 
 
 def differences(entries, reference, build_only=frozenset()):
@@ -427,9 +435,10 @@ def compare(inventories, lock=None, build=None, sums=None):
         else:
             files["lock"] = (os.path.basename(lock), locked.sha256)
             result["lock_problems"] = locked.problems
-            reference, build_only = locked.live, frozenset(locked.build_only)
+            build_only = frozenset(locked.build_only)
             result["reference"] = "lock"
-            result["lock"] = {"live": len(locked.live), "build_only": len(locked.build_only)}
+            result["lock"] = {"live": len(locked.live), "test": len(locked.test),
+                              "build_only": len(locked.build_only)}
     elif loaded:
         result["notes"].append(("lock-not-given", None))
         result["reference"] = next(iter(loaded))
@@ -438,6 +447,8 @@ def compare(inventories, lock=None, build=None, sums=None):
     for label, item in loaded.items():
         if not item.entries and not item.problems:
             item.problem("empty-inventory")
+        if locked:
+            reference = locked.image(item.entries)
         result["inventories"].append({
             "label": label, "format": item.kind, "count": len(item.entries),
             "problems": item.problems,
@@ -487,6 +498,7 @@ def render(result):
            f"Reference: {result['reference'] or 'none'}"]
     if result["lock"]:
         out.append(f"    lock {result['lock']['live']} live packages, "
+                   f"{result['lock']['test']} only in the test image, "
                    f"{result['lock']['build_only']} build-only")
     for item in result["inventories"]:
         out.append(f"    {item['label']} {item['format']} {item['count']} packages")

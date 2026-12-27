@@ -18,7 +18,7 @@ SPDX-License-Identifier: CC-BY-4.0
 
 SoftwareOS is an operating system in development for x86-64 UEFI PCs. Its goal is to give one primary application as much of the machine as possible while keeping the controls and supporting services it needs.
 
-Users choose an application from a reviewed catalog. Image builders can [choose which applications to install and list](DEVELOPMENT.md#c01-trusted-catalog) in one profile. End users can select installed entries. Installing new applications from the live selector is planned for a later release. Blender and Wireshark are example workloads for testing graphics, file handling and application switching.
+At the first start users connect to the internet and choose their software from [Flathub](https://flathub.org). One application is the primary one, and more are optional. The image itself contains none. Image builders can still [put reviewed applications into an image](DEVELOPMENT.md#c01-trusted-catalog). Blender and Wireshark are example workloads for testing graphics, file handling and application switching.
 
 **v0.1 internal demo** · The live ISO boots in a UEFI virtual machine. In [one boot](PROGRESS.md#i01--one-boot-live-integration), the selector completed 20 switches between two applications and recovered from a forced crash. The saved project and capture stayed intact. Rebooting discards the live session.
 
@@ -30,10 +30,10 @@ Users choose an application from a reviewed catalog. Image builders can [choose 
 
 | | |
 | --- | --- |
-| ![The start picture: HP's logo, a loading circle and the SoftwareOS logo on black](docs/images/start.png) | ![The start screen lists Blender and Wireshark and names its keys below](docs/images/start-screen.png) |
-| **Start.** The PC maker's logo comes from the PC's own firmware. | **Start screen.** Choose an application and press Enter. |
-| ![The network page lists Ethernet and a Wi-Fi network with a lock](docs/images/network.png) | ![A box asks for the password of the Wi-Fi network](docs/images/password.png) |
-| **Network.** Nothing connects before you choose it. | **Password.** It stays hidden until you press Tab. |
+| ![The start picture: HP's logo, a loading circle and the SoftwareOS logo on black](docs/images/start.png) | ![The network page lists Ethernet and a Wi-Fi network with a lock](docs/images/network.png) |
+| **Start.** The PC maker's logo comes from the PC's own firmware. | **Network.** Nothing connects before you choose it. |
+| ![The list of software with a search, versions, download sizes and the choice of GIMP and Inkscape](docs/images/software.png) | ![The start screen lists GIMP, Blender and Wireshark and names its keys below](docs/images/start-screen.png) |
+| **Software.** Choose from what can run. Everything comes from Flathub. | **Start screen.** Choose an application and press Enter. |
 
 The development image of 26 December 2026 in a virtual machine, with the firmware logo of the HP test PC. HP does not make, support or endorse SoftwareOS.
 
@@ -42,7 +42,7 @@ The development image of 26 December 2026 in a virtual machine, with the firmwar
 | Area | Planned approach |
 | --- | --- |
 | Base | Stable Linux kernel and systemd, based on Arch Linux in coherent package snapshots |
-| Applications | Rust selector and session supervisor, Wayland with labwc and on-demand services |
+| Applications | [Software from Flathub](docs/adr/0015.md) in a sandbox, a Rust selector and session supervisor, Wayland with labwc and on-demand services |
 | Controls | A floating Control Center for sound, displays, networking and power |
 | Updates | Tested rolling updates with signed A/B deployments and rollback |
 

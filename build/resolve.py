@@ -33,12 +33,13 @@ from applications import configuration
 
 
 def package_roots(profile=PROFILE):
-    base = shlex.split((profile / "packages.x86_64").read_text(), comments=True)
+    """The packages of the system, and those that applications.toml adds to the test image."""
+    system = shlex.split((profile / "packages.x86_64").read_text(), comments=True)
     _, packages = configuration(profile / "applications.toml")
-    roots = base + sorted(packages.difference(base))
-    if not base or any(not re.fullmatch("[a-z0-9][a-z0-9@+_.-]*", name) for name in roots):
+    test = sorted(packages.difference(system))
+    if not system or any(not re.fullmatch("[a-z0-9][a-z0-9@+_.-]*", name) for name in system + test):
         raise ValueError("expected explicit Arch package names")
-    return roots
+    return system, test
 
 
 def digest(path):
@@ -74,7 +75,7 @@ def obtain(path, expected, url, online):
     verify_file(path, expected)
 
 
-def closure(work, pins, url, roots, online):
+def closure(work, pins, url, groups, online):
     """Use pacman's own provider selection without reading installed host packages."""
     sync = work / "sync"
     sync.mkdir()
@@ -98,8 +99,8 @@ def closure(work, pins, url, roots, online):
         ], text=True)
         return set(lines.splitlines())
 
-    # Two separate roots, so a package of one can never bring anything into the other.
-    return select(roots), select(BUILD_TOOLS)
+    # Each group on its own, so a package of one can never bring anything into another.
+    return [select(roots) for roots in groups]
 
 
 def package_metadata(sync, pins, selected):
@@ -144,12 +145,15 @@ def verify_signature(ring, revoked, package, signature):
 def resolve(online=False, update=False):
     pins = tomllib.loads((ROOT / "locks/snapshot.toml").read_text())
     url = snapshot_url(pins)
-    roots = package_roots()
+    roots, test_roots = package_roots()
     OUT.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=OUT) as directory:
         work = Path(directory)
-        target, tools = closure(work, pins, url, roots, online)
-        total = target | tools
+        live, private, tools = closure(
+            work, pins, url, (roots, roots + test_roots, BUILD_TOOLS), online)
+        if missing := live - private:
+            raise ValueError(f"the test image would miss {sorted(missing)}")
+        total = private | tools
         ring = work / "arch.gpg"
         subprocess.run(["gpg", "--no-options", "--homedir", work, "--batch", "--dearmor",
                         "-o", ring, KEYS / "archlinux.gpg"], check=True)
@@ -173,15 +177,16 @@ def resolve(online=False, update=False):
                 "base": meta["BASE"][0], "arch": meta["ARCH"][0],
                 "repo": repo, "filename": filename, "sha256": sha, "signer": signer,
                 "signature_sha256": hashlib.sha256(sig).hexdigest(),
-                "licenses": meta["LICENSE"], "live": key in target, "tool": key in tools,
+                "licenses": meta["LICENSE"], "live": key in live,
+                "test": key in private and key not in live, "tool": key in tools,
             }
 
-        print(f"Verifying {len(total)} packages ({len(target)} live, {len(tools)} tools)",
-              flush=True)
+        print(f"Verifying {len(total)} packages ({len(live)} live, {len(private - live)} only in "
+              f"the test image, {len(tools)} tools)", flush=True)
         with ThreadPoolExecutor(max_workers=6) as pool:
             packages = list(pool.map(verify, package_metadata(work / "sync", pins, total)))
     lock = {"schema": 1, "snapshot": pins, "archive": url, "roots": roots,
-            "builder": BUILD_TOOLS, "packages": sorted(packages, key=lambda p: p["name"])}
+            "test_roots": test_roots, "builder": BUILD_TOOLS, "packages": sorted(packages, key=lambda p: p["name"])}
     encoded = json.dumps(lock, indent=2) + "\n"
     if update:
         LOCK.write_text(encoded)
