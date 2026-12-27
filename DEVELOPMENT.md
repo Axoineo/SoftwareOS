@@ -43,17 +43,14 @@ Run `make setup` before the first build and after a lockfile change. It fetches 
 | `make vm-blender` | Run A01 in a disposable guest with Blender. Uses the same firmware, ISO and host tools as A02. |
 | `make vm-wireshark` | Run the A02 offline workflow on a Wireshark image with the A02 runner. Uses `ISO`, `ISO_SHA256`, `ACCEL`, `OVMF_CODE` and `OVMF_VARS`. Requires `debugfs`, `mke2fs` and Tesseract English. |
 | `make smoke` | Check 20 switches, one interrupted launch, file preservation and selector measurements in one disposable I01 guest |
-| `make image` | Create a new private UEFI test disk from an audited ISO. See [D01](#d01-installed-disk). |
-| `make vm-image` | Test a clean boot and rejection of a corrupted copy |
-| `make installer-preview` | Show the D02 plan in a disposable VM and wait for explicit confirmation |
-| `make vm-installer` | Exercise five refusal or interruption cases and a complete VM installation |
-| `make login-image` | Build a private D03 disk with authenticated login from the audited ISO |
-| `make vm-state` | Check two independent installs, authenticated reboots and home storage recovery |
+| `make vm-installer` | Install a public image on virtual disks as a person does, use it from there, damage it and install it again. See [I02](#i02-installation-on-virtual-disks). |
+| `make vm-performance` | Run `make smoke` on a virtual disk with the private image |
 | `make hardware-iso` | Build a private reference test image with verified read-only workflow inputs |
 | `make vm-start` | Show each way a start can look: the start picture, its messages, a slow start and every kind of failure. `CASES="normal slow"` runs some of them. |
 | `make vm-hardware` | Boot the live ISO on a simulated 16 GB USB stick, exercise graphics and check both reports through their final page |
 | `make vm-network` | Connect a guest by cable and by Wi-Fi to simulated routers, cancel, and check that nothing stays on. `--scenario` of the [runner](tests/vm/network.py) runs one part. |
-| `make vm-windows` | Close, maximize, move and resize the windows of every live application with a virtual mouse |
+| `make vm-sound` | Listen to a guest's sound card while the Sound screen, the terminal and the volume keys are used |
+| `make vm-windows` | Close, minimize, maximize, move and resize the windows of every live application with a virtual mouse |
 | `make progress` | Refresh the README bar from the release dependencies |
 | `make clean` | Clear the local Cargo target directory, keeping image and evidence files under `out/` |
 
@@ -232,6 +229,8 @@ Run `make vm-windows` with the same variables. It uses a virtual mouse to close,
 
 Run `make vm-network` to check the [network on request](docs/adr/0014.md). It needs no internet and sends nothing to it. QEMU plays the router at the end of the cable. For Wi-Fi the guest's kernel simulates two radios, and a second `iwd` in a namespace of its own plays the router. A real card can still behave differently, so the test PC's Wi-Fi stick needs a run on the PC. Results are in `out/n01/run-*/`, with `looks.json` for what ran, listened and was stored after each step.
 
+Run `make vm-sound` with a public image to check [sound and the terminal](docs/adr/0017.md). QEMU writes everything that the virtual sound card plays into a file. The test looks for its own tone there, once as loud as the volume says and not at all while the sound is muted. A real sound card needs a run on a PC.
+
 Run `make vm-software` with a public image from `make iso` to check [software from Flathub](docs/adr/0015.md). It chooses, installs, starts, changes and removes software on the console, with a cut connection, a full disk and a server that fails. It also runs once without a disk, as on a USB stick. Nothing goes to Flathub. The runner makes a small copy of it with four applications, signs it with a key of its own and serves it in a network that only the guest can reach. That needs `flatpak`, `ostree`, `gpg`, `openssl` and a C compiler with static libraries, and the kernel has to allow user namespaces. `--scenario` runs one part. Results are in `out/c02/run-*/`.
 
 On the live tty1 selector, press a letter. It acts at once.
@@ -247,64 +246,25 @@ The Down and Up keys turn the pages of the report, and Esc leaves it. The latest
 
 Use the [physical checklist and result sheet](docs/hardware/qualification.md) to record hardware, monitor and application evidence. Confirm the active display and accelerated application renderer refer to the GPU under test. A spare GPU with a working render node does not establish that the display used it. If a connector cannot report a hotplug event, record that limitation and arrange a second test on a suitable port. Keep the ticket open while required evidence is missing.
 
-## D01 installed disk
+## I02 installation on virtual disks
 
-Use a disconnected [B02 worker](#b02-locked-live-image) with working subordinate IDs. Install Bubblewrap 0.11 or later, erofs-utils, e2fsprogs, cryptsetup, mtools, systemd-ukify with its Python dependencies, OpenSSL and sbsigntools in the worker. Keep at least 30 GiB free for scratch files. Use a filesystem supporting sparse files and extended attributes. Follow the B02 inspection procedure first. Supply the audited local ISO and its trusted SHA-256. The builder checks the digest, package inventory and selected catalog. Never process an untrusted ISO.
-
-```sh
-# Licensed under GPL-3.0-or-later
-make image ISO="$ISO" ISO_SHA256="$ISO_SHA256"
-make vm-image DISK="$DISK" DISK_SHA256="$DISK_SHA256" ACCEL=tcg
-```
-
-Set `DISK` and `DISK_SHA256` from the first command's output before running the second. The builder creates a new 20 GiB sparse regular file in a private `out/d01/build-*/` directory. It accepts a size in whole MiB through `DISK_MIB` (18178–65536). It has no destination argument. No sudo, host mounts, loop devices or host EFI updates are needed. Keep the build report, GPT readback and public test certificate with the disk. The test signing key is temporary. See [ADR 0008](docs/adr/0008.md) for the trust boundary and state layout.
-
-Use the [B01 OVMF pair](#boot-as-an-ordinary-user) and optionally `ACCEL=kvm`. The runner hashes a private copy and checks its GPT. The first guest must demonstrate a verified read-only root and write a file as UID 1000 on the separate home filesystem. After shutdown the runner flips one bit in the copy, starts with fresh variables and requires an explicit dm-verity corruption report for data block zero and a kernel panic. A timeout or a generic boot failure fails the test. The original stays unchanged. Retain the serial logs, QEMU diagnostics and successful report in `out/d01/run-*/`. Discard failed builds and temporary media with the worker. No login, installer, rollback or physical hardware qualification is part of this check.
-
-An installed disk shows its messages on the screen and names no serial port. The runners add `console=ttyS0,115200n8` for one boot through the virtual firmware (`SERIAL` and `SCREEN` in [`boot.py`](tests/vm/boot.py)). For a VM of your own with a serial log, copy the `-smbios` option from the `command.txt` that a [recovery run](docs/handoffs/I02-recovery-runner.md) saves for each boot. It has no effect with Secure Boot on.
-
-## D02 installer preview
-
-Use a disposable x86-64 worker with the [D01 tools](#d01-installed-disk), GNU cpio, GNU objcopy, QEMU and OVMF. Keep the verified `mkinitcpio-busybox` archive in the B02 package cache. Allow space for two additional copies of the source disk. Run as an ordinary user. Set `DISK` to the **source** raw file from `make image` and `DISK_SHA256` to its trusted digest. The runner creates the destination itself.
+The same image starts from a stick and installs itself on a disk, see [ADR 0016](docs/adr/0016.md). No command here can write to a disk of the worker. Each PC is virtual, and its disks are new sparse files below `out/i02/`. Never hand a physical disk to QEMU for these tests.
 
 ```sh
 # Licensed under GPL-3.0-or-later
-make installer-preview DISK="$DISK" DISK_SHA256="$DISK_SHA256" ACCEL=kvm
-make vm-installer DISK="$DISK" DISK_SHA256="$DISK_SHA256" ACCEL=kvm
+make vm-installer ISO="$ISO" ISO_SHA256="$ISO_SHA256" ACCEL=kvm
 ```
 
-Use `ACCEL=tcg` without KVM. The interactive command shows the source digest, virtual target serial, capacity and proposed partition layout. Press Enter to cancel. Only the exact displayed phrase containing the new serial authorizes a copy. On success, the runner checks the installed disk's full hash and GPT, then boots that disk alone through UEFI. The guest powers off after its storage check.
-
-The automated command supplies answers only for its own disposable guests. It tries a wrong serial, a mounted filesystem, cancellation, a same-size hot-swap after preview, a forced stop after the first flushed write and a successful install. See [ADR 0009](docs/adr/0009.md) for the checks and limitations.
-
-Each run prints its private `out/d02/run-*/` directory. Retain the report, commands and serial and QEMU logs for review. The successful automated target is `install/target.raw`. Interactive runs use `interactive/target.raw`. Use only a target whose report records `COPIED` after a successful boot. Discard cancelled and incomplete disks and rerun with new media. Keep the source and its clones separate because their partition IDs match. These commands have no physical installation mode.
-
-## D03 installed login
-
-Use the [D01 worker](#d01-installed-disk), the [D02 installer prerequisites](#d02-installer-preview), an offline Rust toolchain and Tesseract with English data. Use the reviewed checkout matching the audited ISO and catalog. Supply the trusted ISO digest as in D01. Allow space for the source, its verified copy, two destinations and scratch files. All four raw disks have a logical size of 20 GiB each by default. Use a private worker with sparse file support. Reserve the guest slot for this run.
+It takes a public image and needs the tools of [software from Flathub](#h01-live-hardware-checks), mtools, `sfdisk` and e2fsprogs. The runner types and reads the text screens as a person does. `CASES="keep cut"` runs some of the seven cases, and `python3 -B tests/vm/installer.py --help` lists them. All of them need about 20 minutes and up to 20 GB for a while. A case that passes deletes its disks. One that fails keeps them, with their passwords, so delete `out/i02/run-*/` after looking at it. The report has the time of each case, and the size and use of every partition. The [recovery matrix](docs/installation/recovery-matrix.md) says which case shows what.
 
 ```sh
 # Licensed under GPL-3.0-or-later
-make login-image ISO="$ISO" ISO_SHA256="$ISO_SHA256"
-# Use the DISK and DISK_SHA256 printed by this successful login-image build.
-make vm-state DISK="$DISK" DISK_SHA256="$DISK_SHA256" ACCEL=kvm
+make vm-performance ISO="$PRIVATE_ISO" ISO_SHA256="$PRIVATE_ISO_SHA256" ACCEL=kvm
 ```
 
-The [login image](docs/adr/0010.md) replaces the automatic D01 storage check. Only use the new disk with `vm-state`. The runner performs two D02 installs. Each receives a separate firmware UUID and variable store. It enrolls a disposable password on tty1, tests a wrong password, signs in as `live`, toggles order with O and pins the highlighted entry with P. It powers off and signs in again with the same VM identity. A maintenance guest checks the saved preferences and a synthetic project, fills the guest home partition, remounts it read-only and verifies successful writes after recovery.
+This is the [I01 suite](#i01-live-integration) from a disk. It takes the private image of `make hardware-iso`, because the suite needs Blender and Wireshark. Compare it only with a run of `make smoke` on the same image and an otherwise idle computer. See [the results](docs/installation/performance-run.md).
 
-Keep `out/d03/build-*/build.json`, `out/d03/run-*/report.json`, serial logs and screenshots private. The report requires two different identity digests. Inspect the failed phase if there is no report. Start each retry with fresh targets. Never use personal passwords, attach both clones to one normal boot or publish enrolled disks. The automated test passwords are discarded. For an interactive development VM, boot a fresh copy of the login image alone with a unique persistent firmware UUID, a private OVMF variable store, a VGA console and no network or host disks. Preserve that UUID to log in again.
-
-## I02 installed system checks
-
-Use a disk from `make login-image` on the [D03 worker](#d03-installed-login). Both runners only read `DISK` and work on private copies. They also need e2fsprogs. Reserve the guest slot and leave the computer otherwise idle, because screens are read with time limits.
-
-```sh
-# Licensed under GPL-3.0-or-later
-make vm-recovery DISK="$DISK" DISK_SHA256="$DISK_SHA256" ACCEL=kvm
-make vm-performance DISK="$DISK" DISK_SHA256="$DISK_SHA256" ACCEL=kvm
-```
-
-The [recovery cases](docs/handoffs/I02-recovery-runner.md#cases) move, damage and repair copies of a used disk. The user's files must stay identical, and a refused start must say why on the screen. `CASES="identity disk-types"` runs only some of them. The [performance run](docs/installation/performance-run.md) is the I01 suite on an installed disk. Neither completes I02 before H01 has passed on a PC.
+An installed disk shows its messages on the screen and names no serial port. The runners add `console=ttyS0,115200n8` for one start through the virtual firmware (`SERIAL` and `SCREEN` in [`boot.py`](tests/vm/boot.py)). It has no effect with Secure Boot on.
 
 ## A01 graphical creation
 

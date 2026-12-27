@@ -22,7 +22,7 @@ At the first start users connect to the internet and choose their software from 
 
 **v0.1 internal demo** · The live ISO boots in a UEFI virtual machine. In [one boot](PROGRESS.md#i01--one-boot-live-integration), the selector completed 20 switches between two applications and recovered from a forced crash. The saved project and capture stayed intact. Rebooting discards the live session.
 
-**Installer preview** · The [VM installer](DEVELOPMENT.md#d02-installer-preview) confirms the destination and checks its identity before writing. [Two independent installations](PROGRESS.md#d03--installed-login-and-persistence) booted through UEFI, authenticated a local user and kept a project, menu order and favorite across reboot. Both recovered from full and read-only home storage. The [login preview](DEVELOPMENT.md#d03-installed-login) supports disposable virtual disks only. The live image also [passed on a real PC](docs/hardware/h01-2026-12-25.md).
+**Installation preview** · `I` on the start screen [installs SoftwareOS on a whole disk](docs/adr/0016.md). It names the disk and asks before it erases anything. This has been [tested on virtual disks](DEVELOPMENT.md#i02-installation-on-virtual-disks) only. The live image also [passed on a real PC](docs/hardware/h01-2026-12-25.md).
 
 **Public release** · No public ISO is available yet. Hardware support, installation, updates and distribution review remain open. See the [release milestones](ROADMAP.md#when-can-we-share-an-image) and [development build instructions](DEVELOPMENT.md#b02-locked-live-image).
 

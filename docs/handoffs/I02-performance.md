@@ -7,7 +7,7 @@ SPDX-License-Identifier: CC-BY-4.0
 
 **24 December 2026** · Opus on `i02/performance-plan` from `62e2243`, in the worktree `/home/alice/softwareos-opus-i02-perf`. A gap found after the standing Opus list, claimed on the coordination board. I02 asks for the installed performance suite. The live runner adds its files through an Archiso overlay, which an installed disk with a verified root does not have.
 
-[The plan](../installation/performance-run.md) gives each file a place in the home folder, proposes a run on a private disk copy and lists what was tried without a guest.
+[The plan](https://github.com/Axoineo/SoftwareOS/blob/5357657271f8ee53155e0596648dd6e188cf33e9/docs/installation/performance-run.md) gives each file a place in the home folder, proposes a run on a private disk copy and lists what was tried without a guest.
 
 Changed paths: `docs/installation/performance-run.md`, this handoff and a new section at the end of PROGRESS.md. No runner, test, builder or shared file changed.
 
