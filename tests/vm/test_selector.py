@@ -30,11 +30,8 @@ class SelectorTests(unittest.TestCase):
             with self.assertRaises(FileExistsError):
                 selector.usb_copy(image, checksum, folder, 16)
 
-    def test_virtual_usb_can_never_be_writable_or_an_installed_disk(self):
+    def test_virtual_usb_can_never_be_writable(self):
         args = ("/tmp/test,usb.raw", "code", "vars", "tcg")
-        for flag in ("installed", "persistent"):
-            with self.assertRaisesRegex(ValueError, "read-only"):
-                selector.boot.qemu_command(*args, usb=True, **{flag: True})
         cmd = selector.boot.qemu_command(*args, usb=True)
         self.assertIn("usb-storage,drive=stick,bus=xhci.0,removable=on", cmd)
         self.assertIn("if=none,id=stick,format=raw,readonly=on,file=/tmp/test,,usb.raw", cmd)

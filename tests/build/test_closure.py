@@ -15,6 +15,7 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "build"))
 import image
+import inspect_iso
 import resolve
 
 
@@ -162,8 +163,12 @@ class ClosureTests(unittest.TestCase):
             self.assertTrue(option.startswith("softwareos."), option)
         self.assertIn(' softwareos.medium="$medium" ', menu)
         worker = (image.ROOT / "build/worker.sh").read_text()
-        for name in (image.SYSTEM_FILE, image.START_FILE):
-            self.assertIn(f'"$medium/{name}"', worker)
+        for name in (image.SYSTEM_FILE, image.START_FILE, inspect_iso.BOOT_FILE, inspect_iso.HASH):
+            self.assertRegex(worker, rf'[" =]\$medium/{re.escape(name)}\b')
+        # Both name the system on a disk by its hash and by the number of its blocks.
+        for option in ("system", "blocks"):
+            self.assertIn(f"getarg softwareos.{option})", hook)
+            self.assertIn(f"softwareos.{option}=$", worker)
         self.assertIn(f'"$system/{image.PACKAGE_LIST}"', worker)
 
     def test_private_test_data_is_separate_and_checksummed(self):

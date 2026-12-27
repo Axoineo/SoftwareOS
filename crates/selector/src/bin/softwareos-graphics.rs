@@ -4,10 +4,7 @@
 //! Development live image only. The selector verifies the active login.
 #![forbid(unsafe_code)]
 
-#[allow(dead_code)]
-#[path = "../graphics.rs"]
-mod graphics;
-
+use softwareos_selector::graphics;
 use std::io::{Error, Result};
 use std::path::Path;
 use std::process::Command;

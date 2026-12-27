@@ -4,10 +4,12 @@
 //! The network screen: a cable or one Wi-Fi network, and only when a person chooses it.
 //! `softwareos-network` does the work as root, behind a socket that takes a few fixed requests.
 
-use super::terminal::logo::{Sign, sign};
-use super::terminal::{self, ARROWS, Key, Keys, Page, Style, cell, sides, window};
+use super::logo::{self, Sign, sign};
+use super::secret::Secret;
+use super::terminal::{self, ARROWS, Key, Keys, Page, Style, cell, mark, sides, window};
 use std::io::{self, BufRead, BufReader, Write};
 use std::net::{Shutdown, TcpStream, ToSocketAddrs};
+use std::ops::RangeInclusive;
 use std::os::unix::net::UnixStream;
 use std::path::Path;
 use std::sync::mpsc::{Receiver, RecvTimeoutError, TryRecvError, channel};
@@ -20,6 +22,8 @@ const SOCKET: &str = "/run/softwareos/network";
 const SERVER: &str = "dl.flathub.org:443";
 /// The list renews itself after this time, so that nobody has to ask for it.
 const RENEW: Duration = Duration::from_secs(10);
+/// Of a Wi-Fi password, as WPA defines it
+const LENGTH: RangeInclusive<usize> = 8..=63;
 const DAMAGED: &str = "The network service gave no answer. Restart the PC and try again.";
 
 pub fn available() -> bool {
@@ -117,12 +121,6 @@ enum Act {
     Disconnect,
 }
 
-struct Password {
-    place: Place,
-    text: String,
-    shown: bool,
-}
-
 #[derive(Default)]
 struct Screen {
     visit: Visit,
@@ -135,7 +133,8 @@ struct Screen {
     works: bool,
     /// None without a Wi-Fi card, false if a switch has turned it off
     radio: Option<bool>,
-    password: Option<Password>,
+    /// The network that a person is typing a password for
+    password: Option<(Place, Secret)>,
     work: Option<Work>,
     /// Whether a search has ended since the page was opened
     searched: bool,
@@ -232,7 +231,7 @@ impl Screen {
                     return Some(Act::Disconnect);
                 }
                 if matches!(&place, Place::Wifi(wifi) if wifi.lock == Lock::Secured) {
-                    self.ask_password(place, String::new());
+                    self.password = Some((place, Secret::default()));
                     return None;
                 }
                 return Some(Act::Connect(place, String::new()));
@@ -242,26 +241,17 @@ impl Screen {
         None
     }
 
-    fn ask_password(&mut self, place: Place, text: String) {
-        let shown = false;
-        self.password = Some(Password { place, text, shown });
-    }
-
     fn type_password(&mut self, key: Key) -> Option<Act> {
-        let password = self.password.as_mut()?;
+        let (place, secret) = self.password.as_mut()?;
         self.notice.clear();
         match key {
             Key::Escape => self.password = None,
-            Key::Tab => password.shown = !password.shown,
-            Key::Backspace => {
-                password.text.pop();
+            Key::Enter => {
+                let act = Act::Connect(place.clone(), secret.ready(&LENGTH)?.to_owned());
+                self.password = None;
+                return Some(act);
             }
-            Key::Char(letter) if password.text.len() < 63 => password.text.push(letter),
-            Key::Enter if password.text.len() >= 8 => {
-                let password = self.password.take()?;
-                return Some(Act::Connect(password.place, password.text));
-            }
-            _ => {}
+            _ => secret.press(key, &LENGTH),
         }
         None
     }
@@ -344,11 +334,7 @@ impl Screen {
                 _ if self.is_connected(place) => "Connected",
                 _ => signal,
             };
-            let (marker, style) = if index == self.current {
-                (">", Style::Current)
-            } else {
-                (" ", Style::Plain)
-            };
+            let (marker, style) = mark(index == self.current);
             let line = columns(marker, kind, place.name(), lock, state);
             // Every part has gone through `cell` or `sign`.
             page.body().row(vec![(style, line)]);
@@ -359,36 +345,14 @@ impl Screen {
     /// The question for a password, in the middle of the screen
     fn password_page(&self, size: (usize, usize)) -> Page {
         let mut page = Page::new(size, "Network");
-        let Some(password) = &self.password else {
+        let Some((place, secret)) = &self.password else {
             return page;
         };
         page.message(&self.notice);
-        let show = if password.shown { "Hide" } else { "Show" };
-        page.keys(&[("Tab", show), ("Backspace", "Delete")]);
-        let ready = password.text.len() >= 8;
-        page.steps(
-            Some(("Esc", "Back")),
-            ready.then_some(("Enter", "Connect")),
-            &[],
-        );
-        let text = if password.shown {
-            password.text.clone()
-        } else {
-            "*".repeat(password.text.len())
-        };
-        let question = 7; // Its rows, a third of the way down
-        for _ in 0..page.free().saturating_sub(question) / 3 {
-            page.body().space();
-        }
-        let body = page.body();
-        body.centered(
-            Style::Title,
-            &format!("Connect to {}", password.place.name()),
-        );
-        body.space();
-        body.field("Password", &text, 63);
-        body.space();
-        body.centered(Style::Faint, "8 to 63 characters");
+        let next = secret.ready(&LENGTH).map(|_| ("Enter", "Connect"));
+        page.steps(Some(("Esc", "Back")), next, &[]);
+        let question = format!("Connect to {}", place.name());
+        secret.draw(&mut page, &question, &LENGTH);
         page
     }
 
@@ -561,7 +525,7 @@ impl<R: BufRead, W: Write> Session<'_, R, W> {
                 screen.update(&lines);
                 screen.notice = reason(&word, &place);
                 if matches!(&*word, "password" | "refused") && !password.is_empty() {
-                    screen.ask_password(place, password);
+                    screen.password = Some((place, Secret::new(password)));
                 }
             }
             Outcome::Canceled => return self.disconnect(screen, "Canceled."),
@@ -632,7 +596,7 @@ impl<R: BufRead, W: Write> Session<'_, R, W> {
                 changed = true;
             }
             // A graphics driver can still take over the console soon after the start.
-            if changed | terminal::logo::refresh() {
+            if changed | logo::refresh() {
                 self.draw(screen)?;
             }
             let act = match self.keys.next()? {
@@ -802,7 +766,8 @@ mod tests {
         let mut screen = screen(FOUND);
         press(&mut screen, "v\n");
         press(&mut screen, &"x".repeat(70));
-        assert_eq!(screen.password.unwrap().text.len(), 63);
+        let (_, secret) = screen.password.unwrap();
+        assert_eq!(secret.ready(&LENGTH).map(str::len), Some(63));
     }
 
     #[test]

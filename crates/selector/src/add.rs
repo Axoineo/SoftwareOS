@@ -6,6 +6,7 @@
 
 use super::flathub::Store;
 use super::install::{self, End, Start};
+use super::logo;
 use super::network::{self, Visit};
 use super::software::{Answer, Chooser, Here, List, Plan};
 use super::terminal::{self, Key, Keys, Page, Style};
@@ -103,7 +104,7 @@ impl<R: BufRead, W: Write> Way<'_, R, W> {
                 Some(_) => break Load::Failed(loader.reason()),
                 None => {}
             }
-            if changed | terminal::logo::refresh() {
+            if changed | logo::refresh() {
                 let mut page = Self::page("Choose your software");
                 page.body()
                     .text("Loading the list of software from Flathub...");

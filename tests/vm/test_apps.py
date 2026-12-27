@@ -219,14 +219,11 @@ class DiskTests(unittest.TestCase):
                     apps.read_back(disk, folder, "/srv/test/input.bin", never, 0)
 
 
-class StallTests(unittest.TestCase):
-    def run_with(self, outcomes):
-        """Run the toolkit with a fake guest that raises or calls each outcome in turn."""
-        calls = iter(outcomes)
-
-        def fake_guest(command, folder, label, timeout, qmp, drive):
+class RunTests(unittest.TestCase):
+    def run_with(self, outcome):
+        """Run the toolkit with a guest that only does its steps, or fails before them."""
+        def guest(_command, folder, _label, _timeout, _qmp, drive):
             (folder / "serial.log").write_bytes(b"log")
-            outcome = next(calls)
             if outcome:
                 raise outcome
             drive(None)
@@ -240,25 +237,20 @@ class StallTests(unittest.TestCase):
                   patch.object(apps.boot, "digest", return_value="d"),
                   patch.object(apps.subprocess, "check_output", return_value="eng\n"),
                   patch.object(apps, "overlay_disk", return_value=root / "disk.img"),
-                  patch.object(apps, "guest", side_effect=fake_guest),
+                  patch.object(apps, "guest", side_effect=guest),
                   patch.object(apps, "Path", side_effect=lambda *a: Path(tmp, *a) if a[:1] == ("out",) else Path(*a))):
                 try:
-                    folder = apps.run("test", "SOSTEST", {}, lambda *a: {"checked": True})
-                except RuntimeError as error:
-                    return error, sorted(p.name for p in (root / "out/test").glob("run-*/*"))
-                return json.loads((folder / "report.json").read_text()), sorted(p.name for p in folder.iterdir())
+                    apps.run("test", "SOSTEST", {}, lambda *a: {"checked": True})
+                except TimeoutError:
+                    pass
+            report, = (root / "out/test").glob("run-*/report.json")
+            return json.loads(report.read_text())
 
-    def test_two_firmware_stalls_then_a_pass(self):
-        report, files = self.run_with([apps.FirmwareStall(), apps.FirmwareStall(), None])
-        self.assertEqual((report["status"], report["firmware_stalls"], report["checked"]), ("passed", 2, True))
-        self.assertIn("serial-stall2.log", files)
-
-    def test_three_stalls_fail_and_other_timeouts_are_not_retried(self):
-        error, files = self.run_with([apps.FirmwareStall()] * 3)
-        self.assertIn("three attempts", str(error))
-        self.assertIn("serial-stall3.log", files)
-        with self.assertRaises(TimeoutError):
-            self.run_with([TimeoutError("no login")])
+    def test_the_report_has_the_evidence_or_the_error(self):
+        report = self.run_with(None)
+        self.assertEqual((report["status"], report["checked"]), ("passed", True))
+        report = self.run_with(TimeoutError("no login"))
+        self.assertEqual((report["status"], report["error"]), ("failed", "no login"))
 
 
 if __name__ == "__main__":

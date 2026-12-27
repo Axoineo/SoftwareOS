@@ -115,8 +115,7 @@ def guest(command, folder, options, goal, timeout, restart=False):
             subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                              stderr=errors) as proc:
         try:
-            boot.observe(proc, log, timeout, options, goal, boot.FATAL + SHELL_PROMPTS,
-                         menu_timeout=timeout // 4)
+            boot.observe(proc, log, timeout, options, goal, boot.FATAL + SHELL_PROMPTS)
             if restart:
                 # A shell would run this command. The prompt must treat it as Enter.
                 proc.stdin.write(b"id\r")
@@ -134,21 +133,8 @@ def guest(command, folder, options, goal, timeout, restart=False):
                     proc.kill()
 
 
-def attempts(name, iso, pair, root, accel):
-    """Restart a guest only if its firmware stalled before loading anything from the ISO."""
-    for stalls in range(3):
-        folder = root / (f"{name}-retry{stalls}" if stalls else name)
-        folder.mkdir()
-        try:
-            return scenario(name, iso, pair, folder, accel), stalls
-        except TimeoutError:
-            if b"BdsDxe: loading" in (folder / "serial.log").read_bytes():
-                raise
-            print(f"Firmware stalled before loading the ISO in {folder.name}", flush=True)
-    raise RuntimeError("firmware never loaded the ISO in three attempts")
-
-
 def scenario(name, iso, pair, folder, accel):
+    folder.mkdir()
     variables = folder / "OVMF_VARS.fd"
     shutil.copyfile(pair[1], variables)
     command = boot.qemu_command(iso, pair[0], variables, accel)
@@ -185,13 +171,12 @@ def main(selected):
     print(f"Hardening evidence: {root}", flush=True)
     results = {}
     for name in selected:
-        started, stalls = time.monotonic(), None
+        started = time.monotonic()
         try:
-            problems, stalls = attempts(name, iso, pair, root, accel)
+            problems = scenario(name, iso, pair, root / name, accel)
         except (OSError, RuntimeError, ValueError, subprocess.SubprocessError) as error:
             problems = [str(error) or type(error).__name__]
-        results[name] = {"problems": problems, "firmware_stalls": stalls,
-                         "seconds": round(time.monotonic() - started, 2)}
+        results[name] = {"problems": problems, "seconds": round(time.monotonic() - started, 2)}
         print(f"{'Failed' if problems else 'Passed'} {name}", *problems, sep="\n  ", flush=True)
     passed = not any(result["problems"] for result in results.values())
     (root / "report.json").write_text(json.dumps({

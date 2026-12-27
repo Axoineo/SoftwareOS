@@ -1,11 +1,14 @@
 # SPDX-FileCopyrightText: Copyright © 2026 Axoineo
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-# Every live boot is a first boot, when systemd enables units from the vendor presets.
-# Those include networking, name resolution and home management. The first match wins. The network
-# socket only waits for the start screen. Everything behind it starts when a person asks.
+# The builder enables these units and no others, and a start from a stick does it again. The presets
+# of the packages include networking, name resolution and home management. The first match wins. The
+# two sockets only wait for the start screen. Everything behind them starts when a person asks. The
+# timer keeps an SSD fast. It finds nothing to do on a stick.
+enable fstrim.timer
 enable getty@.service
 enable remote-fs.target
+enable softwareos-installer.socket
 enable softwareos-network.socket
 enable systemd-userdbd.socket
 disable *

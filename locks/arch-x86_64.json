@@ -14,6 +14,7 @@
   "roots": [
     "bash",
     "coreutils",
+    "dosfstools",
     "gtk3",
     "labwc",
     "licenses",
@@ -47,6 +48,7 @@
   ],
   "builder": [
     "archlinux-keyring",
+    "cryptsetup",
     "dosfstools",
     "erofs-utils",
     "grub",
@@ -54,7 +56,8 @@
     "mkinitcpio",
     "mtools",
     "pacman",
-    "plymouth"
+    "plymouth",
+    "python"
   ],
   "packages": [
     {
@@ -1024,7 +1027,7 @@
       "licenses": [
         "GPL-3.0-or-later"
       ],
-      "live": false,
+      "live": true,
       "test": false,
       "tool": true
     },
@@ -6093,7 +6096,7 @@
       ],
       "live": true,
       "test": false,
-      "tool": false
+      "tool": true
     },
     {
       "name": "mpfr",
@@ -6521,7 +6524,7 @@
       ],
       "live": true,
       "test": false,
-      "tool": false
+      "tool": true
     },
     {
       "name": "opensubdiv",
@@ -7003,7 +7006,7 @@
       ],
       "live": true,
       "test": false,
-      "tool": false
+      "tool": true
     },
     {
       "name": "python-attrs",

@@ -6,7 +6,7 @@
 //! file or a network connection.
 
 use super::flathub::{self, Installed};
-use super::terminal::{ARROWS, Key, Page, Style, cell, sides, window};
+use super::terminal::{self, ARROWS, Key, Page, Style, cell, sides, window};
 use std::collections::BTreeSet;
 
 const VERSION: usize = 16;
@@ -692,10 +692,9 @@ impl Chooser {
                 true => String::new(),
                 false => self.state(index, self.adds(index).download),
             };
-            let (marker, style) = match place == self.current {
-                true => (">", Style::Current),
-                false if mark.is_empty() => (" ", Style::Faint),
-                false => (" ", Style::Plain),
+            let (marker, style) = match terminal::mark(place == self.current) {
+                (marker, Style::Plain) if mark.is_empty() => (marker, Style::Faint),
+                other => other,
             };
             let mark = format!("{marker} {mark}");
             page.body().line(
@@ -746,10 +745,7 @@ impl Chooser {
             // Each one adds to those above it, so that the column sums up to the total.
             let new = plan.install.iter().find(|wanted| wanted.id == item.id);
             let state = self.state(index, new.map_or(0, |wanted| wanted.download));
-            let (marker, style) = match place == self.line {
-                true => (">", Style::Current),
-                false => (" ", Style::Plain),
-            };
+            let (marker, style) = terminal::mark(place == self.line);
             let mark = format!("{marker} {}", self.mark(index));
             let line = columns(width, &mark, &item.name, &item.version, &state);
             page.body().line(style, &line);

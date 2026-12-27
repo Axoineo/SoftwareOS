@@ -5,6 +5,8 @@
 # applications.toml adds the packages of its applications, only to the private test image.
 bash
 coreutils
+# Makes the partition that the firmware of an installed PC reads
+dosfstools
 gtk3
 labwc
 # The full texts of the licenses that many packages refer to

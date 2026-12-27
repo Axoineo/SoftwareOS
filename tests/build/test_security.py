@@ -438,21 +438,34 @@ class CommandTests(unittest.TestCase):
                    for name in ("busctl", "journalctl", "networkctl", "systemctl")}
         self.assertEqual(commands, {
             '"/usr/bin/dbus-run-session"', '"/usr/bin/flatpak"', '"/usr/bin/kill"',
-            '"/usr/bin/labwc"', '"/usr/bin/loginctl"', '"/usr/bin/python3"', '"/usr/bin/setfont"',
-            '"/usr/bin/softwareos-window"', '"/usr/bin/stat"', '"/usr/bin/stty"',
-            '"/usr/bin/systemd-run"', "app.executable", *network})
-        # Only the network helper controls services and cards. It takes six fixed requests.
+            '"/usr/bin/labwc"', '"/usr/bin/loginctl"', '"/usr/bin/lsblk"', '"/usr/bin/python3"',
+            '"/usr/bin/setfont"', '"/usr/bin/softwareos-window"', '"/usr/bin/stat"',
+            '"/usr/bin/stty"', '"/usr/bin/systemd-run"', "app.executable", 'format!("/usr/bin/{program}"',
+            *network})
+        # Only the network helper controls services and cards. It takes six fixed requests. The
+        # installer restarts the PC at its end.
         for command in network:
             self.assertEqual([name for name, args in found.items() if command in args],
-                             ["softwareos-network.rs"])
+                             ["softwareos-installer.rs"] * (command == '"/usr/bin/systemctl"')
+                             + ["softwareos-network.rs"])
+        # Two programs of root name what they start in one place each. The names are fixed as well.
+        self.assertEqual([name for name, args in found.items() if any("format!" in a for a in args)],
+                         ["softwareos-sign-in.rs", "setup.rs"])
+        for name, programs in (("setup.rs", {
+                "blockdev", "bootctl", "fsck.ext4", "mkfs.ext4", "mkfs.fat", "mount", "sfdisk",
+                "udevadm", "umount", "veritysetup"}),
+                               ("bin/softwareos-sign-in.rs", {"chpasswd", "unix_chkpwd"})):
+            source = (image.ROOT / "crates/selector/src" / name).read_text().split("#[cfg(test)]")[0]
+            calls = re.findall(r"(?<!fn )\brun(?:_with)?\(\s*([^,\s]+)", source)
+            self.assertEqual({call.strip('"') for call in calls if call != "program"}, programs, name)
         # The installed selector can only use the isolated interpreter with the
         # reviewed preference writer. Catalog IDs follow the fixed command.
         self.assertEqual([name for name, args in found.items() if '"/usr/bin/python3"' in args],
                          ["flathub.rs", "settings.rs"])
         settings = (image.ROOT / "crates/selector/src/settings.rs").read_text()
-        self.assertIn('const STORE: &str = "/usr/lib/softwareos/state/preferences.py";', settings)
-        self.assertIn('cmd.args(["-IB", STORE, "set"])', settings)
-        self.assertIn('cmd.args(["--app", id, "pinned", value])', settings)
+        self.assertIn('const STORE: &str = "/usr/lib/softwareos/preferences.py";', settings)
+        self.assertIn('command.args(["-IB", STORE]).args(arguments)', settings)
+        self.assertIn('command.args(["--app", id, "pinned", value])', settings)
         # Only the session program starts a registry entry, after the installed catalog and
         # availability checks. The registry is compiled from reviewed source.
         self.assertEqual([name for name, args in found.items() if "app.executable" in args],

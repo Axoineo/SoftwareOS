@@ -25,8 +25,8 @@ LOCK = ROOT / "locks/arch-x86_64.json"
 KEYS = Path("/usr/share/pacman/keyrings")
 # What the builder's own root needs. The start file takes its programs from there, so plymouth is
 # one of them. The package manager and the tools for start files are not in the image.
-BUILD_TOOLS = ["archlinux-keyring", "dosfstools", "erofs-utils", "grub", "libisoburn", "mkinitcpio",
-               "mtools", "pacman", "plymouth"]
+BUILD_TOOLS = ["archlinux-keyring", "cryptsetup", "dosfstools", "erofs-utils", "grub",
+               "libisoburn", "mkinitcpio", "mtools", "pacman", "plymouth", "python"]
 
 sys.path.insert(0, str(ROOT / "SoftwareOS/tools"))
 from applications import configuration

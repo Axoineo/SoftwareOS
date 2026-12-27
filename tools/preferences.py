@@ -60,6 +60,12 @@ REFUSED = {errno.EROFS: "read-only", errno.EACCES: "read-only", errno.EPERM: "re
            errno.ELOOP: "unsafe", errno.ENOTDIR: "unsafe", errno.EISDIR: "unsafe"}
 # Existing entries are opened without following links or waiting on a FIFO.
 OPEN = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC
+# What the start screen says if the saved preferences cannot be used as they are
+NOTICES = {"read-only": "Preferences are read-only. Changes last for this session.",
+           "storage-full": "Storage full. Free space to save preferences.",
+           "newer-schema": "Newer preferences detected. Saved settings will be preserved.",
+           "unsafe": "Unsafe preference storage. Check ownership and permissions.",
+           "busy": "Preferences busy. Using available settings."}
 DONE = {"cleaned": "Removed temporary files left by an interrupted save.",
         "restored": "Restored the previous copy.", "created": "Created the preferences.",
         "migrated": "Migrated the preferences to schema {schema}.", "updated": "Saved the change."}
@@ -636,6 +642,20 @@ class Store:
             raise StateError("storage-full", "the preferences storage has no free space")
 
 
+def start_screen(outcome):
+    """What the start screen needs, as lines that begin with order, pin or notice."""
+    preferences = outcome["preferences"]
+    if preferences["values"].get("selector.order") == "name":
+        yield "order name"
+    for app, settings in sorted(preferences["applications"].items()):
+        if settings.get("pinned") is True and re.fullmatch(r"[A-Za-z0-9._-]+", app):
+            yield f"pin {app}"
+    if "quarantined" in outcome["actions"]:
+        yield "notice Damaged preferences kept for recovery."
+    if outcome["status"] != "ok":
+        yield "notice " + NOTICES.get(outcome["status"], "Could not save preferences.")
+
+
 def _seconds(text):
     value = float(text)
     if not 0 <= value <= MAX_WAIT:
@@ -652,6 +672,7 @@ def main(argv=None):
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("get", help="print the saved preferences and pending repairs")
     commands.add_parser("ensure", help="create, migrate or repair the saved preferences")
+    commands.add_parser("start-screen", help="the same, but print only what the start screen needs")
     change = commands.add_parser("set", help="save one value")
     change.add_argument("--app", help="opaque application ID that owns the value")
     change.add_argument("key")
@@ -667,7 +688,7 @@ def main(argv=None):
     else:
         if args.command == "get":
             outcome = store.read()
-        elif args.command == "ensure":
+        elif args.command in ("ensure", "start-screen"):
             outcome = store.ensure()
         elif args.command == "set":
             try:
@@ -682,6 +703,10 @@ def main(argv=None):
         else:
             outcome = store.update({} if args.key is None else {args.key: None}, app=args.app,
                                    forget=args.key is None)
+    if args.command == "start-screen":
+        for line in start_screen(outcome):
+            print(line)
+        return 0
     print(json.dumps(outcome, sort_keys=True))
     if outcome["status"] != "ok":
         print(f"preferences: {outcome['message']}", file=sys.stderr)

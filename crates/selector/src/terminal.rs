@@ -3,12 +3,15 @@
 
 //! Keys and pages for the text screens on tty1, without a terminal library.
 
+use super::logo;
 use std::io::{self, BufRead, ErrorKind, Write};
 use std::ops::Range;
 use std::process::{Command, Stdio};
+use std::time::{Duration, Instant};
 
-#[path = "logo.rs"]
-pub mod logo;
+/// Give the console's blue the brand color, and its dark gray enough contrast to be read. Only
+/// the text consoles understand these sequences.
+const PALETTE: &str = "\x1b]P40808ff\x1b]P8808080";
 
 /// Text stays readable in the middle of a wide screen.
 const WIDTH: usize = 100;
@@ -57,7 +60,8 @@ impl Raw {
         stty(&[
             "-icanon", "-echo", "-isig", "-iexten", "-ixon", "min", "1", "time", "0",
         ])?;
-        print!("\x1b[?25l");
+        print!("{PALETTE}\x1b[?25l");
+        logo::refresh();
         Ok(raw)
     }
 }
@@ -126,6 +130,7 @@ fn decode(bytes: &[u8]) -> Option<(Key, usize)> {
 pub struct Keys<R> {
     input: R,
     bytes: Vec<u8>,
+    start: Instant,
 }
 
 impl<R: BufRead> Keys<R> {
@@ -133,7 +138,28 @@ impl<R: BufRead> Keys<R> {
         Self {
             input,
             bytes: Vec::new(),
+            start: Instant::now(),
         }
+    }
+
+    /// Show a page and wait for a key. A graphics driver can still take over the console soon
+    /// after the start, which calls for the page again. Later nothing wakes the PC without a key.
+    pub fn ask(&mut self, mut show: impl FnMut() -> io::Result<()>) -> io::Result<Option<Key>> {
+        logo::refresh();
+        show()?;
+        self.hurry(10)?;
+        while self.start.elapsed() < Duration::from_secs(60) {
+            let key = self.next()?;
+            if key.is_some() {
+                self.hurry(0)?;
+                return Ok(key);
+            }
+            if logo::refresh() {
+                show()?;
+            }
+        }
+        self.hurry(0)?;
+        self.next()
     }
 
     /// Wait for a key. None means that the terminal is gone.
@@ -281,6 +307,15 @@ fn gap(width: usize) -> (Style, String) {
     (Style::Plain, " ".repeat(width))
 }
 
+/// The sign before an entry of a list, and how its line looks
+pub fn mark(current: bool) -> (&'static str, Style) {
+    if current {
+        (">", Style::Current)
+    } else {
+        (" ", Style::Plain)
+    }
+}
+
 /// Lines from top to bottom, never wider than their area.
 pub struct Lines {
     width: usize,
@@ -308,6 +343,12 @@ impl Lines {
     /// One line across the area, cut if it is too long.
     pub fn line(&mut self, style: Style, text: &str) {
         self.row(vec![(style, cell(text, self.width))]);
+    }
+
+    /// An entry of a list
+    pub fn choice(&mut self, current: bool, text: &str) {
+        let (marker, style) = mark(current);
+        self.line(style, &format!("{marker} {text}"));
     }
 
     pub fn space(&mut self) {
@@ -619,7 +660,7 @@ impl Page {
     }
 }
 
-#[cfg(test)]
+/// For the tests of every screen
 impl Page {
     /// The words on the screen, as a person reads them, without the lines of the frames
     pub fn plain(&self) -> String {

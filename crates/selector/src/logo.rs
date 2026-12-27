@@ -8,10 +8,11 @@
 //! the font keeps its size and every other letter. A person may do this on their own console
 //! without more rights. Elsewhere, or if it fails, the screens show plain text instead.
 
-use std::fs;
 use std::ops::RangeInclusive;
+use std::path::PathBuf;
 use std::process::{Command, Stdio};
 use std::sync::Mutex;
+use std::{env, fs};
 
 /// A picture for each size of letters that the kernel chooses, such as `softwareos-8x16.pbm`. Each
 /// has 28 by 4 letters. The logo fills the first three rows, and the signs with two letters each
@@ -24,7 +25,7 @@ const ROWS: usize = 4;
 const FREE: [RangeInclusive<usize>; 3] = [128..=175, 224..=254, 1..=23];
 /// The console shows letter N of its font for this character plus N.
 const DIRECT: u32 = 0xf000;
-const FILE: &str = "/run/user/1000/softwareos-console.psf";
+const FILE: &str = "softwareos-console.psf";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Sign {
@@ -59,23 +60,28 @@ pub fn refresh() -> bool {
 }
 
 fn load() -> Option<Vec<String>> {
-    let setfont = |args: &[&str]| {
+    // The folder in memory that systemd has made for this service, or for the live user's session
+    let folder = ["RUNTIME_DIRECTORY", "XDG_RUNTIME_DIR"].iter();
+    let file = folder.filter_map(env::var_os).map(PathBuf::from).next()?;
+    let file = file.join(FILE);
+    let setfont = |save: bool| {
         let mut program = Command::new("/usr/bin/setfont");
-        program.env_clear().args(args).stdin(Stdio::inherit());
+        program.env_clear().args(save.then_some("-O")).arg(&file);
+        program.stdin(Stdio::inherit());
         program.stdout(Stdio::null()).stderr(Stdio::null());
         program.status().is_ok_and(|status| status.success())
     };
-    let rows = setfont(&["-O", FILE])
-        .then(|| fs::read(FILE).ok())
+    let rows = setfont(true)
+        .then(|| fs::read(&file).ok())
         .flatten()
         .and_then(|mut font| {
             let rows = place(&mut font, |width, height| {
                 fs::read(format!("{PICTURES}/softwareos-{width}x{height}.pbm")).ok()
             })?;
-            fs::write(FILE, font).ok()?;
-            setfont(&[FILE]).then_some(rows)
+            fs::write(&file, font).ok()?;
+            setfont(false).then_some(rows)
         });
-    let _ = fs::remove_file(FILE);
+    let _ = fs::remove_file(&file);
     rows
 }
 

@@ -7,13 +7,7 @@
 //! For software from Flathub it has the form org.gimp.GIMP, and Flatpak starts it in its sandbox.
 #![forbid(unsafe_code)]
 
-#[allow(dead_code)]
-#[path = "../flathub.rs"]
-mod flathub;
-#[allow(dead_code)]
-#[path = "../graphics.rs"]
-mod graphics;
-
+use softwareos_selector::{flathub, graphics};
 use std::fs;
 use std::io::{Error, Result};
 use std::path::Path;

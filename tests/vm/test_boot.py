@@ -57,6 +57,48 @@ class BootTests(unittest.TestCase):
         self.assertEqual(args[args.index("-monitor") + 1], "none")
         self.assertNotIn("-kernel", args)
 
+    def test_private_disks_can_be_written_and_an_image_cannot(self):
+        disks = [("/a,b/one.raw", "nvme"), ("two.raw", "sata"), ("three.raw", "usb")]
+        args = boot.qemu_command("medium.raw", "rom", "private", "tcg", usb=True, disks=disks)
+        words = [args[i + 1] for i, value in enumerate(args) if value in ("-drive", "-device")]
+        self.assertIn("if=none,id=stick,format=raw,readonly=on,file=medium.raw", words)
+        own = [word for word in words if "id=disk" in word]
+        self.assertEqual(own[::2], [f"if=none,id=disk{number},format=raw,discard=unmap,"
+                                    f"detect-zeroes=unmap,file={name}" for number, name in
+                                    enumerate(("/a,,b/one.raw", "two.raw", "three.raw"))])
+        self.assertEqual(own[1::2], ["nvme,id=disk0,drive=disk0,serial=disk0",
+                                     "ide-hd,id=disk1,drive=disk1,serial=disk1",
+                                     "usb-storage,bus=xhci.0,id=disk2,drive=disk2,serial=disk2"])
+        self.assertNotIn("/dev/", " ".join(map(str, args)))
+        self.assertEqual(args[args.index("-nic") + 1], "none")
+        # Without the image the firmware can only choose a disk. It gets the kernel's options.
+        alone = boot.qemu_command(None, "rom", "private", "kvm", disks=disks[:1], options="a,b")
+        self.assertNotIn("stick", " ".join(map(str, alone)))
+        self.assertIn("type=11,value=io.systemd.stub.kernel-cmdline-extra=a,,b", alone)
+        self.assertIn("kvm,kernel-irqchip=split", alone)
+        with self.assertRaisesRegex(ValueError, "nothing to start from"):
+            boot.qemu_command(None, "rom", "private", "tcg")
+
+    def observe(self, output, **options):
+        """What observe() makes of a guest that sends this and then waits."""
+        program = f"import sys, time; sys.stdout.buffer.write({output!r}); sys.stdout.flush(); time.sleep(9)"
+        with subprocess.Popen([sys.executable, "-c", program], stdin=subprocess.PIPE,
+                              stdout=subprocess.PIPE) as proc:
+            try:
+                return boot.observe(proc, io.BytesIO(), 1.5, **options)
+            finally:
+                proc.terminate()
+
+    def test_an_installed_disk_starts_without_a_menu(self):
+        login = b"\r\nSoftwareOS 1.0 (ttyS0)\r\n\r\nsoftwareos login: "
+        self.observe(boot.LOADER + b" Boot0005" + login, installed=True)
+        with self.assertRaisesRegex(TimeoutError, "serial login"):
+            self.observe(boot.LOADER + b" Boot0005", installed=True)
+        # A disk that cannot start is a result as well, if the test expects it.
+        self.observe(b"No bootable option", installed=True, goal=b"No bootable option")
+        with self.assertRaisesRegex(RuntimeError, "guest failed"):
+            self.observe(boot.LOADER + login, installed=True, goal=b"damaged", fatal=(b"login:",))
+
     def test_success_and_failure_evidence(self):
         media = self.root / "test.iso"
         media.write_bytes(b"offline fixture")

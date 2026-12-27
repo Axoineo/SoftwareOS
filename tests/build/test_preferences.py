@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: Copyright © 2026 Axoineo
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-"""D03 preference state tests. Temporary homes, injected I/O errors and killed child processes.
+"""Tests of the saved preferences. Temporary homes, injected I/O errors and killed child processes.
 
 Nothing here reads or writes a real user profile. HOME and XDG_CONFIG_HOME point into a
 temporary folder for the whole module. The optional kernel test mounts a small tmpfs inside
@@ -30,7 +30,7 @@ import unittest
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[2]
-MODULE = ROOT / "profiles/installed/state/preferences.py"
+MODULE = ROOT / "tools/preferences.py"
 sys.path.insert(0, str(MODULE.parent))
 import preferences
 
@@ -1113,6 +1113,32 @@ class CommandTests(Fixture):
                 code, out, err = self.run_command(*args)
                 self.assertEqual((code, out), (2, ""))
         self.assertEqual(self.document(), doc())
+
+    def test_start_screen_gets_only_what_it_shows(self):
+        screen = lambda: self.run_command("start-screen")
+        self.assertEqual(screen(), (0, "", ""))
+        self.assertTrue((self.state / NAME).exists())
+        self.run_command("set", "selector.order", '"name"')
+        for app, value in (("draw", "true"), ("chess", "true"), ("maps", "false"),
+                           ("two words", "true"), ("line\nbreak", "true"), ("../up", "true")):
+            self.run_command("set", "--app", app, "pinned", value)
+        # An ID with other characters cannot be one of an application and never reaches a line.
+        self.assertEqual(screen(), (0, "order name\npin chess\npin draw\n", ""))
+        self.run_command("set", "selector.order", '"catalog"')
+        self.assertNotIn("order", screen()[1])
+
+    def test_start_screen_says_what_is_wrong(self):
+        path = self.put(b"{")
+        self.assertEqual(self.run_command("start-screen")[1],
+                         "notice Damaged preferences kept for recovery.\n")
+        path.write_bytes(raw(doc(schema=preferences.SCHEMA + 1)))
+        code, out, _ = self.run_command("start-screen")
+        self.assertEqual((code, out), (0, f"notice {preferences.NOTICES['newer-schema']}\n"))
+        for status in set(preferences.EXIT) - {"ok"}:
+            lines = list(preferences.start_screen(preferences.result(
+                status, "", preferences.view(preferences.empty()))))
+            self.assertEqual(len(lines), 1, status)
+            self.assertRegex(lines[0], r"\Anotice [A-Z][ -~]+\.\Z")
 
     def test_default_location(self):
         self.run_command("set", "a", "1")

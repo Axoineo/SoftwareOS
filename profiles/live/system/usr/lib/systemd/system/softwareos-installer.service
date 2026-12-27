@@ -1,0 +1,33 @@
+# SPDX-FileCopyrightText: Copyright © 2026 Axoineo
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+# It takes the whole screen from the start screen, so that no program of the live user is left there,
+# and gives it back at its end.
+[Unit]
+Description=Install SoftwareOS on a disk
+Conflicts=getty@tty1.service
+After=getty@tty1.service
+OnSuccess=getty@tty1.service
+OnFailure=getty@tty1.service
+
+[Service]
+ExecStart=/usr/bin/softwareos-installer
+StandardInput=tty-force
+StandardOutput=tty
+StandardError=journal
+TTYPath=/dev/tty1
+TTYReset=yes
+TTYVHangup=yes
+RuntimeDirectory=softwareos-installer
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+NoNewPrivileges=yes
+PrivateMounts=yes
+PrivateNetwork=yes
+PrivateTmp=yes
+ProtectHome=yes
+ProtectHostname=yes
+RestrictAddressFamilies=AF_UNIX AF_NETLINK
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+SystemCallArchitectures=native

@@ -1,0 +1,18 @@
+# SPDX-FileCopyrightText: Copyright © 2026 Axoineo
+# SPDX-License-Identifier: GPL-3.0-or-later
+# A PC with Windows, an installed SoftwareOS, a card reader, two sticks and compressed memory
+NAME="nvme0n1" PKNAME="" TYPE="disk" SIZE="256060514304" RO="0" TRAN="nvme" MODEL="Fast\x20Drive\x20\x20256" PARTLABEL="" PARTTYPE="" FSTYPE="" LABEL="" DISK-SEQ="4"
+NAME="nvme0n1p1" PKNAME="nvme0n1" TYPE="part" SIZE="104857600" RO="0" TRAN="nvme" MODEL="" PARTLABEL="EFI\x20system\x20partition" PARTTYPE="c12a7328-f81f-11d2-ba4b-00a0c93ec93b" FSTYPE="vfat" LABEL="" DISK-SEQ="4"
+NAME="nvme0n1p2" PKNAME="nvme0n1" TYPE="part" SIZE="16777216" RO="0" TRAN="nvme" MODEL="" PARTLABEL="Microsoft\x20reserved\x20partition" PARTTYPE="e3c9e316-0b5c-4db8-817d-f92df00215ae" FSTYPE="" LABEL="" DISK-SEQ="4"
+NAME="nvme0n1p3" PKNAME="nvme0n1" TYPE="part" SIZE="255000000000" RO="0" TRAN="nvme" MODEL="" PARTLABEL="Basic\x20data\x20partition" PARTTYPE="ebd0a0a2-b9e5-4433-87c0-68b6b72699c7" FSTYPE="ntfs" LABEL="Work\x1b\xc3" DISK-SEQ="4"
+NAME="sda" PKNAME="" TYPE="disk" SIZE="32000000000" RO="0" TRAN="sata" MODEL="Old\x20Disk" PARTLABEL="" PARTTYPE="" FSTYPE="" LABEL="" DISK-SEQ="1"
+NAME="sda1" PKNAME="sda" TYPE="part" SIZE="536870912" RO="0" TRAN="" MODEL="" PARTLABEL="esp" PARTTYPE="" FSTYPE="vfat" LABEL="SOFTWAREOS" DISK-SEQ="1"
+NAME="sda2" PKNAME="sda" TYPE="part" SIZE="4294967296" RO="0" TRAN="" MODEL="" PARTLABEL="system-a" PARTTYPE="" FSTYPE="erofs" LABEL="" DISK-SEQ="1"
+NAME="sda3" PKNAME="sda" TYPE="part" SIZE="4294967296" RO="0" TRAN="" MODEL="" PARTLABEL="system-b" PARTTYPE="" FSTYPE="" LABEL="" DISK-SEQ="1"
+NAME="sda4" PKNAME="sda" TYPE="part" SIZE="536870912" RO="0" TRAN="" MODEL="" PARTLABEL="state" PARTTYPE="" FSTYPE="ext4" LABEL="softwareos-state" DISK-SEQ="1"
+NAME="sda5" PKNAME="sda" TYPE="part" SIZE="22333000000" RO="0" TRAN="" MODEL="" PARTLABEL="home" PARTTYPE="" FSTYPE="ext4" LABEL="softwareos-home" DISK-SEQ="1"
+NAME="sdb" PKNAME="" TYPE="disk" SIZE="0" RO="0" TRAN="usb" MODEL="Card\x20Reader" PARTLABEL="" PARTTYPE="" FSTYPE="" LABEL="" DISK-SEQ="2"
+NAME="sdc" PKNAME="" TYPE="disk" SIZE="8000000000" RO="0" TRAN="usb" MODEL="" PARTLABEL="" PARTTYPE="" FSTYPE="iso9660" LABEL="SOFTWAREOS" DISK-SEQ="7"
+NAME="sdd" PKNAME="" TYPE="disk" SIZE="64000000000" RO="1" TRAN="usb" MODEL="Stick" PARTLABEL="" PARTTYPE="" FSTYPE="" LABEL="" DISK-SEQ="8"
+NAME="sr0" PKNAME="" TYPE="rom" SIZE="1073741312" RO="0" TRAN="sata" MODEL="DVD" PARTLABEL="" PARTTYPE="" FSTYPE="" LABEL="" DISK-SEQ="3"
+NAME="zram0" PKNAME="" TYPE="disk" SIZE="4095213568" RO="0" TRAN="" MODEL="" PARTLABEL="" PARTTYPE="" FSTYPE="swap" LABEL="" DISK-SEQ="6"

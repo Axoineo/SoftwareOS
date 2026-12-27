@@ -295,8 +295,7 @@ CASES = {
 }
 
 
-def attempt(name, iso, pair, folder, accel):
-    """Boot once. Return None if the firmware stopped before it loaded anything from the ISO."""
+def run(name, iso, pair, folder, accel):
     folder.mkdir()
     steps, inputs = CASES[name]
     shutil.copyfile(pair[1], folder / "OVMF_VARS.fd")
@@ -314,10 +313,6 @@ def attempt(name, iso, pair, folder, accel):
             result = steps(guest) or {}
             return {**result, "stages": guest.stages}
         except (OSError, RuntimeError, ValueError, subprocess.SubprocessError) as error:
-            if (isinstance(error, TimeoutError)
-                    and b"BdsDxe: loading" not in (folder / "serial.log").read_bytes()):
-                print(f"Firmware stalled before loading the ISO in {folder.name}", flush=True)
-                return None
             return {"error": str(error) or type(error).__name__, "stages": guest and guest.stages}
         finally:
             if guest:
@@ -343,9 +338,7 @@ def main(names):
     results = {}
     for name in names:
         print(f"Case {name}", flush=True)
-        results[name] = next(filter(None, (
-            attempt(name, iso, pair, root / f"{name}{suffix}", accel)
-            for suffix in ("", "-retry1", "-retry2"))), {"error": "the firmware never loaded the ISO"})
+        results[name] = run(name, iso, pair, root / name, accel)
         if "error" in results[name]:
             print(f"Failed {name}: {results[name]['error']}", flush=True)
     passed = not any("error" in result for result in results.values())

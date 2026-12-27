@@ -6,9 +6,9 @@
 //! draw the progress.
 
 use super::flathub::{self, Installed, Store};
-use super::network;
 use super::software::{MEMORY, Wanted, bytes};
 use super::terminal::{self, Key, Keys, Page, Style, cell, sides, window};
+use super::{logo, network};
 use std::collections::VecDeque;
 use std::io::{self, BufRead, BufReader, Read, Write};
 use std::process::{Child, Command};
@@ -578,7 +578,7 @@ pub fn run(
             work = Some((index, Worker::start(store.install(&job.app.id)?)?));
             (meter, changed) = (Meter::new(), true);
         }
-        if mem::take(&mut changed) | terminal::logo::refresh() {
+        if mem::take(&mut changed) | logo::refresh() {
             screen.page(terminal::size()).show(out)?;
         }
 

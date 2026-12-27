@@ -89,7 +89,7 @@ def look():
                                        text=True).stdout.strip() for unit in UNITS},
         "sockets": output("systemctl", "list-units", "--no-legend", "--plain", "--state=active",
                           "systemd-networkd*", "systemd-resolved*").split("\n")[:-1],
-        "passwords": files("/var/lib/iwd"),
+        "passwords": files("/run/iwd"),
         "ports": [port for name in ("tcp", "tcp6", "udp", "udp6") for port in ports(name)],
         "places": sorted({address.rsplit(".", 1)[0] for address in addresses}),
         "password_logged": PASSWORD in journal,

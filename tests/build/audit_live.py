@@ -23,8 +23,8 @@ NO_LOGIN = {"/usr/bin/nologin", "/usr/bin/false"}
 # Units started through a *.wants or *.requires link that listen, recur or were enabled
 # under /etc. A package adding another one fails here until somebody reviews it.
 REVIEWED = {
-    "getty@tty1.service", "remote-fs.target", "softwareos-network.socket",
-    "softwareos-slow-start.timer", "systemd-tmpfiles-clean.timer",
+    "fstrim.timer", "getty@tty1.service", "remote-fs.target", "softwareos-installer.socket",
+    "softwareos-network.socket", "softwareos-slow-start.timer", "systemd-tmpfiles-clean.timer",
     "dbus.socket", "dm-event.socket", "systemd-ask-password.socket",
     "systemd-coredump.socket", "systemd-creds.socket", "systemd-hostnamed.socket",
     "systemd-journalctl.socket", "systemd-journald-dev-log.socket", "systemd-journald.socket",
@@ -140,7 +140,8 @@ def services(root):
     for path in (root / "usr/share/dbus-1/system-services").glob("*"):
         if path.stem not in REVIEWED_BUS_NAMES:
             yield f"unreviewed service {path.stem} on the system's message bus"
-    # systemd applies presets on each live boot. The first match across sorted names wins.
+    # The builder applies the presets, and systemd does it again at every start from a stick. The
+    # first match across sorted names wins.
     presets = {path.name: path for base in (root / "usr/lib/systemd/system-preset",
                                             etc / "system-preset")
                for path in base.glob("*.preset")}

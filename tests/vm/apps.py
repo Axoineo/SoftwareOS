@@ -321,10 +321,16 @@ class Guest:
         for key in keys:
             press(self.monitor, key)
 
+    def type(self, text):
+        type_text(self.monitor, text)
+
+    def text(self):
+        return self.ask("console")["text"]
+
     def sees(self, label, *texts, timeout=60, reject=()):
         """Wait for a text on the console. The helper reads it there, so no letter gets lost."""
         screen(self.monitor, self.folder, label, texts, timeout, reject,
-               read=lambda *_: self.ask("console")["text"], pause=0.2)
+               read=lambda *_: self.text(), pause=0.2)
 
     def loses(self, label, word, *texts):
         """Wait until a word has left the screen, which still shows the others."""
@@ -339,23 +345,15 @@ class Guest:
         selector.request(self.monitor, "set_link", name="cable", up=connected)
 
 
-class FirmwareStall(Exception):
-    """The guest firmware stopped before it loaded anything from the ISO."""
-
-
-def guest(command, folder, label, timeout, qmp, drive):
+def guest(command, folder, label, timeout, qmp, drive, **watch):
+    """Start QEMU and drive the guest as soon as boot.observe() has seen it start."""
     with (folder / "serial.log").open("wb", buffering=0) as log, \
             (folder / "qemu.log").open("wb") as errors, \
             subprocess.Popen(command, cwd=folder, stdin=subprocess.PIPE,
                              stdout=subprocess.PIPE, stderr=errors) as proc:
         try:
-            try:
-                boot.observe(proc, log, timeout, f" {CHANGES}={label}".encode() if label else b"",
-                             menu_timeout=timeout // 4)
-            except TimeoutError:
-                if b"BdsDxe: loading" not in (folder / "serial.log").read_bytes():
-                    raise FirmwareStall() from None
-                raise
+            boot.observe(proc, log, timeout, f" {CHANGES}={label}".encode() if label else b"",
+                         **watch)
             monitor = Monitor(qmp, time.monotonic() + 15)
             try:
                 drive(monitor)
@@ -400,20 +398,9 @@ def run(ticket, label, inputs, workflow, report=None, *, journal=True, devices=N
     timeout = 120 if accel == "kvm" else 540
     started = time.monotonic()
     try:
-        for attempt in range(3):
-            shutil.copyfile(template, nvram)
-            try:
-                guest(command, folder, label, timeout, qmp,
-                      lambda monitor: result.update(
-                          workflow(monitor, folder, disk, 600 if accel == "tcg" else 180)))
-                break
-            except FirmwareStall:
-                # OVMF sometimes stops under KVM before reading the ISO. Keep the log.
-                (folder / "serial.log").rename(folder / f"serial-stall{attempt + 1}.log")
-                result["firmware_stalls"] = attempt + 1
-                print(f"Firmware stalled before loading the ISO, attempt {attempt + 1}", flush=True)
-        else:
-            raise RuntimeError("firmware never loaded the ISO in three attempts")
+        shutil.copyfile(template, nvram)
+        guest(command, folder, label, timeout, qmp, lambda monitor: result.update(
+            workflow(monitor, folder, disk, 600 if accel == "tcg" else 180)))
         result["status"] = "passed"
     except Exception as error:
         result["error"] = str(error)
