@@ -103,6 +103,16 @@ def answer(command, *words):
     elif command == "next":
         # What a person does in the boot menu of a PC: start this entry once
         variable("BootNext").write_bytes(struct.pack("<IH", 7, int(words[0], 16)))
+    elif command == "rename":
+        # A stick has its number twice. Whichever name the start did not take is the usual one now.
+        number = next(word.split("=")[1] for word in Path("/proc/cmdline").read_text().split()
+                      if word.startswith("softwareos.medium="))
+        used = output("losetup", "--noheadings", "--output", "BACK-MAJ:MIN").strip()
+        names = output("blkid", "--match-token", f"UUID={number}", "--output", "device").split()
+        other, = (name for name in names if Path(f"/dev/block/{used}").resolve() != Path(name))
+        link = Path("/dev/disk/by-uuid") / number
+        link.unlink()
+        link.symlink_to(other)
     elif command == "leave":
         # As if the start screen and everything of the person had ended
         output("loginctl", "terminate-user", str(PERSON))

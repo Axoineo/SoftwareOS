@@ -31,6 +31,7 @@ SPDX-License-Identifier: CC-BY-4.0
 | The password is forgotten | After three tries: install again from a stick, the files can stay | They stay | `whole` for the text, `keep` for the way |
 | Two disks have SoftwareOS | Each starts with its own files and its own password | Never mixed | `two` |
 | The disk moves to another PC | It starts there. A USB disk has to be chosen in the boot menu. | They stay | `places` |
+| The screen stays black | Hold the space bar while the PC starts, and choose "SoftwareOS (safe graphics)" | They stay | The menu was looked at in a guest. No PC has needed it yet. |
 
 ## While it runs
 
@@ -39,6 +40,7 @@ SPDX-License-Identifier: CC-BY-4.0
 | A block of the system is damaged later | A read error in the program that needs it. The rest goes on. | They stay | Not tested in a guest |
 | The disk is full | Saving fails, and the settings say so. The next start works. | They stay | `refusals` |
 | The power goes | ext4 repeats what its journal has. The last seconds can be lost. | They stay, apart from what was being written | `cut` cuts it during an installation only |
+| The start screen ends | The password is asked again. Nobody gets in without it. | They stay | `whole` |
 | An application fails | The start screen comes back | They stay | [`make vm-performance`](performance-run.md) |
 
 ## How to recover

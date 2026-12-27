@@ -417,6 +417,7 @@ def whole(pc):
         opens_installer(guest)
         if [other.changed() for other in pc.disks] != before:
             raise RuntimeError("a disk was written before anybody confirmed it")
+        guest.look("renamed", "rename")
         erase(guest, "17 GB", "NVMe", "Empty")
         installed(guest)
 

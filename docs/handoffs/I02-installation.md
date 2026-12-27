@@ -33,7 +33,10 @@ D01's disk builder, D02's worker, D03's login and their tests are gone, because 
 3. **The last change of the volume was lost** when the Sound screen was left at once. The sound services now stay for 1.5 seconds longer, because WirePlumber saves with a delay.
 4. **mpv only printed its help and ended.** Applications now start with the words of their desktop file.
 5. **A failed command made the terminal look broken.** Foot ends with the status of the last command, and the start screen said "Terminal stopped with error 127".
-6. **The logo in the title bar disappeared** when the start picture ended after the start screen had loaded its font.
+6. **The installer could not read its own stick, in one start of several.** A stick shows its file system under two names, the whole stick and its first partition, and the kernel opens only one of them at a time. The installer took whichever name came first. It now opens the one that the start has used.
+7. **The logo in the title bar disappeared** when the start picture ended after the start screen had loaded its font.
+
+The maintainer saw that keys in two rows touched each other. They now have a small gap, without an empty row between them, see [ADR 0013](../adr/0013.md).
 
 ## Real applications from Flathub
 
@@ -45,4 +48,8 @@ In Flathub's list of 26 December the rules block ten terminals, Konsole, foot an
 
 ## Open
 
-@OPEN@
+1. **A real disk.** Nothing has been written to one. The first one needs the maintainer's yes, by name. Neither disk of the test PC can be used, because both hold the maintainer's data.
+2. **A second look.** Nobody but its author has read this branch or its results.
+3. **The test PC.** Sound, the terminal, the second start of an application, the hidden window and the new keys have only run in guests. Firefox did not open there and the PC once stayed on after turning off. Both may come from the `nouveau` driver, and neither happened in a guest. The next run should turn the PC off three times after using an application, and then try "SoftwareOS (safe graphics)".
+4. **Not built.** An installed system does not remember a Wi-Fi password, has only the US keyboard, does not encrypt the disk and has no key to turn the PC off from the start screen. It cannot share a disk with another system. Updates are R01 to R05.
+5. **Small ones.** The first press of a volume key does nothing while no sound service runs. The sign-in does not say that Caps Lock is on. `systemctl --user` does not work in the terminal.

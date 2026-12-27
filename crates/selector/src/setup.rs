@@ -18,6 +18,8 @@ use std::process::{Command, Stdio};
 
 /// This service's own folder in memory
 const FOLDER: &str = "/run/softwareos-installer";
+/// The system on the stick, under the name that it had when this PC started from it
+const RUNNING: &str = "/medium/softwareos/system.erofs";
 /// The name of the system for the kernel while it compares every block with the hashes
 const CHECKED: &str = "softwareos-check";
 const BLOCK: u64 = 4096;
@@ -84,7 +86,9 @@ fn run_with(
         return Ok(());
     }
     let errors = String::from_utf8_lossy(&result.stderr);
-    let last = errors.lines().rfind(|line| !line.trim().is_empty());
+    // The last line of mount only names another place to look at.
+    let says_why = |line: &&str| !line.trim().is_empty() && !line.contains("dmesg(1)");
+    let last = errors.lines().rfind(says_why);
     let last = last.map_or_else(|| result.status.to_string(), str::to_owned);
     // The journal keeps all of it.
     eprint!("{program}: {errors}");
@@ -107,6 +111,14 @@ pub struct Source {
     size: u64,
 }
 
+/// The device of the stick in the list of losetup. A stick has the same file system under two
+/// names, the whole stick and its first partition. The kernel opens only the one that is in use.
+fn medium(list: &str) -> Option<String> {
+    let mut rows = list.lines().filter_map(|row| row.trim().split_once(' '));
+    let (number, _) = rows.find(|(_, file)| file.trim() == RUNNING)?;
+    Some(format!("/dev/block/{number}"))
+}
+
 fn word<'a>(text: &'a str, name: &str) -> Option<&'a str> {
     text.split_whitespace()
         .find_map(|word| word.strip_prefix(name)?.strip_prefix('='))
@@ -114,9 +126,19 @@ fn word<'a>(text: &'a str, name: &str) -> Option<&'a str> {
 
 impl Source {
     pub fn open() -> io::Result<Self> {
-        let options = fs::read_to_string("/proc/cmdline")?;
-        let medium = word(&options, "softwareos.medium").ok_or(Error::other("no medium"))?;
-        let folder = mounted("medium", &["-r", &format!("UUID={medium}")])?;
+        let list = Command::new("/usr/bin/losetup")
+            .env_clear()
+            .args([
+                "--noheadings",
+                "--raw",
+                "--output",
+                "BACK-MAJ:MIN,BACK-FILE",
+            ])
+            .stdin(Stdio::null())
+            .output()?;
+        let medium = medium(&String::from_utf8_lossy(&list.stdout));
+        let medium = medium.ok_or(Error::other("it is not in use"))?;
+        let folder = mounted("medium", &["-r", &medium])?;
         Self::read(&folder.join("softwareos"))
     }
 
@@ -374,6 +396,14 @@ mod tests {
         let source = Source::read(&folder);
         fs::remove_dir_all(folder)?;
         source
+    }
+
+    #[test]
+    fn opens_the_stick_under_the_name_that_is_in_use() {
+        let list = "8:3 /home/live/other.img\n253:0 /medium/softwareos/system.erofs\n";
+        assert_eq!(medium(list).as_deref(), Some("/dev/block/253:0"));
+        assert_eq!(medium("8:3 /home/live/system.erofs\n"), None);
+        assert_eq!(medium(""), None);
     }
 
     #[test]
