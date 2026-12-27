@@ -71,6 +71,17 @@ class SoftwarePolicyTests(unittest.TestCase):
             with self.subTest(changes=changes), self.assertRaisesRegex(RuntimeError, text):
                 self.compare(state(**changes), "Draw", primary="Draw")
 
+    def test_the_sound_services_may_need_a_moment_to_stop(self):
+        playing = state(programs=["pipewire", "wireplumber"])
+        for looks, error in (([playing, playing, state()], None), ([playing] * 20, "programs is")):
+            guest = mock.Mock(look=mock.Mock(side_effect=looks))
+            with (self.subTest(error=error), mock.patch.object(software.time, "sleep"),
+                  contextlib.redirect_stdout(io.StringIO()),
+                  self.assertRaisesRegex(RuntimeError, error) if error
+                  else contextlib.nullcontext()):
+                software.Guest.has(guest, "step", "Draw", primary="Draw")
+            self.assertEqual(guest.look.call_count, len(looks))
+
     def test_a_canceled_download_keeps_its_parts(self):
         found = state(software=[], primary="", parts=["staging-1"], lost=9)
         self.compare(found, parts=True)

@@ -16,6 +16,7 @@ import time
 import apps
 import flathub_copy as flathub
 import software_guest
+import sound_guest
 
 LABEL = "SOFTWAREOSC02"
 THIS_PC = "10.0.2.2"  # What QEMU calls the computer around the guest
@@ -70,7 +71,12 @@ class Guest(apps.Guest):
 
     def has(self, label, *names, primary="", parts=False, programs=(), command="look"):
         """Compare what is really there with what should be there."""
-        state = self.look(label, command)
+        for _ in range(20):
+            state = self.look(label, command)
+            # They stay for a moment after the last program that can play sound.
+            if programs or not sound_guest.SERVICES.intersection(state["programs"]):
+                break
+            time.sleep(0.5)
         wanted = {"software": sorted(map(flathub.ident, names)),
                   "libraries": LIBRARIES if names else [],
                   "primary": flathub.ident(primary) if primary else "",
