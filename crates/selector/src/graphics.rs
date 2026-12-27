@@ -394,9 +394,6 @@ impl Report {
         if self.software {
             text += &format!(", {SOFTWARE}");
         }
-        if self.stray > 0 {
-            text += &format!(", {} leftover processes stopped", self.stray);
-        }
         if self.ending != Ending::Closed && !self.last.is_empty() {
             text += &format!(". Last message: {}", self.last);
         }

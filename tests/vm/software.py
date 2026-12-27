@@ -164,11 +164,11 @@ def first(guest):
     if server.sent != before:
         raise RuntimeError("the download did not wait for the running application")
     print("Passed the download waits for the primary application", flush=True)
-    guest.sees("back", "draw closed", "skipped", "downloading")
+    guest.sees("back", "draw ended", "skipped", "downloading")
     server.hold()
     guest.sees("done", "everything is done", "skipped", "ready")
     guest.press("ret")
-    guest.sees("closed", "draw closed", "album", "ready to start")
+    guest.sees("closed", "draw ended", "album", "ready to start")
     state = guest.has("closed", "Album", "Draw", primary="Draw")
     if found := rights(state["documents"][flathub.ident("Draw")]):
         raise RuntimeError(f"an application has other rights: {', '.join(found)}")
@@ -184,7 +184,7 @@ def later(guest):
     guest.press("ret", "ret")
     guest.sees("done", "everything is done", "draw primary ready", "book ready")
     guest.press("ret")
-    guest.sees("closed", "draw closed", "draw is ready to start")
+    guest.sees("closed", "draw ended", "draw is ready to start")
     guest.has("closed", "Book", "Draw", primary="Draw")
     guest.look("restart", "restart")
     guest.sees("next-start", "draw is ready to start", "add or remove", "book")
@@ -295,7 +295,7 @@ def memory(guest):
     guest.press("ret")
     guest.sees("done", "everything is done", "chess ready", warning)
     guest.press("ret")
-    guest.sees("closed", "draw closed", warning)
+    guest.sees("closed", "draw ended", warning)
     guest.has("closed", "Chess", "Draw", primary="Draw")
 
 

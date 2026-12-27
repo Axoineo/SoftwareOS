@@ -44,6 +44,7 @@ class SoundTests(unittest.TestCase):
             guest = mock.Mock(folder=Path(folder), place=sound.HEAD)
             (guest.folder / sound.RECORD).write_bytes(bytes(sound.HEAD) + data)
             with mock.patch.object(sound.time, "sleep"), \
+                    mock.patch.object(sound.apps.selector, "request"), \
                     contextlib.redirect_stdout(io.StringIO()):
                 found = sound.Guest.listen(guest, "step", wanted)
             self.assertEqual(guest.place, sound.HEAD + len(data))

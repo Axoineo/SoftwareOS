@@ -67,7 +67,10 @@ class Guest(apps.Guest):
         self.place = max(size, HEAD)
         if wanted and not (found and found.seconds > 0.8 and abs(found.pitch - PITCH) < 5
                            and found.pauses < 3):
-            raise RuntimeError(f"{label}: the card played {found}, not the tone")
+            shown = self.folder / "no-tone.png"
+            apps.selector.request(self.monitor, "screendump", filename=str(shown.resolve()),
+                                  format="png")
+            raise RuntimeError(f"{label}: the card played {found}, not the tone, see {shown}")
         if not wanted and found:
             raise RuntimeError(f"{label}: the card played {found}, not silence")
         print(f"Passed {label}: {found or 'silence'}", flush=True)

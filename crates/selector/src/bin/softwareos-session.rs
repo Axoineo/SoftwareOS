@@ -69,7 +69,7 @@ fn title_bar(home: &Path, id: &str) -> Result<()> {
 }
 
 /// Start an installed application with a message bus of its own.
-fn sandbox(id: &str, graphics_card: bool) -> Command {
+fn sandbox(id: &str, start: &flathub::Start, graphics_card: bool) -> Command {
     let mut command = Command::new("/usr/bin/dbus-run-session");
     command
         .args([
@@ -89,7 +89,10 @@ fn sandbox(id: &str, graphics_card: bool) -> Command {
         .args(REFUSED)
         .args(FOLDERS)
         // Applications look for their texts and settings in vain with the language "C".
-        .args(["--env=LANG=en_US.UTF-8", id]);
+        .arg("--env=LANG=en_US.UTF-8")
+        .args(&start.command)
+        .arg(id)
+        .args(&start.words);
     command
 }
 
@@ -113,13 +116,15 @@ fn application(id: &str) -> Result<(String, Command, Option<Command>)> {
         return Ok(("Terminal".into(), terminal(), None));
     }
     if flathub::is_id(id) {
-        let installed = flathub::Store::new(Path::new(HOME)).installed()?;
-        let app = installed.into_iter().find(|app| app.id == id);
+        let store = flathub::Store::new(Path::new(HOME));
+        let app = store.installed()?.into_iter().find(|app| app.id == id);
         let app = app.ok_or_else(|| Error::other("application is not installed"))?;
         title_bar(Path::new(HOME), id)?;
         // The graphics driver is what differs most from PC to PC, and the application knows only
         // the one that Flathub delivers.
-        return Ok((app.name, sandbox(id, true), Some(sandbox(id, false))));
+        let start = store.start(id);
+        let other = sandbox(id, &start, false);
+        return Ok((app.name, sandbox(id, &start, true), Some(other)));
     }
     let entry = softwareos_catalog::load()?
         .into_iter()
