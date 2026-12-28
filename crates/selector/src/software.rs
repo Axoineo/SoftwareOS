@@ -113,7 +113,9 @@ impl List {
                             ("tested", "") => Check::Tested(None),
                             ("tested", version) => Check::Tested(Some(version.into())),
                             ("expected", "") => Check::Expected,
-                            ("blocked", reason) => Check::Blocked(reason.into()),
+                            ("blocked", reason) if !reason.is_empty() => {
+                                Check::Blocked(reason.into())
+                            }
                             _ => return None,
                         },
                         limits: limits.into(),
@@ -327,7 +329,7 @@ impl Chooser {
                 self.search.extend(before.as_ref().map(|_| ' '));
                 self.search.push(letter);
                 self.find();
-                if self.found.is_empty() && before.is_some() {
+                if before.is_some() && !self.names_have_the_search() {
                     // The space chose something, and the next search begins.
                     self.search = letter.into();
                     self.find();
@@ -392,6 +394,13 @@ impl Chooser {
             _ => {}
         }
         None
+    }
+
+    /// Whether a name has the search with its spaces. Only then the space bar was part of a name.
+    fn names_have_the_search(&self) -> bool {
+        let text = self.search.to_lowercase();
+        let mut names = (self.found.iter()).map(|index| &self.list.software[*index].name);
+        names.any(|name| name.to_lowercase().contains(&text))
     }
 
     fn is_chosen(&self, index: usize) -> bool {
@@ -465,8 +474,8 @@ impl Chooser {
         let item = &self.list.software[index];
         if let Some(place) = self.chosen.iter().position(|chosen| *chosen == index) {
             self.chosen.remove(place);
-        } else if matches!(item.check, Check::Blocked(_)) && !item.installed {
-            self.notice = format!("{} cannot be chosen.", item.name);
+        } else if let (Check::Blocked(reason), false) = (&item.check, item.installed) {
+            self.notice = format!("{} cannot be chosen: {reason}.", item.name);
         } else if self.fits(index) {
             self.chosen.push(index);
         } else {
@@ -688,8 +697,10 @@ impl Chooser {
             let item = &self.list.software[index];
             let mark = self.mark(index);
             let blocked = matches!(item.check, Check::Blocked(_)) && !item.installed;
-            let size = match blocked {
-                true => String::new(),
+            // The last column says at once what cannot be chosen. The details say why.
+            let size = match mark.is_empty() {
+                true if blocked => "Not yet".into(),
+                true => "No space".into(),
                 false => self.state(index, self.adds(index).download),
             };
             let (marker, style) = match terminal::mark(place == self.current) {
@@ -974,7 +985,7 @@ mod tests {
         assert!(screen(&mut chooser).contains("Not available yet: needs X11."));
         for key in [SPACE, Key::Enter] {
             press(&mut chooser, &[key]);
-            assert!(screen(&mut chooser).contains("Old Photo Tool cannot be chosen."));
+            assert!(screen(&mut chooser).contains("Old Photo Tool cannot be chosen: needs X11."));
             assert!(chooser.chosen.is_empty() && !chooser.checking);
         }
         // The space bar chooses, so a name is found without its spaces.
@@ -1002,6 +1013,12 @@ mod tests {
         type_text(&mut chooser, "pictures");
         assert_eq!(names(&chooser), ["photo editor"]);
         press(&mut chooser, &[Key::Escape]);
+        // The next search does not take the choice back because a summary has both words.
+        type_text(&mut chooser, "change p");
+        assert_eq!(chooser.choice(), ["org.example.photoeditor"]);
+        assert_eq!(chooser.search, "p");
+        chooser.chosen.clear();
+        press(&mut chooser, &[Key::Escape]);
         // Every ID here starts with org.example, which no name or summary contains.
         type_text(&mut chooser, "example.my");
         assert_eq!(names(&chooser), ["My Photo Book"]);
@@ -1025,6 +1042,21 @@ mod tests {
         press(&mut chooser, &[Key::Escape]);
         assert!(current(&chooser.page(CONSOLE)).contains("photo editor"));
         assert_eq!(names(&chooser).len(), 4);
+    }
+
+    #[test]
+    fn what_cannot_be_chosen_always_has_a_reason() {
+        assert_eq!(List::read(&line("Tool", 5, "", "blocked:", "")), None);
+        let mut chooser = chooser();
+        type_text(&mut chooser, "old");
+        assert!(current(&chooser.page(CONSOLE)).ends_with("Not yet"));
+        let little = Here {
+            room: 1,
+            ..here(&[])
+        };
+        let mut chooser = with(little);
+        assert!(current(&chooser.page(CONSOLE)).ends_with("No space"));
+        assert!(screen(&mut chooser).contains("Not enough space. It needs 6.0 MB and 0 kB"));
     }
 
     #[test]

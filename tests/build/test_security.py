@@ -460,8 +460,8 @@ class CommandTests(unittest.TestCase):
             '"/usr/bin/setfont"', '"/usr/bin/softwareos-window"', '"/usr/bin/stat"',
             '"/usr/bin/stty"', '"/usr/bin/systemd-run"', "app.executable",
             'format!("/usr/bin/{program}"',
-            # The terminal without the variable that hides the system's bus, and two for the sound
-            '"/usr/bin/env"', '"/usr/bin/pw-play"', '"/usr/bin/wpctl"',
+            # Two for the sound
+            '"/usr/bin/pw-play"', '"/usr/bin/wpctl"',
             # The installer asks it which device the start has used.
             '"/usr/bin/losetup"',
             *network})
@@ -469,12 +469,12 @@ class CommandTests(unittest.TestCase):
                          ["setup.rs"])
         # Only the network helper controls services and cards. It takes six fixed requests. The
         # installer restarts the PC at its end, and the start screen stops the person's own
-        # services for sound.
+        # services for sound and what the terminal has left behind.
         for command in network:
             more = command == '"/usr/bin/systemctl"'
             self.assertEqual([name for name, args in found.items() if command in args],
                              ["softwareos-installer.rs"] * more + ["softwareos-network.rs"]
-                             + ["sound.rs"] * more)
+                             + ["shell.rs", "sound.rs"] * more)
         # Two programs of root name what they start in one place each. The names are fixed as well.
         self.assertEqual([name for name, args in found.items() if any("format!" in a for a in args)],
                          ["softwareos-sign-in.rs", "setup.rs"])

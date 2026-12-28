@@ -21,6 +21,7 @@ mod network;
 use network::Visit;
 mod settings;
 use settings::Settings;
+mod shell;
 mod software;
 mod supervisor;
 use supervisor::{Choice, State, Supervisor};
@@ -175,26 +176,29 @@ fn menu(supervisor: &Supervisor, notice: &str, extra: &Extra, size: (usize, usiz
     page
 }
 
-/// Run a fixed program in a transient user scope, restoring tty1 afterwards.
+/// A fixed program in a transient user scope. systemd-run turns into the program itself.
+fn scope(args: &[&str]) -> Command {
+    let mut command = Command::new("/usr/bin/systemd-run");
+    command
+        .args(["--user", "--scope", "--quiet", "--collect"])
+        .args(args);
+    command
+}
+
+/// Run a program in a scope, restoring tty1 afterwards.
 fn in_scope(args: &[&str]) -> io::Result<std::process::Output> {
     live_session()?;
     let saved = terminal::stty(&["-g"])?;
-    let result = Command::new("/usr/bin/systemd-run")
-        .args(["--user", "--scope", "--quiet", "--collect"])
-        .args(args)
-        .output();
+    let result = scope(args).output();
     terminal::stty(&[&saved])?;
     live_session()?;
     result
 }
 
-/// Start a fixed program that only answers with text, in a transient user scope. systemd-run turns
-/// into the program itself, so the child can be ended like any other.
+/// Start a program in a scope that only answers with text. It can be ended like any other child.
 fn spawn_in_scope(args: &[&str]) -> io::Result<Child> {
     live_session()?;
-    Command::new("/usr/bin/systemd-run")
-        .args(["--user", "--scope", "--quiet", "--collect"])
-        .args(args)
+    scope(args)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
@@ -237,7 +241,7 @@ fn app_session(id: &str, name: &str) -> String {
 }
 
 fn main() -> io::Result<()> {
-    let _raw = terminal::Raw::new()?;
+    let raw = terminal::Raw::new()?;
     let mut keys = Keys::new(io::stdin().lock());
     let mut out = io::stdout().lock();
     let mut page = Page::new(terminal::size(), "Software");
@@ -285,7 +289,6 @@ fn main() -> io::Result<()> {
         // Enter checks the catalog first, so say at once that the key was seen.
         let wait = match (key, letter, supervisor.current()) {
             (Key::Enter, _, Some(entry)) => format!("Checking {}...", entry.name),
-            (_, 't', _) => "Starting the terminal...".into(),
             (_, 'g', _) if supervisor.is_ready() => "Starting graphics check...".into(),
             _ => String::new(),
         };
@@ -314,7 +317,8 @@ fn main() -> io::Result<()> {
                 Err(error) => format!("Sound failed - {error}"),
             };
         } else if letter == 't' {
-            notice = app_session("terminal", "Terminal");
+            notice = sound::during(|| shell::run(&raw, &mut out))
+                .unwrap_or_else(|error| format!("Terminal failed - {error}"));
         } else if letter == 'g' && supervisor.is_ready() {
             notice = graphics_check().unwrap_or_else(|e| format!("Graphics failed - {e}"));
         } else if let Some(message) = extra.settings.change(letter, supervisor.current()) {

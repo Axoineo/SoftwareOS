@@ -134,31 +134,63 @@ def screen(guest, before):
     return {"needs_mib": needed, "tone": first, "louder": second}
 
 
-def terminal(guest):
-    """A program of the terminal plays sound, and the volume keys work."""
+def terminal(guest, before):
+    """The terminal stays below the bar, ends with everything it started, and plays sound."""
     guest.press("t")
-    apps.screen(guest.monitor, guest.folder, "terminal", ("live@softwareos",), 60)
+    guest.sees("terminal", "type exit to go back", "live@softwareos")
+    state = guest.look("terminal", "state")
+    needed = needs(before, state)
+    print(f"Passed the terminal needs {needed} MiB while it is open", flush=True)
     if (found := guest.types("id -un; tty", "who")) != "live\n/dev/pts/0":
         raise RuntimeError(f"the terminal says {found}")
     print("Passed the terminal runs commands of the account", flush=True)
+    # The last one resets the whole console, and then the bar comes back with the next line.
+    for label, command in (("filled", "seq 200"), ("cleared", "clear"), ("reset", "printf '\\033c'")):
+        guest.type(f"{command}\n")
+        guest.sees(label, "live@softwareos")
+        time.sleep(0.5)
+        if not guest.look(label, "state")["bar"]:
+            raise RuntimeError(f"the bar with the logo is gone after {command}")
+    print("Passed the bar with the logo stays", flush=True)
+    guest.type("sudo true\n")
+    guest.sees("sudo", "softwareos has no sudo", "press a on the start screen")
     # It uses the interface of PulseAudio, as nearly all applications do.
-    apps.type_text(guest.monitor, "paplay /srv/tone.wav\n")
+    guest.type("paplay /srv/tone.wav\n")
     guest.listen("a program plays")
-    runs(guest.look("terminal", "state"), "pipewire", "pipewire-pulse", "wireplumber")
+    runs(guest.look("playing", "state"), "pipewire", "pipewire-pulse", "wireplumber")
     if (found := guest.types(". /srv/volume", "v0")) != "Volume: 0.60":
         raise RuntimeError(f"the volume did not stay: {found}")
     print("Passed the volume of the sound screen stayed", flush=True)
-    keys = (("volumeup", "0.65"), ("volumedown", "0.60"), ("audiomute", "0.60 [MUTED]"),
-            ("audiomute", "0.60"))
-    for number, (key, wanted) in enumerate(keys, 1):
-        guest.press(key)
-        time.sleep(1)
-        if (found := guest.types(". /srv/volume", f"v{number}")) != f"Volume: {wanted}":
-            raise RuntimeError(f"{key}: {found}, not {wanted}")
-    print("Passed the volume keys", flush=True)
-    apps.type_text(guest.monitor, "exit\n")
+    guest.type("sleep 987 &\n")
+    if not guest.ask("running 987")["running"]:
+        raise RuntimeError("the program in the background never ran")
+    guest.type("exit\n")
     guest.sees("closed", "terminal closed", "sound")
+    if guest.ask("running 987")["running"]:
+        raise RuntimeError("a program in the background outlived the terminal")
     guest.rests("after the terminal")
+    print("Passed nothing stays behind", flush=True)
+    return needed
+
+
+def volume_keys(guest):
+    """They work while a window is open. The one of the graphics check closes after 8 seconds."""
+    guest.press("g")
+    apps.screen(guest.monitor, guest.folder, "window", ("graphics check is running",), 60)
+    found = [guest.look("volume", "volume")["volume"]]
+    for key in ("volumeup", "volumedown", "audiomute", "audiomute"):
+        guest.press(key)
+        time.sleep(0.3)
+        found.append(guest.look(key, "volume")["volume"])
+    guest.sees("window-closed", "graphics passed")
+    if found != [f"Volume: {value}" for value in ("0.60", "0.65", "0.60", "0.60 [MUTED]", "0.60")]:
+        raise RuntimeError(f"the volume keys gave {found}")
+    print("Passed the volume keys", flush=True)
+    # The question for the volume started the services. The sound screen stops them again.
+    guest.press("s")
+    guest.sees("sound-again", "60 %")
+    guest.press("esc")
+    guest.rests("after the volume keys")
 
 
 def wav():
@@ -176,7 +208,8 @@ def workflow(monitor, folder, _disk, timeout):
     guest.starts(timeout)
     before = guest.rests("start")
     report = screen(guest, before)
-    terminal(guest)
+    report["terminal_mib"] = terminal(guest, before)
+    volume_keys(guest)
     return report | {"before": before, "after": guest.rests("end")}
 
 

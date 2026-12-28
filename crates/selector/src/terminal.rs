@@ -56,6 +56,18 @@ pub fn size() -> (usize, usize) {
 pub struct Raw(String);
 
 impl Raw {
+    /// Give the console to a program that needs its usual settings, and take it back afterwards
+    /// in whatever state the program leaves it.
+    pub fn lend<T>(&self, work: impl FnOnce() -> T) -> io::Result<T> {
+        let raw = stty(&["-g"])?;
+        stty(&[&self.0])?;
+        let result = work();
+        stty(&[&raw])?;
+        print!("\x1bc{PALETTE}\x1b[?25l");
+        io::stdout().flush()?;
+        Ok(result)
+    }
+
     pub fn new() -> io::Result<Self> {
         let raw = Self(stty(&["-g"])?);
         stty(&[
@@ -635,6 +647,18 @@ impl Page {
         rows.extend(foot);
         rows.resize(self.rows, Line::new());
         rows
+    }
+
+    /// What draws the bar with the logo alone, and how many rows it takes
+    pub fn bar(&self) -> (String, usize) {
+        let margin = self.columns.saturating_sub(self.width) / 2;
+        let rows = self.brand();
+        let draw = |(row, line): (usize, &Line)| {
+            let text = line.iter().map(|(_, text)| &**text).collect::<String>();
+            let code = Style::Brand.code();
+            format!("\x1b[{};1H{code}{:margin$}{text}\x1b[K\x1b[0m", row + 1, "")
+        };
+        (rows.iter().enumerate().map(draw).collect(), rows.len())
     }
 
     pub fn show(&self, out: &mut impl Write) -> io::Result<()> {
