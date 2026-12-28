@@ -2,31 +2,29 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 use super::terminal::{self, DOWN, Key, Keys, Page, Style, UP};
-use super::{in_scope, last_lines};
+use super::{last_lines, logo, spawn_in_scope};
 use std::io::{self, BufRead, Write};
 use std::os::unix::process::ExitStatusExt;
 use std::path::Path;
-use std::process::Output;
+use std::process::{Child, Output};
+use std::time::Instant;
 
 const HELPER: &str = "/usr/lib/softwareos/hardware_console.py";
+/// The helper watches the displays for so many seconds.
+const WATCH: u64 = 60;
 
 pub fn available() -> bool {
     Path::new(HELPER).is_file()
 }
 
-pub fn show(keys: &mut Keys<impl BufRead>, out: &mut impl Write, watch: bool) -> io::Result<()> {
-    let (action, message) = if watch {
-        (
-            "watch",
-            "Watching displays for 60 seconds. Disconnect and reconnect an external display.",
-        )
-    } else {
-        ("report", "Checking graphics hardware...")
-    };
-    let mut page = Page::new(terminal::size(), "Hardware report");
-    page.body().text(message);
-    page.show(out)?;
-    let result = in_scope(&[
+/// Show the report, or watch the displays first. Returns what to say on the start screen.
+pub fn show(
+    keys: &mut Keys<impl BufRead>,
+    out: &mut impl Write,
+    watch: bool,
+) -> io::Result<&'static str> {
+    let action = if watch { "watch" } else { "report" };
+    let helper = spawn_in_scope(&[
         "--unit=softwareos-hardware.scope",
         "--property=RuntimeMaxSec=150s",
         "/usr/bin/python3",
@@ -34,11 +32,65 @@ pub fn show(keys: &mut Keys<impl BufRead>, out: &mut impl Write, watch: bool) ->
         HELPER,
         action,
     ])?;
+    keys.hurry(1)?;
+    let result = wait(keys, out, helper, watch);
+    keys.hurry(0)?;
+    let Some(result) = result? else {
+        return Ok(if watch {
+            "Display check canceled"
+        } else {
+            "Hardware report canceled"
+        });
+    };
     if !result.status.success() {
         return Err(failure(&result));
     }
     keys.forget()?;
-    display(keys, out, &result.stdout, terminal::size())
+    display(keys, out, &result.stdout, terminal::size())?;
+    Ok("Hardware report closed")
+}
+
+/// Wait for the helper and show how long it still takes. None after Esc.
+fn wait(
+    keys: &mut Keys<impl BufRead>,
+    out: &mut impl Write,
+    mut helper: Child,
+    watch: bool,
+) -> io::Result<Option<Output>> {
+    let (began, mut shown) = (Instant::now(), None);
+    while helper.try_wait()?.is_none() {
+        let second = began.elapsed().as_secs();
+        if (shown.replace(second) != Some(second)) | logo::refresh() {
+            waiting(terminal::size(), watch, second).show(out)?;
+        }
+        if keys.wait()? == Some(Key::Escape) {
+            helper.kill()?;
+            helper.wait()?;
+            return Ok(None);
+        }
+    }
+    helper.wait_with_output().map(Some)
+}
+
+fn waiting(size: (usize, usize), watch: bool, second: u64) -> Page {
+    let mut page = Page::new(size, "Hardware report");
+    if watch {
+        page.body().text(
+            "Watching displays for 60 seconds. Disconnect and reconnect an external display.",
+        );
+        page.body().space();
+        page.body().bar(second, WATCH);
+        let left = match WATCH.saturating_sub(second) {
+            0 => "Writing the report...".into(),
+            1 => "1 second left".into(),
+            left => format!("{left} seconds left"),
+        };
+        page.body().line(Style::Plain, &left);
+    } else {
+        page.body().text("Checking graphics hardware...");
+    }
+    page.steps(Some(("Esc", "Cancel")), None, &[]);
+    page
 }
 
 /// Say why the helper failed. The live system has no shell to look any further.
@@ -152,6 +204,30 @@ mod tests {
         // Too long for one page, so it goes on over the next one.
         assert_eq!(firsts(5), ["One", "Two", "g"]);
         assert_eq!(firsts(1).len(), 14);
+    }
+
+    #[test]
+    fn waiting_shows_the_time_and_can_be_canceled() {
+        let text = |watch, second| waiting((25, 80), watch, second).plain();
+        for (second, part) in [(0, "60 seconds left"), (45, " 75 %"), (59, "1 second left")] {
+            let text = text(true, second);
+            assert!(text.contains(part) && text.contains("Cancel"), "{text}");
+        }
+        assert!(text(true, 63).contains("Writing the report..."));
+        assert!(text(false, 1).contains("Cancel") && !text(false, 1).contains('%'));
+
+        let run = |bytes: &[u8], script: &str| {
+            let mut command = std::process::Command::new("/usr/bin/sh");
+            command
+                .args(["-c", script])
+                .stdout(std::process::Stdio::piped());
+            let (mut keys, mut out) = (Keys::new(bytes), Vec::new());
+            wait(&mut keys, &mut out, command.spawn().unwrap(), true).unwrap()
+        };
+        let began = Instant::now();
+        assert!(run(b"x\x1b", "exec sleep 60").is_none());
+        assert!(began.elapsed().as_secs() < 5);
+        assert_eq!(run(b"", "echo report").unwrap().stdout, b"report\n");
     }
 
     #[test]

@@ -29,11 +29,33 @@ def services():
     return found
 
 
+def bar():
+    """Whether the first console starts with the bar: the letters of the logo, or the name"""
+    with open("/dev/vcsa1", "rb", buffering=0) as screen:
+        _, columns = screen.read(2)
+    with open("/dev/vcsu1", "rb", buffering=0) as screen:
+        text = b"".join(screen.read(4 * columns) for _ in range(3)).decode("utf-32-le")
+    return "SoftwareOS" in text or any("\uf000" <= letter <= "\uf0ff" for letter in text)
+
+
+def running(word):
+    """Whether a program with this word in its command runs"""
+    for folder in Path("/proc").glob("[0-9]*"):
+        try:
+            if word.encode() in (folder / "cmdline").read_bytes().split(b"\0"):
+                return True
+        except OSError:
+            pass  # It has just ended.
+    return False
+
+
 def answer(command, *words):
+    if command == "running":
+        return {"running": running(*words)}
     if command == "read":
         path = Path("/home/live", *words)
         return {"file": path.read_text() if path.exists() else ""}
-    return memory() | {"services": services()}
+    return memory() | {"services": services(), "bar": bar()}
 
 
 if __name__ == "__main__":

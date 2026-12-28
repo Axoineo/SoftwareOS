@@ -33,7 +33,6 @@
     "pipewire-pulse",
     "wireplumber",
     "sof-firmware",
-    "foot",
     "diffutils",
     "gawk",
     "grep",
@@ -1230,23 +1229,6 @@
       "tool": true
     },
     {
-      "name": "fcft",
-      "version": "3.3.3-1",
-      "base": "fcft",
-      "arch": "x86_64",
-      "repo": "extra",
-      "filename": "fcft-3.3.3-1-x86_64.pkg.tar.zst",
-      "sha256": "f23defaa07fe84d717e9187b0a04b05075c17d767928abb1b21413db19f9b3c2",
-      "signer": "B0D65295476606B71F0C6F82A85E811EB4CA2E08",
-      "signature_sha256": "ef1f9a97affcbd926e2e39c00197ef4744299bf1274ace697e496532857c05b1",
-      "licenses": [
-        "MIT"
-      ],
-      "live": true,
-      "test": false,
-      "tool": false
-    },
-    {
       "name": "ffmpeg",
       "version": "2:9.1-3",
       "base": "ffmpeg",
@@ -1399,23 +1381,6 @@
       "live": true,
       "test": false,
       "tool": true
-    },
-    {
-      "name": "foot",
-      "version": "1.28.0-2",
-      "base": "foot",
-      "arch": "x86_64",
-      "repo": "extra",
-      "filename": "foot-1.28.0-2-x86_64.pkg.tar.zst",
-      "sha256": "49f91c8dceeb1d3fe7eb31b44a4f26aeadd9cf4ab52f4f5655372dec6a004c6c",
-      "signer": "B0D65295476606B71F0C6F82A85E811EB4CA2E08",
-      "signature_sha256": "4a554c483f30c6ca9c68581fa93add415872dc51ef1ae3ba6db6b0931b8818e7",
-      "licenses": [
-        "MIT"
-      ],
-      "live": true,
-      "test": false,
-      "tool": false
     },
     {
       "name": "freeglut",
@@ -5198,24 +5163,6 @@
       "live": true,
       "test": false,
       "tool": true
-    },
-    {
-      "name": "libutf8proc",
-      "version": "2.12.0-1",
-      "base": "libutf8proc",
-      "arch": "x86_64",
-      "repo": "extra",
-      "filename": "libutf8proc-2.12.0-1-x86_64.pkg.tar.zst",
-      "sha256": "297205aba0d093921dbfbc70b9ecf7359838f0c3418b6265af960aed12bfd072",
-      "signer": "8A9BC5819C54FEB3DC2A9B48C32217F6F13FF192",
-      "signature_sha256": "8b90432728299cf9629bec8782161a340992909603ff5d749cfc159085c15b6f",
-      "licenses": [
-        "MIT",
-        "custom"
-      ],
-      "live": true,
-      "test": false,
-      "tool": false
     },
     {
       "name": "libva",

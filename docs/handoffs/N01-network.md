@@ -75,6 +75,6 @@ The maintainer used the page with the real Wi-Fi stick on 26 December, see the [
 
 1. The maintainer merges [the pull request](https://github.com/Axoineo/SoftwareOS/pull/40) when GitHub's checks have passed.
 2. The real software list, step 4 of the [first-run design](../proposals/first-run.md).
-3. One more look at the message for a wrong password on the PC, together with the next run that is needed there. The image on the USB stick may only be replaced after a yes.
+3. Done: the message for a wrong password was [seen on the PC](../hardware/h01-2026-12-28.md) on 28 December.
 
 **Reviewer** · None yet. **Released** · The guest slot is free.

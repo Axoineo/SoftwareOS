@@ -47,7 +47,6 @@ The [package lock](locks/arch-x86_64.json) contains the complete graphics packag
 | libpulse, alsa-lib, alsa-ucm-conf, alsa-topology-conf, alsa-card-profiles | The interface that applications use, and descriptions of the sound cards | LGPL-2.1-or-later and BSD |
 | sof-firmware | Firmware for the sound chips of many laptops | BSD-3-Clause and ISC |
 | libfdk-aac, libldac, libfreeaptx, liblc3, sbc, lame, opus and other libraries | Sound formats that PipeWire's package needs | `LicenseRef-Fraunhofer` for libfdk-aac, otherwise Apache-2.0, LGPL, BSD and GPL-2.0-or-later |
-| foot, fcft, libutf8proc | Terminal of the start screen | MIT |
 | grep, gawk, diffutils | Commands for the terminal | GPL-3.0-or-later |
 
 SoftwareOS plays through a cable or the display only. The formats for Bluetooth devices come with PipeWire's package and have no use here yet. Review the terms of libfdk-aac, which also speak of patents, before a public release or leave it out then.

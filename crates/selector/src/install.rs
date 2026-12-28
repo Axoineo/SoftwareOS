@@ -19,6 +19,8 @@ use std::{fs, mem};
 
 /// A download without any data for this long has lost its connection.
 const STALL: Duration = Duration::from_secs(20);
+/// After this long without data the page says so.
+const QUIET: Duration = Duration::from_secs(5);
 /// How often a lost connection is tried again
 const RETRY: Duration = Duration::from_secs(5);
 /// How often a download may end early without anything new while the internet works
@@ -41,6 +43,25 @@ struct Job {
     state: State,
     /// Bytes of it that are here
     got: u64,
+    /// The name and the size of everything it needs, also of what is here already
+    parts: Vec<(String, u64)>,
+}
+
+impl Job {
+    /// Take over the plan of a try and what it has loaded. After a lost connection the next plan
+    /// names only the parts that are still missing. Returns whether something new has arrived.
+    fn follow(&mut self, plan: &[(String, u64)], got: u64) -> bool {
+        self.parts
+            .retain(|(name, _)| plan.iter().all(|(missing, _)| missing != name));
+        let size = |parts: &[(String, u64)]| parts.iter().map(|(_, size)| size).sum::<u64>();
+        let got = size(&self.parts) + got;
+        self.parts.extend_from_slice(plan);
+        self.app.download = size(&self.parts);
+        // Another try starts at the beginning and soon arrives where the last one ended.
+        let more = got > self.got;
+        self.got = self.got.max(got);
+        more
+    }
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -60,6 +81,8 @@ struct Screen {
     /// The first one is the primary application. Otherwise that is installed already.
     leads: bool,
     offline: bool,
+    /// Nothing arrives, and it is not known yet whether the connection is gone.
+    quiet: bool,
     speed: u64,
     memory: bool,
     notice: String,
@@ -71,6 +94,7 @@ impl Screen {
             app,
             state: State::Waiting,
             got: 0,
+            parts: Vec::new(),
         };
         Self {
             jobs: apps.into_iter().map(job).collect(),
@@ -161,7 +185,9 @@ impl Screen {
             };
             let (style, text) = match &job.state {
                 State::Waiting => (Style::Faint, "Waiting".into()),
-                State::Downloading if self.offline => (Style::Plain, "Waiting".into()),
+                State::Downloading if self.offline || self.quiet => {
+                    (Style::Plain, "Waiting".into())
+                }
                 State::Downloading => (Style::Title, "Downloading".into()),
                 State::Installing => (Style::Title, "Installing".into()),
                 State::Ready => (Style::Plain, "Ready".into()),
@@ -178,7 +204,7 @@ impl Screen {
         let (loaded, time) = match self.active() {
             _ if total == 0 => (String::new(), String::new()),
             None => (bytes(got), String::new()),
-            Some(_) if self.speed == 0 => {
+            Some(_) if self.speed == 0 || self.offline || self.quiet => {
                 (format!("{} of {}", bytes(got), bytes(total)), String::new())
             }
             Some(_) => (
@@ -204,6 +230,8 @@ impl Screen {
             &self.notice
         } else if self.offline && self.active().is_some() {
             "The connection is gone. The download goes on as soon as it is back."
+        } else if self.quiet && self.active().is_some() {
+            "No data arrives. Checking the connection..."
         } else if self.primary_failed() {
             "Without the primary application nothing else is installed."
         } else if self.can_repeat() {
@@ -301,6 +329,8 @@ struct Worker {
     parts: Vec<(String, u64)>,
     /// The part that it works on, counted from 1, and its percentage
     share: (usize, u64),
+    /// It has begun to load, so the list of parts is complete.
+    begun: bool,
 }
 
 impl Worker {
@@ -332,6 +362,7 @@ impl Worker {
             errors,
             parts: Vec::new(),
             share: (1, 0),
+            begun: false,
         })
     }
 
@@ -341,14 +372,12 @@ impl Worker {
         while let Ok(event) = self.events.try_recv() {
             match event {
                 Event::Part(name, size) => self.parts.push((name, size)),
-                Event::Share(step, share) => self.share = (step, share.min(100)),
+                Event::Share(step, share) => {
+                    (self.share, self.begun) = ((step, share.min(100)), true);
+                }
             }
         }
         self.share != before
-    }
-
-    fn total(&self) -> u64 {
-        self.parts.iter().map(|(_, size)| size).sum()
     }
 
     /// The name of the part that it works on
@@ -500,12 +529,8 @@ pub fn run(
         if let Some((index, worker)) = &mut work {
             let job = &mut screen.jobs[*index];
             changed |= worker.read();
-            if worker.total() > 0 {
-                job.app.download = worker.total();
-                // Another try starts at the beginning and soon arrives where the last one ended.
-                if worker.got() > job.got {
-                    (job.got, tries) = (worker.got(), 0);
-                }
+            if worker.begun && job.follow(&worker.parts, worker.got()) {
+                tries = 0;
             }
             if worker.is_loaded() && job.state != State::Installing {
                 (job.state, changed) = (State::Installing, true);
@@ -568,6 +593,10 @@ pub fn run(
             Link::Gone(next) if Instant::now() >= next => Link::Checking(network::reach()),
             other => other,
         };
+        let silent = (work.as_ref()).is_some_and(|(_, worker)| worker.is_waiting_for_data())
+            && meter.active.elapsed() > QUIET;
+        let quiet = silent || matches!(link, Link::Checking(_));
+        changed |= quiet != mem::replace(&mut screen.quiet, quiet);
         // What comes next?
         if work.is_none()
             && matches!(link, Link::Fine)
@@ -778,15 +807,48 @@ mod tests {
         ] {
             assert!(text.contains(part), "{part}\n{text}");
         }
-        screen.offline = true;
-        let text = screen.page(CONSOLE).plain();
-        assert!(text.contains("The connection is gone.") && !text.contains("Downloading"));
+        // Without data there is no speed and no time that would be true.
+        for (offline, message) in [
+            (false, "No data arrives."),
+            (true, "The connection is gone."),
+        ] {
+            (screen.quiet, screen.offline) = (true, offline);
+            let text = screen.page(CONSOLE).plain();
+            assert!(
+                text.contains(message) && text.contains("140 MB of 300 MB"),
+                "{text}"
+            );
+            assert!(
+                !["Downloading", "MB/s", "left"]
+                    .iter()
+                    .any(|part| text.contains(part))
+            );
+        }
         screen.memory = true;
         screen.jobs[1].state = failed();
         screen.jobs[2].state = State::Installing;
         let text = screen.page(CONSOLE).plain();
         assert!(text.contains("Failed: there is not enough space") && text.contains(MEMORY));
         assert!(text.contains("100 MB of 200 MB"), "{text}");
+    }
+
+    #[test]
+    fn another_try_counts_what_is_here() {
+        let part = |name: &str, size| (name.to_owned(), size);
+        let whole = [part("library", 300), part("driver", 150), part("app", 250)];
+        let mut screen = screen(&[State::Waiting], true);
+        let job = &mut screen.jobs[0];
+        assert!(job.follow(&whole, 480));
+        assert_eq!((job.got, job.app.download), (480, 700));
+        // The library and the driver are here, and the application begins again.
+        assert!(!job.follow(&whole[2..], 0));
+        assert_eq!((job.got, job.app.download), (480, 700));
+        assert!(job.follow(&whole[2..], 40));
+        assert_eq!((job.got, job.app.download), (490, 700));
+        // One more try, and then the end
+        assert!(!job.follow(&whole[2..], 10));
+        assert!(job.follow(&whole[2..], 250));
+        assert_eq!((job.got, job.app.download), (700, 700));
     }
 
     #[test]
@@ -855,7 +917,8 @@ mod tests {
             "{plan}; echo 'Installing 2/2 50%'; echo 'error: x' >&2; exit 1"
         ));
         assert_eq!(wait(&mut worker), Err("error: x\n".into()));
-        assert_eq!((worker.total(), worker.got()), (40_000_000, 35_000_000));
+        assert!(worker.begun);
+        assert_eq!((worker.parts.len(), worker.got()), (2, 35_000_000));
         assert_eq!(worker.part(), "a.b.D/x86_64/1");
         assert!(!worker.is_loaded());
         let mut worker = run(&format!("{plan}; echo 'Installing 2/2 100%'"));

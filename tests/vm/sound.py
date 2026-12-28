@@ -135,30 +135,38 @@ def screen(guest, before):
 
 
 def terminal(guest):
-    """A program of the terminal plays sound, and the volume keys work."""
+    """The terminal stays below the bar, ends with everything it started, and plays sound."""
     guest.press("t")
-    apps.screen(guest.monitor, guest.folder, "terminal", ("live@softwareos",), 60)
+    guest.sees("terminal", "type exit to go back", "live@softwareos")
     if (found := guest.types("id -un; tty", "who")) != "live\n/dev/pts/0":
         raise RuntimeError(f"the terminal says {found}")
     print("Passed the terminal runs commands of the account", flush=True)
+    # The last one resets the whole console, and then the bar comes back with the next line.
+    for label, command in (("filled", "seq 200"), ("cleared", "clear"), ("reset", "printf '\\033c'")):
+        guest.type(f"{command}\n")
+        guest.sees(label, "live@softwareos")
+        time.sleep(0.5)
+        if not guest.look(label, "state")["bar"]:
+            raise RuntimeError(f"the bar with the logo is gone after {command}")
+    print("Passed the bar with the logo stays", flush=True)
+    guest.type("sudo true\n")
+    guest.sees("sudo", "softwareos has no sudo", "press a on the start screen")
     # It uses the interface of PulseAudio, as nearly all applications do.
-    apps.type_text(guest.monitor, "paplay /srv/tone.wav\n")
+    guest.type("paplay /srv/tone.wav\n")
     guest.listen("a program plays")
-    runs(guest.look("terminal", "state"), "pipewire", "pipewire-pulse", "wireplumber")
+    runs(guest.look("playing", "state"), "pipewire", "pipewire-pulse", "wireplumber")
     if (found := guest.types(". /srv/volume", "v0")) != "Volume: 0.60":
         raise RuntimeError(f"the volume did not stay: {found}")
     print("Passed the volume of the sound screen stayed", flush=True)
-    keys = (("volumeup", "0.65"), ("volumedown", "0.60"), ("audiomute", "0.60 [MUTED]"),
-            ("audiomute", "0.60"))
-    for number, (key, wanted) in enumerate(keys, 1):
-        guest.press(key)
-        time.sleep(1)
-        if (found := guest.types(". /srv/volume", f"v{number}")) != f"Volume: {wanted}":
-            raise RuntimeError(f"{key}: {found}, not {wanted}")
-    print("Passed the volume keys", flush=True)
-    apps.type_text(guest.monitor, "exit\n")
+    guest.type("sleep 987 &\n")
+    if not guest.ask("running 987")["running"]:
+        raise RuntimeError("the program in the background never ran")
+    guest.type("exit\n")
     guest.sees("closed", "terminal closed", "sound")
+    if guest.ask("running 987")["running"]:
+        raise RuntimeError("a program in the background outlived the terminal")
     guest.rests("after the terminal")
+    print("Passed nothing stays behind", flush=True)
 
 
 def wav():

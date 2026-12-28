@@ -227,6 +227,28 @@ Two applications side by side, for example to copy between them, are not possibl
 
 Wi-Fi uses `iwd`, the smallest choice with 0.9 MB. The test PC's Realtek USB stick [works with it](../hardware/h01-2026-12-26.md). The image has the firmware for Realtek only. All of Realtek, MediaTek, Atheros and Broadcom adds up to 118 MB. Networks with a login page, as in hotels, come later.
 
+## Bluetooth
+
+**Proposed on 28 December 2026, not built.** The maintainer wants it in the alpha. It comes after the open problems from the test PC and the time zone. If pairing is not reliable by then, the alpha goes out without it.
+
+- **A page of its own.** A key on the start screen opens it, like Network and Sound. It lists the devices nearby with their kind and says which one is connected. Enter connects, or disconnects a connected device. When a device shows a number, the page shows the same one and asks before it pairs.
+- **It runs only while it is wanted.** The service starts when a person turns Bluetooth on, and stops when they turn it off. The PC is visible to others only while this page is open.
+- **Headphones first, then mouse and keyboard.** PipeWire has the part for Bluetooth sound already, so the Sound page would list headphones as one more output. Sending files comes later, together with a way to open files.
+- **Few rights.** A small service with fixed commands talks to BlueZ, as [ADR 0014](../adr/0014.md) does it for the network. Applications get sound, but no way to Bluetooth itself.
+- **Pairings.** An installed system keeps them. A stick keeps nothing, so a device has to be paired again after each start. The keys of a pairing never appear in a report.
+
+| What it needs | Measured or read on 28 December |
+| --- | --- |
+| Download | One package, `bluez`, 0.73 MB. All that it depends on is in the image. |
+| Space in the system | 1.9 MB before compression |
+| Memory while it is on | 2.3 MB for the service on the maintainer's daily system, 4.3 MB at most since its start. SoftwareOS still has to be measured, with sound to headphones as well. |
+| Memory while it is off | Nothing for the service. The kernel loads its driver, about 1.6 MB, as soon as it finds an adapter. |
+| Firmware | The files for Realtek are in the image. Other makers have to be checked. |
+
+**Limits to say openly.** A PC with only a Bluetooth keyboard cannot be set up, because pairing needs a keyboard that already works. The same keyboard could not type the password at the start from a disk either.
+
+**To prove first:** pairing in a guest with a virtual adapter if the kernel's own test driver is enough for that, then headphones and a mouse on the test PC. The download needs the maintainer's yes, and a decision record comes with the code.
+
 ## USB stick or installed system
 
 | | From the USB stick | Installed |
@@ -253,6 +275,17 @@ So the ISO should start fast, check the hardware and install SoftwareOS. The sam
 - **For commands and files.** The system is read-only and has no package manager or `sudo`, so most people have little use for a terminal. It needs 0.5 MB and no memory while it is closed.
 - **Not a way into the system.** It runs as the ordinary user in the same [session](../adr/0007.md) as every application. [ADR 0006](../adr/0006.md) stays as it is: recovery never opens a shell, and no other console does.
 - **In the image, not from the list.** On the test PC neither foot nor Konsole from Flathub worked. They start their shell outside the sandbox, which no application may do on SoftwareOS.
+
+### A terminal that is a screen of SoftwareOS
+
+**Built on 28 December 2026**, as [ADR 0017](../adr/0017.md) describes. The maintainer wanted `T` to open like SoftwareOS's own screens and not like an application, with SoftwareOS's look and less weight.
+
+- **The console is a terminal already.** The start screen runs on it. `T` starts the shell right there, below the bar with the logo. `exit` goes back to the start screen. No compositor, no window and no second terminal program run for it.
+- **foot leaves the image**, with its two libraries, instead of getting another name. Its [MIT license](https://codeberg.org/dnkl/foot/raw/branch/master/LICENSE) would allow a new name as long as the copyright line and the license text stay, but then SoftwareOS would maintain a program that it does not need.
+- **The rights stay the same.** The shell runs as the same account in a scope of its own, and everything it started ends with it. No other console opens.
+- **What gets lost:** copying with the mouse, scrolling back, and letters outside the console's font, such as Hindi. `less` would help with long texts and is not in the image.
+
+**`sudo` and more accounts.** There is no `sudo`, because [ADR 0006](../adr/0006.md) keeps every way to become root out of the image. The system is read-only, so `sudo` could not install anything either. The terminal says that and names the software list. What a person has to change, such as the time zone or the password, belongs on a page of its own. An installed system has one account with a password. More accounts and an administrator are not planned yet and need a decision after the alpha.
 
 ## A familiar desktop
 
