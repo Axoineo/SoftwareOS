@@ -43,6 +43,23 @@ Both images come from the same lock and from commit `c5d1c10`. The public one is
 
 **Repeated** — Seven tests failed at first because of the tests themselves. `vm-hardware` looked for words that this branch had changed. `vm-sound` read the letters of the keys, which the start screen now draws itself. The case `whole` could not find the second name of the stick. `vm-software` and the case `software` looked while the sound services were still stopping, which takes them 1.5 seconds. `smoke` took the crash that it causes itself for a failure, because the start screen names it in new words. `vm-performance` did not find the word "Type" on the sign-in screen, because the reader took it for "Tupe". It then looked for Wireshark's file at the wrong place of the installed disk. The private Ventoy script had time limits that were too short, and later read the picture at the wrong place. Each was corrected and ran again from its beginning. The computer was restarted once in between, and the test that this cut off ran again too.
 
+## After the test PC, 28 December
+
+The [run on the test PC](../hardware/h01-2026-12-28.md) led to changes, on `h01/run-2026-12-28`. The public image `7fadcd6a…` and the test image `ff2f5cb1…` have them. Neither has run on the test PC.
+
+| Change | Result in guests |
+| --- | --- |
+| The terminal is a screen of SoftwareOS, without foot | Passed, `run-3lz258ra`. The bar stays after `clear` and after a reset of the console, `sudo` is explained, and nothing that was started stays behind. [ADR 0017](../adr/0017.md) has the memory. |
+| A lost connection during a download | Passed, `run-_e6arqtv`. The size stays the same, no speed or time is promised, and the download goes on. |
+| A list that waits for data says so | Passed, in the same run |
+| The display check has a bar and can be canceled | Passed, `run-7zitxtnb` |
+| Software that cannot be chosen | All 904 entries of Flathub's list of 26 December that are blocked have a reason, and the list shows it at once. Typing the next name after the space bar could take the last choice back, which is corrected and has a unit test. |
+| The volume keys, now checked in an open application | Passed, `run-udhv45je` |
+| Repeated on the public image | Inspection, software, sound, the logo and the case `whole` of the installation, `run-mbrlqhb2` |
+| Repeated on the test image | Inspection, windows, network, hardware, start and hardening |
+
+The other six installation cases, the virtual Ventoy stick and the performance run were not repeated. Two tests failed first because of the tests: the volume keys were pressed in the small window of the graphics check, which does not have them, and the network test was started on the image without applications.
+
 ## What the guests found
 
 1. **13 damaged files in the public image**, silently, by an option of `mkfs.erofs`. No earlier test compared the finished image with the packages.
@@ -67,6 +84,6 @@ In Flathub's list of 26 December the rules block ten terminals, Konsole, foot an
 
 1. **A real disk.** Nothing has been written to one. The first one needs the maintainer's yes, by name. Neither disk of the test PC can be used, because both hold the maintainer's data.
 2. **A second look.** Nobody but its author has read this branch or its results.
-3. **The test PC.** The [run of 28 December](../hardware/h01-2026-12-28.md) opened Firefox, the terminal and the sound page. Open are whether sound is heard and the second start without the graphics card. The PC [did not turn off completely](../hardware/h01-2026-12-28.md#turning-off) the first time, and the cause is not known. "SoftwareOS (safe graphics)" is the next thing to try. The run also found no time zone and no way to open a downloaded file. A wrong progress after a lost connection, a list that seemed stuck and a display check without a way out are changed in the code, and no guest has run that yet.
+3. **The test PC.** The [run of 28 December](../hardware/h01-2026-12-28.md) opened Firefox, the terminal and the sound page. Open are whether sound is heard and the second start without the graphics card. The PC [did not turn off completely](../hardware/h01-2026-12-28.md#turning-off) the first time, and the cause is not known. "SoftwareOS (safe graphics)" is the next thing to try. The run also found no time zone and no way to open a downloaded file. A wrong progress after a lost connection, a list that seemed stuck and a display check without a way out are [changed and passed in guests](#after-the-test-pc-28-december).
 4. **Not built.** An installed system does not remember a Wi-Fi password, has only the US keyboard, does not encrypt the disk and has no key to turn the PC off from the start screen. It cannot share a disk with another system. Updates are R01 to R05.
 5. **Small ones.** The first press of a volume key does nothing while no sound service runs. The sign-in does not say that Caps Lock is on. `systemctl --user` does not work in the terminal.

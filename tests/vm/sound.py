@@ -134,13 +134,10 @@ def screen(guest, before):
     return {"needs_mib": needed, "tone": first, "louder": second}
 
 
-def terminal(guest, before):
+def terminal(guest):
     """The terminal stays below the bar, ends with everything it started, and plays sound."""
     guest.press("t")
     guest.sees("terminal", "type exit to go back", "live@softwareos")
-    state = guest.look("terminal", "state")
-    needed = needs(before, state)
-    print(f"Passed the terminal needs {needed} MiB while it is open", flush=True)
     if (found := guest.types("id -un; tty", "who")) != "live\n/dev/pts/0":
         raise RuntimeError(f"the terminal says {found}")
     print("Passed the terminal runs commands of the account", flush=True)
@@ -170,7 +167,6 @@ def terminal(guest, before):
         raise RuntimeError("a program in the background outlived the terminal")
     guest.rests("after the terminal")
     print("Passed nothing stays behind", flush=True)
-    return needed
 
 
 def wav():
@@ -188,7 +184,7 @@ def workflow(monitor, folder, _disk, timeout):
     guest.starts(timeout)
     before = guest.rests("start")
     report = screen(guest, before)
-    report["terminal_mib"] = terminal(guest, before)
+    terminal(guest)
     return report | {"before": before, "after": guest.rests("end")}
 
 
