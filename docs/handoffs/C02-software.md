@@ -72,6 +72,6 @@ Both images come from the same lock and have Mesa's Vulkan drivers. The public o
 
 ## Next
 
-1. The message for a wrong password with a real router, at the next run on a PC.
+1. Done: the message for a wrong password with a real router was [seen on 28 December](../hardware/h01-2026-12-28.md).
 2. Updates of installed applications, with ticket F01.
 3. Sound, with a review of its own. **Done** with [ADR 0017](../adr/0017.md).

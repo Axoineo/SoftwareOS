@@ -826,6 +826,7 @@ Blender, Wireshark and GIMP from Flathub ran in a SoftwareOS guest and on the te
 - **Sound and a terminal** — [ADR 0017](docs/adr/0017.md). Sound runs only while something needs it, with a screen for the output and the volume. `T` opens a terminal.
 - **From the test PC** — The [reported problems](docs/hardware/h01-2026-12-27.md#reported-afterwards) with their causes. An application that cannot open gets a second start without the graphics card and a reason in words, and a hidden window comes back by itself.
 - **Real applications** — Ten applications from Flathub opened in guests, Firefox, Brave and LibreOffice among them.
+- **Run on the test PC** — On 28 December [Firefox opened there](docs/hardware/h01-2026-12-28.md), and a wrong Wi-Fi password was named. The first download was lost with its connection and showed a wrong progress. Whether sound was heard and whether the PC turned off is not recorded.
 
 **Ticket** — I02 is done with this evidence, and the README counts 17 of 26 tickets. Its acceptance asks for a documented known-good deployment, the size calculation and the recovery steps, without unapproved writes to a real disk. It does not ask for an installation on a real disk, which is still open.
 
