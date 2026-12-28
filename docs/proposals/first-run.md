@@ -254,6 +254,18 @@ So the ISO should start fast, check the hardware and install SoftwareOS. The sam
 - **Not a way into the system.** It runs as the ordinary user in the same [session](../adr/0007.md) as every application. [ADR 0006](../adr/0006.md) stays as it is: recovery never opens a shell, and no other console does.
 - **In the image, not from the list.** On the test PC neither foot nor Konsole from Flathub worked. They start their shell outside the sandbox, which no application may do on SoftwareOS.
 
+### A terminal that is a screen of SoftwareOS
+
+**Proposed on 28 December 2026, not built.** The maintainer wants `T` to open like SoftwareOS's own screens and not like an application, with SoftwareOS's look and less weight.
+
+- **The console is a terminal already.** The start screen runs on it. `T` would start the shell right there, below the bar with the logo. `exit` goes back to the start screen. No compositor, no window and no second terminal program run for it.
+- **foot leaves the image**, with its two libraries, instead of getting another name. Its [MIT license](../../THIRD_PARTY_LICENSES.md) would allow a new name as long as the copyright line and the license text stay, but then SoftwareOS would maintain a program that it does not need.
+- **The rights stay the same.** The shell runs as the same account in a scope of its own, and everything it started ends with it. No other console opens.
+- **What gets lost:** copying with the mouse, scrolling back, and letters outside the console's font, such as Hindi. `less` would help with long texts and is not in the image.
+- **To prove first:** the memory of both ways side by side, that the bar comes back after `clear` and after a program that uses the whole screen, and that no key typed in the shell reaches the start screen.
+
+**`sudo` and more accounts.** The terminal says "command not found" for `sudo`, because [ADR 0006](../adr/0006.md) keeps every way to become root out of the image. The system is read-only, so `sudo` could not install anything either. The terminal should say that in one sentence and name the software list. What a person has to change, such as the time zone or the password, belongs on a page of its own. An installed system has one account with a password. More accounts and an administrator are not planned yet and need a decision after the alpha.
+
 ## A familiar desktop
 
 **Open idea from the maintainer, 27 December 2026. To decide after the alpha, nothing is planned or built.** Text screens remind many people of the 1990s, and some will not feel at home. As a choice beside SoftwareOS's own screens, a person could install a known desktop such as GNOME or KDE Plasma, adapted a little as Ubuntu and Fedora do. Whoever chooses SoftwareOS keeps the start of today.

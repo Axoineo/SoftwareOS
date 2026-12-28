@@ -13,7 +13,11 @@ use super::terminal::{self, Key, Keys, Page, Style};
 use std::io::{self, BufRead, BufReader, Read, Write};
 use std::process::{Child, Command};
 use std::sync::mpsc::{Receiver, channel};
-use std::thread;
+use std::time::{Duration, Instant};
+use std::{mem, thread};
+
+/// After this long without progress the page says that it waits.
+const QUIET: Duration = Duration::from_secs(5);
 
 /// How the list of software arrived
 enum Load {
@@ -91,14 +95,17 @@ impl<R: BufRead, W: Write> Way<'_, R, W> {
     fn load(&mut self) -> io::Result<Load> {
         let mut loader = Loader::start(self.store.loader())?;
         let mut share = 0;
+        let (mut moved, mut quiet) = (Instant::now(), false);
         self.keys.hurry(1)?;
         let mut changed = true;
         let load = loop {
             // The program is asked first, so that its last lines are not lost.
             let status = loader.child.try_wait()?;
             while let Ok(new) = loader.shares.try_recv() {
-                (share, changed) = (new, true);
+                (share, changed, moved) = (new, true, Instant::now());
             }
+            let waits = moved.elapsed() > QUIET;
+            changed |= waits != mem::replace(&mut quiet, waits);
             match status {
                 Some(status) if status.success() => break Load::Done,
                 Some(_) => break Load::Failed(loader.reason()),
@@ -110,6 +117,9 @@ impl<R: BufRead, W: Write> Way<'_, R, W> {
                     .text("Loading the list of software from Flathub...");
                 page.body().space();
                 page.body().bar(share, 100);
+                if quiet {
+                    page.message("Waiting for data from Flathub...");
+                }
                 page.steps(Some(("Esc", self.leave)), None, &[]);
                 page.show(self.out)?;
                 changed = false;

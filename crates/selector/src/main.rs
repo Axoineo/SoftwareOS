@@ -9,7 +9,8 @@
 use softwareos_selector::{flathub, logo, secret, sound, terminal};
 use std::io::{self, IsTerminal};
 use std::path::Path;
-use std::{env, fs, process::Command};
+use std::process::{Child, Command, Stdio};
+use std::{env, fs};
 
 mod add;
 mod disk;
@@ -187,6 +188,19 @@ fn in_scope(args: &[&str]) -> io::Result<std::process::Output> {
     result
 }
 
+/// Start a fixed program that only answers with text, in a transient user scope. systemd-run turns
+/// into the program itself, so the child can be ended like any other.
+fn spawn_in_scope(args: &[&str]) -> io::Result<Child> {
+    live_session()?;
+    Command::new("/usr/bin/systemd-run")
+        .args(["--user", "--scope", "--quiet", "--collect"])
+        .args(args)
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+}
+
 fn last_lines(bytes: &[u8], count: usize) -> String {
     let message = String::from_utf8_lossy(bytes);
     let mut detail = message.lines().rev().take(count).collect::<Vec<_>>();
@@ -291,7 +305,7 @@ fn main() -> io::Result<()> {
             );
         } else if matches!(letter, 'h' | 'd') && hardware::available() {
             notice = match hardware::show(&mut keys, &mut out, letter == 'd') {
-                Ok(()) => "Hardware report closed".into(),
+                Ok(notice) => notice.into(),
                 Err(error) => format!("Hardware report failed - {error}"),
             };
         } else if letter == 's' && sound::available() {

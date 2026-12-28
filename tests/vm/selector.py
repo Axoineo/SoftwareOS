@@ -134,7 +134,11 @@ def hardware_checks(proc, folder):
     for key, label, timeout in (("h", "hardware", 90), ("d", "display", 160)):
         keys(proc, key)
         if key == "d":
-            screen(proc, folder, "watch", ["displays for 60 seconds"], 20)
+            # Pressed by mistake, it ends at once and not after its minute.
+            screen(proc, folder, "watch", ["displays for 60 seconds", "seconds left", "cancel"], 20)
+            keys(proc, "esc")
+            screen(proc, folder, "watch-canceled", ["ready", "display check canceled"], 10)
+            keys(proc, key)
         screen(proc, folder, label, ["hardware report", "findings"], timeout)
         if "unreadable" in (folder / f"{label}.txt").read_text().lower():
             raise RuntimeError("hardware report was unreadable")

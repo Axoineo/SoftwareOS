@@ -47,10 +47,10 @@ class SelectorTests(unittest.TestCase):
                 (folder / f"{label}.txt").write_text("Result: PASSED\nFindings: 0")
             selector.hardware_checks(None, folder)
             self.assertEqual([call.args[2] for call in screen.call_args_list],
-                             ["hardware", "hardware-end", "hardware-closed", "watch", "display",
-                              "display-end", "display-closed"])
+                             ["hardware", "hardware-end", "hardware-closed", "watch",
+                              "watch-canceled", "display", "display-end", "display-closed"])
             self.assertEqual([call.args[1] for call in keys.call_args_list],
-                             ["h", "end", "esc", "d", "end", "esc"])
+                             ["h", "end", "esc", "d", "esc", "d", "end", "esc"])
             (folder / "hardware.txt").write_text("UNREADABLE")
             with self.assertRaisesRegex(RuntimeError, "unreadable"):
                 selector.hardware_checks(None, folder)
