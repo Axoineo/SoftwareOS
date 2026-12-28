@@ -39,6 +39,12 @@ def memory():
             "available_kib": int(rows["MemAvailable"].split()[0])}
 
 
+def volume():
+    """What the person's sound service says, which starts for the question"""
+    return output("/usr/bin/wpctl", "get-volume", "@DEFAULT_AUDIO_SINK@", user=1000, group=1000,
+                  extra_groups=[], env={"XDG_RUNTIME_DIR": "/run/user/1000"}).strip()
+
+
 def console():
     """The text of the first console, without its frames and without the letters of its keys, which
     the start screen draws itself"""

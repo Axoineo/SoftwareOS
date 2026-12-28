@@ -9,7 +9,7 @@ import os
 from pathlib import Path
 import shutil
 
-from guest_line import memory, output, serve
+from guest_line import memory, output, serve, volume
 
 PERSON, HOME = 1000, Path("/home/live")
 STORE = HOME / ".local/share/flatpak"
@@ -80,6 +80,8 @@ def fill(megabytes):
 
 
 def answer(command, *words):
+    if command == "volume":
+        return {"volume": volume()}
     if command == "fill":
         fill(*words)
     elif command == "empty":

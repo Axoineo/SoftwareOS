@@ -8,6 +8,7 @@ in a network that only this test and the guest share, so nothing goes to Flathub
 """
 import argparse
 from pathlib import Path
+import re
 import subprocess
 import sys
 import tempfile
@@ -36,7 +37,9 @@ LIMIT_MIB = 200
 def devices(folder):
     if not flathub.is_alone():
         raise RuntimeError("the guest would reach the network of this computer")
-    return ["-netdev", "user,id=net", "-device", "e1000e,netdev=net,id=cable", *apps.line(folder)]
+    return ["-netdev", "user,id=net", "-device", "e1000e,netdev=net,id=cable",
+            "-audiodev", "none,id=sound", "-device", "intel-hda",
+            "-device", "hda-output,audiodev=sound", *apps.line(folder)]
 
 
 def rights(report):
@@ -103,6 +106,17 @@ class Guest(apps.Guest):
         self.sees("list", how, "album", "book", "chess", "draw", *texts)
 
 
+def progress(text):
+    """The two numbers of a line such as "140 MB of 300 MB", in kB"""
+    size = r"(\d+(?:\.\d+)?) (kB|MB|GB)"
+    found = re.search(f"{size} of {size}", text)
+    if not found:
+        raise RuntimeError("the page has no progress")
+    here, unit, whole, other = found.groups()
+    factor = {"kB": 1, "MB": 1_000, "GB": 1_000_000}
+    return float(here) * factor[unit], float(whole) * factor[other]
+
+
 def observed(server, steps):
     """Keep what the guest says about itself when a step fails."""
     def workflow(monitor, folder, _disk, timeout):
@@ -148,6 +162,11 @@ def first(guest):
     guest.sees("report", "hardware report", "computer", timeout=60)
     guest.press("esc")
     guest.sees("report-closed", "no software is installed yet")
+    # Pressed by mistake, the display check ends at once and not after its minute.
+    guest.press("d")
+    guest.sees("watch", "displays for 60 seconds", "5", "seconds left", "cancel")
+    guest.press("esc")
+    guest.sees("watch-canceled", "display check canceled", timeout=5)
     guest.press("g")
     guest.sees("graphics", "graphics passed", timeout=60)
     guest.has("without")
@@ -182,6 +201,25 @@ def first(guest):
     return {"unavailable_mib": used}
 
 
+def volume_keys(guest):
+    """They work while an application is open. The one of this test stays for ten seconds."""
+    ask = lambda: guest.look("volume", "volume")["volume"]
+    guest.until("open", lambda state: "app" in state["programs"])
+    # The first question starts the sound service, which needs a moment.
+    guest.until("sound", lambda _: ask())
+    before = float(ask().split()[1])
+    found = []
+    for key in ("volumeup", "volumedown", "audiomute", "audiomute"):
+        guest.press(key)
+        time.sleep(0.4)
+        found.append(ask())
+    wanted = [f"Volume: {before + 0.05:.2f}", f"Volume: {before:.2f}",
+              f"Volume: {before:.2f} [MUTED]", f"Volume: {before:.2f}"]
+    if found != wanted:
+        raise RuntimeError(f"the volume keys gave {found}, not {wanted}")
+    print("Passed the volume keys", flush=True)
+
+
 def later(guest):
     """The next start of the PC, more software, another primary application and none at all."""
     guest.connect()
@@ -190,6 +228,7 @@ def later(guest):
     guest.press("ret", "ret")
     guest.sees("done", "everything is done", "draw primary ready", "book ready")
     guest.press("ret")
+    volume_keys(guest)
     guest.sees("closed", "draw ended", "draw is ready to start")
     guest.has("closed", "Book", "Draw", primary="Draw")
     guest.look("restart", "restart")
@@ -237,8 +276,10 @@ def later(guest):
 def failures(guest):
     """No answer, a full disk, a lost part and a cable that comes loose"""
     server = guest.server
-    server.silent = True
+    server.still = True
     guest.connect()
+    guest.sees("no-data", "waiting for data from flathub")
+    server.silent, server.still = True, False
     guest.sees("no-list", "flathub does not answer", "continue without software", "try again")
     guest.look("full", "fill 610")
     server.heal()
@@ -265,16 +306,24 @@ def failures(guest):
     server.hold("Chess")
     guest.press("ret", "ret")
     guest.sees("loading", "draw primary ready", "chess downloading")
+    before, whole = progress(guest.text())
 
-    # The download waits for the cable and goes on by itself.
+    # The download waits for the cable and goes on by itself. Meanwhile it promises nothing.
     guest.plug(False)
     guest.sees("offline", "the connection is gone", "draw primary ready", "network")
+    text = guest.text()
+    if progress(text)[1] != whole or "B/s" in text or " left" in text:
+        raise RuntimeError("the page without a connection still promises something")
     guest.press("n")
     guest.sees("no-cable", "not connected")
     guest.press("esc")
     guest.sees("still-offline", "the connection is gone")
     guest.plug(True)
     guest.sees("online", "chess downloading")
+    here, after = progress(guest.text())
+    if after != whole or not before <= here <= whole:
+        raise RuntimeError(f"{here} of {after} kB after the connection, {before} of {whole} before")
+    print("Passed the progress stays true without a connection", flush=True)
 
     # One that fails does not stop the others, and another try helps.
     guest.look("little-room", "fill 540")  # 500 MB always stay free.

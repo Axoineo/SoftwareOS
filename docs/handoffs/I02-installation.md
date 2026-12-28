@@ -16,7 +16,8 @@ SPDX-License-Identifier: CC-BY-4.0
 | [Sign-in](../../crates/selector/src/bin/softwareos-sign-in.rs) | Chooses the password at the first start from a disk and asks for it at every later one |
 | [Start file](../../profiles/live/start/hooks/softwareos-iso) | Finds the system on a stick or on the disk that the firmware started from, and says in words why a start stops |
 | [Boot file](../../build/uki.py) | Kernel, start file and root hash in one file, made together with the image |
-| [Decision on sound and the terminal](../adr/0017.md) | PipeWire that only runs while something needs it, `S` for the output and the volume, the volume keys, and foot behind `T` |
+| [Decision on sound and the terminal](../adr/0017.md) | PipeWire that only runs while something needs it, `S` for the output and the volume, the volume keys, and a shell below the bar behind `T` |
+| [Terminal](../../crates/selector/src/shell.rs) and its [settings](../../profiles/live/system/usr/share/softwareos/terminal.bash) | Run Bash on the console itself since 28 December. foot is no longer in the image. |
 | [Session](../../crates/selector/src/bin/softwareos-session.rs) | Starts an application with the words of its desktop file, tries again without the graphics card, brings a hidden window back, and says why an application did not open |
 | [Builder](../../build/worker.sh) and [audit](../../tests/build/audit_live.py) | Compare every packed file. See the [reason](../adr/0012.md). |
 

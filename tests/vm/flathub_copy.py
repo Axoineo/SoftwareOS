@@ -183,6 +183,8 @@ class Answer(http.server.SimpleHTTPRequestHandler):
     timeout = 60
 
     def do_GET(self):
+        while self.server.still:
+            time.sleep(0.1)
         if self.server.silent:
             self.close_connection = True
         elif self.path in self.server.missing:
@@ -205,7 +207,8 @@ class Answer(http.server.SimpleHTTPRequestHandler):
 
 
 class Server(http.server.ThreadingHTTPServer):
-    """Serves the copy as Flathub does. A test can slow down or lose some of it, or silence it."""
+    """Serves the copy as Flathub does. A test can slow down or lose some of it. A still server keeps
+    a person waiting, and a silent one hangs up."""
     daemon_threads = True
     SLOW = 50_000  # Bytes per second for everything that is slow
 
@@ -223,7 +226,7 @@ class Server(http.server.ThreadingHTTPServer):
         threading.Thread(target=self.serve_forever, daemon=True).start()
 
     def heal(self):
-        self.slow, self.missing, self.silent = set(), set(), False
+        self.slow, self.missing, self.silent, self.still = set(), set(), False, False
 
     def hold(self, *names):
         """Let these applications load so slowly that a test can look at them."""

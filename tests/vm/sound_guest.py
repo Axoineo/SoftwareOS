@@ -8,7 +8,7 @@ Test guest only. sound.py hands this to a running guest, and it is never in an I
 import os
 from pathlib import Path
 
-from guest_line import memory, output, serve
+from guest_line import memory, serve
 
 SERVICES = {"pipewire", "pipewire-pulse", "wireplumber"}
 
@@ -27,12 +27,6 @@ def services():
         except OSError:
             pass  # It has just ended, or it is a thread of the kernel.
     return found
-
-
-def volume():
-    """What the person's sound service says, which starts for the question"""
-    return output("/usr/bin/wpctl", "get-volume", "@DEFAULT_AUDIO_SINK@", user=1000, group=1000,
-                  extra_groups=[], env={"XDG_RUNTIME_DIR": "/run/user/1000"}).strip()
 
 
 def bar():
@@ -56,8 +50,6 @@ def running(word):
 
 
 def answer(command, *words):
-    if command == "volume":
-        return {"volume": volume()}
     if command == "running":
         return {"running": running(*words)}
     if command == "read":

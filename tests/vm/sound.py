@@ -173,26 +173,6 @@ def terminal(guest, before):
     return needed
 
 
-def volume_keys(guest):
-    """They work while a window is open. The one of the graphics check closes after 8 seconds."""
-    guest.press("g")
-    apps.screen(guest.monitor, guest.folder, "window", ("graphics check is running",), 60)
-    found = [guest.look("volume", "volume")["volume"]]
-    for key in ("volumeup", "volumedown", "audiomute", "audiomute"):
-        guest.press(key)
-        time.sleep(0.3)
-        found.append(guest.look(key, "volume")["volume"])
-    guest.sees("window-closed", "graphics passed")
-    if found != [f"Volume: {value}" for value in ("0.60", "0.65", "0.60", "0.60 [MUTED]", "0.60")]:
-        raise RuntimeError(f"the volume keys gave {found}")
-    print("Passed the volume keys", flush=True)
-    # The question for the volume started the services. The sound screen stops them again.
-    guest.press("s")
-    guest.sees("sound-again", "60 %")
-    guest.press("esc")
-    guest.rests("after the volume keys")
-
-
 def wav():
     """The tone for the program in the terminal, one second with 48,000 Hz"""
     from math import sin, tau
@@ -209,7 +189,6 @@ def workflow(monitor, folder, _disk, timeout):
     before = guest.rests("start")
     report = screen(guest, before)
     report["terminal_mib"] = terminal(guest, before)
-    volume_keys(guest)
     return report | {"before": before, "after": guest.rests("end")}
 
 

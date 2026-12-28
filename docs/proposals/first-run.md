@@ -227,6 +227,28 @@ Two applications side by side, for example to copy between them, are not possibl
 
 Wi-Fi uses `iwd`, the smallest choice with 0.9 MB. The test PC's Realtek USB stick [works with it](../hardware/h01-2026-12-26.md). The image has the firmware for Realtek only. All of Realtek, MediaTek, Atheros and Broadcom adds up to 118 MB. Networks with a login page, as in hotels, come later.
 
+## Bluetooth
+
+**Proposed on 28 December 2026, not built.** The maintainer wants it in the alpha. It comes after the open problems from the test PC and the time zone. If pairing is not reliable by then, the alpha goes out without it.
+
+- **A page of its own.** A key on the start screen opens it, like Network and Sound. It lists the devices nearby with their kind and says which one is connected. Enter connects, or disconnects a connected device. When a device shows a number, the page shows the same one and asks before it pairs.
+- **It runs only while it is wanted.** The service starts when a person turns Bluetooth on, and stops when they turn it off. The PC is visible to others only while this page is open.
+- **Headphones first, then mouse and keyboard.** PipeWire has the part for Bluetooth sound already, so the Sound page would list headphones as one more output. Sending files comes later, together with a way to open files.
+- **Few rights.** A small service with fixed commands talks to BlueZ, as [ADR 0014](../adr/0014.md) does it for the network. Applications get sound, but no way to Bluetooth itself.
+- **Pairings.** An installed system keeps them. A stick keeps nothing, so a device has to be paired again after each start. The keys of a pairing never appear in a report.
+
+| What it needs | Measured or read on 28 December |
+| --- | --- |
+| Download | One package, `bluez`, 0.73 MB. All that it depends on is in the image. |
+| Space in the system | 1.9 MB before compression |
+| Memory while it is on | 2.3 MB for the service on the maintainer's daily system, 4.3 MB at most since its start. SoftwareOS still has to be measured, with sound to headphones as well. |
+| Memory while it is off | Nothing for the service. The kernel loads its driver, about 1.6 MB, as soon as it finds an adapter. |
+| Firmware | The files for Realtek are in the image. Other makers have to be checked. |
+
+**Limits to say openly.** A PC with only a Bluetooth keyboard cannot be set up, because pairing needs a keyboard that already works. The same keyboard could not type the password at the start from a disk either.
+
+**To prove first:** pairing in a guest with a virtual adapter if the kernel's own test driver is enough for that, then headphones and a mouse on the test PC. The download needs the maintainer's yes, and a decision record comes with the code.
+
 ## USB stick or installed system
 
 | | From the USB stick | Installed |
