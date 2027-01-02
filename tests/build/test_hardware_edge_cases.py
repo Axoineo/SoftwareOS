@@ -117,23 +117,6 @@ class DriverMatrix(Edge):
                                       "no-connected-display"}, codes(report, "error"))
 
 
-class DocumentedMatrix(unittest.TestCase):
-    def test_native_and_basic_drivers_match_the_guide(self):
-        text = (base.ROOT / "docs/hardware/report.md").read_text(encoding="utf-8")
-        for level in ("native", "basic"):
-            with self.subTest(level=level):
-                listed = re.search(rf"`{level}` \(([^)]*)\)", text)[1]
-                documented = {name.strip() for name in listed.split(",")}
-                table = {d for d, value in hardware.DRIVER_SUPPORT.items() if value == level}
-                self.assertEqual(table, documented)
-
-    def test_findings_table_gives_each_code_its_severity_and_category(self):
-        text = (base.ROOT / "docs/hardware/report.md").read_text(encoding="utf-8")
-        rows = {match[1]: (match[2], match[3]) for match in re.finditer(
-            r"^\| `([a-z0-9-]+)` \| ([a-z]+) \| ([a-z-]+) \|", text, re.M)}
-        self.assertEqual(rows, dict(hardware.CODES))
-
-
 class UntestedCodes(Edge):
     def test_server_management_graphics_is_basic(self):
         """A BMC's ast VGA output with no monitor EDID, as on many servers."""

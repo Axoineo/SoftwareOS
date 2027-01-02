@@ -107,4 +107,4 @@ No crate source is vendored. Before shipping a linked runtime, collect the selec
 
 Arch Linux packages have individual terms. See [Arch policies](https://terms.archlinux.org/). Remote badges and links in the README are external references. Review any assets before caching or bundling them.
 
-For each import record its path, exact version or revision, origin, digest, holders, SPDX expression, local changes, notice locations and corresponding source here or in a linked manifest. Preserve upstream headers, COPYING, NOTICE, exceptions and attribution files. Include required texts in LICENSES and ship notices with the relevant artifacts. Follow the [release checklist](docs/RELEASING.md).
+For each import record its path, exact version or revision, origin, digest, holders, SPDX expression, local changes, notice locations and corresponding source here or in a linked manifest. Preserve upstream headers, COPYING, NOTICE, exceptions and attribution files. Include required texts in LICENSES and ship notices with the relevant artifacts. Follow the [release checklist](https://github.com/GetSoftwareOS/documentation/blob/main/releasing.md).

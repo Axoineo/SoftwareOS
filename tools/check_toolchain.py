@@ -16,7 +16,7 @@ with open("rust-toolchain.toml", "rb") as source:
 
 missing = [tool for tool in ("git", "cc", "cargo", "rustc") if not shutil.which(tool)]
 if missing:
-    sys.exit(f"Missing {', '.join(missing)}. See DEVELOPMENT.md for setup.")
+    sys.exit(f"Missing {', '.join(missing)}. See https://github.com/GetSoftwareOS/documentation for setup.")
 
 rustc = subprocess.check_output(["rustc", "--version"], text=True).strip()
 if rustc.split()[1] != version:

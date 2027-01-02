@@ -167,7 +167,7 @@ def measure(report, target, settle, count):
 def controls(path):
     data = tomllib.loads(Path(path).read_text()) if path else {}
     if set(data) - set(CONTROLS) or any(not isinstance(v, str) or not v.strip() for v in data.values()):
-        raise ValueError("expected named, nonempty control strings from BENCHMARKS.md")
+        raise ValueError("expected named, nonempty control strings from the benchmark guide")
     return {name: data.get(name) for name in CONTROLS}
 
 

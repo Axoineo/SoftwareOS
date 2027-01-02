@@ -3,7 +3,7 @@
 
 """Show each way a start can look, as a person at the screen sees it.
 
-docs/proposals/first-run.md lists what the screen has to show. Each case here boots the ISO once
+proposals/first-run.md of the documentation lists what the screen has to show. Each case here boots the ISO once
 and checks one line of that table. The kernel gets no serial console, unlike in the other tests,
 because Plymouth shows no picture beside one. A disk for changes adds the services that fail or
 take long. The ISO stays read-only.

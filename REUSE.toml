@@ -8,9 +8,7 @@ path = [
     "assets/branding/boot/**",
     "assets/branding/console/**",
     "assets/branding/desktop/**",
-    "assets/branding/master/**",
     "assets/branding/variants/**",
-    "docs/images/**",
 ]
 precedence = "aggregate"
 SPDX-FileCopyrightText = "Copyright © 2026 Axoineo"

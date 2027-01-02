@@ -4,7 +4,7 @@
 """Check that two groups of Q01 reports form a matched pair, then compare their means.
 
 Every report must first pass tools/check_benchmark.py. The groups must then share sampler
-settings, sampling target, hardware, conditions and workload, as BENCHMARKS.md requires.
+settings, sampling target, hardware, conditions and workload, as the benchmark guide requires.
 Software may differ between the groups but not within one. Report means are compared
 without pass or fail thresholds. Reports are only read. A comparable pair is still not a
 performance result: guest reports support functional review only.
@@ -25,7 +25,7 @@ GROUPS = ("baseline", "candidate")
 SETTINGS = ("settle_s", "sample_count", "interval_s")
 SAMPLER = ("command", "cpu_fields")
 HARDWARE = ("architecture", "cpu_model")
-# The controls fall into four sets. BENCHMARKS.md asks for the same machine, conditions and
+# The controls fall into four sets. The benchmark guide asks for the same machine, conditions and
 # workload on both systems and for live and installed runs to stay apart.
 CONDITIONS = ("gpu", "firmware", "display", "power", "labwc")
 WORKLOAD = ("workload", "fixture_sha256")
@@ -36,7 +36,7 @@ PLATFORM_SOFTWARE = ("kernel", "os")
 CUMULATIVE = check.COUNTERS + ("core_throttle_max_count",)
 OVERHEAD = {"sampler_one_core_pct": "one_core_pct", "sampler_peak_rss_mib": "peak_rss_mib"}
 COMPARED = tuple(name for name in check.METRICS if name not in CUMULATIVE) + tuple(OVERHEAD)
-# BENCHMARKS.md runs five cold boots per configuration and investigates repeatable
+# The benchmark guide runs five cold boots per configuration and investigates repeatable
 # regressions over 5%. Total memory may differ slightly between kernels on one machine.
 TRIALS = 5
 INVESTIGATE = 0.05

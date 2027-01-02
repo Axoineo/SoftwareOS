@@ -38,7 +38,7 @@ TOP = {"schema", "status", "started_utc", "controls", "kernel", "architecture", 
 OVERHEAD = {"elapsed_s", "sampler_cpu_s", "one_core_pct", "peak_rss_mib"}
 STATISTICS = {"count", "mean", "median", "min", "max"}
 
-# The protocol in BENCHMARKS.md settles for 60 seconds and samples 120 one-second intervals.
+# The protocol in the benchmark guide settles for 60 seconds and samples 120 one-second intervals.
 PROTOCOL_SETTLE_S, PROTOCOL_SAMPLES, PROTOCOL_INTERVAL_S = 60, 120, 1
 DEFAULT_LATENESS_S = 0.1
 # time.sleep never returns early, so a sample can precede its deadline only by rounding.
@@ -487,7 +487,7 @@ def main(argv=None):
     parser.add_argument("reports", nargs="+", type=Path, metavar="REPORT",
                         help="report.json written by tools/bench.py")
     parser.add_argument("--protocol", action="store_true",
-                        help="reject runs shorter than the BENCHMARKS.md protocol")
+                        help="reject runs shorter than the protocol of the benchmark guide")
     parser.add_argument("--max-lateness", type=float, default=DEFAULT_LATENESS_S,
                         metavar="SECONDS", help="largest accepted delay after each sampling "
                         f"deadline (default {DEFAULT_LATENESS_S})")

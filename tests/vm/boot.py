@@ -187,7 +187,7 @@ def observe(proc, log, timeout, options=b"", goal=None, fatal=FATAL, *, installe
 
 def run(args):
     if not args.iso:
-        raise ValueError("set ISO and ISO_SHA256 from the builder (see DEVELOPMENT.md)")
+        raise ValueError("set ISO and ISO_SHA256 from the builder (see the development guide in GetSoftwareOS/documentation)")
     iso = Path(args.iso).resolve()
     checksum = verify_iso(iso, args.sha256)
     rom, template = firmware(args.code, args.vars)

@@ -5,7 +5,7 @@ SPDX-License-Identifier: CC-BY-4.0
 
 # Artwork in this repository
 
-Only the files that the image, the tests and the README use are here. An image must build from one checkout without a network. The full set, with the originals, colors and rules, is in [GetSoftwareOS/branding](https://github.com/GetSoftwareOS/branding). Change a picture there first, then copy it here unchanged.
+Only the files that the image and the tests use are here. An image must build from one checkout without a network. The full set, with the originals, colors and rules, is in [GetSoftwareOS/branding](https://github.com/GetSoftwareOS/branding). Change a picture there first, then copy it here unchanged.
 
 | File | Used for |
 | --- | --- |
@@ -13,6 +13,6 @@ Only the files that the image, the tests and the README use are here. An image m
 | `boot/plymouth-S-128.png` | The start picture of a PC whose firmware has no logo |
 | `console/*.pbm` | The logo and signs of the text screens, one file for each size of letters. Their source is `softwareos-console.svg` |
 | `desktop/hicolor/scalable/apps/softwareos.svg` | The icon of a window whose program brings none |
-| `master/SoftwareOS-Full.svg`, `variants/SoftwareOS-Full-DarkBG.svg` | The README on light and dark pages |
+| `variants/SoftwareOS-Full-DarkBG.svg` | The source of the start picture |
 
 The [builder](../../build/image.py) copies the pictures into the image. The [branding policy](../../TRADEMARKS.md) says what you may do with them.
