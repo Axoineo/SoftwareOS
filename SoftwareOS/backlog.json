@@ -219,7 +219,7 @@
     "title": "Implement signed channels",
     "work": "Create release manifest schema, test trust root, signing pipeline, sequence and expiry checks.",
     "acceptance": "Reject expired, replayed, malformed, wrong-architecture and modified artifacts. Rotation passes with test keys.",
-    "status": "todo"
+    "status": "done"
   },
   {
     "id": "R02",

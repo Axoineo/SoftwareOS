@@ -23,6 +23,13 @@ HELPERS = ("flathub.py", "hardware.py", "hardware_console.py", "hardware_summary
 # applications.toml and test data. It is large and written only once to a stick, so it trades size
 # for speed.
 PUBLIC, PRIVATE = "softwareos", "softwareos-hardware-test"
+# An update has to have a higher version, and the version is the day of the packages. Raise this
+# number for another release with the packages of the same day, and go back to 0 with a new day.
+AGAIN = 0
+# The public keys of SoftwareOS's releases, one exported file for each. The update tool looks for
+# them in the second place. The systemd package has keys of other distributions there.
+KEYS = PROFILE / "keys"
+KEYRING = "usr/lib/systemd/import-pubring.pgp"
 COMPRESSION = {PUBLIC: ("-zlzma,109", "-C65536"), PRIVATE: ("-zlz4",)}
 # On the medium. build/worker.sh writes both, and the start file's hook looks for the first one.
 SYSTEM_FILE = "softwareos/system.erofs"
@@ -77,6 +84,15 @@ MASKED_GENERATORS = (
 )
 
 
+def version(day, again=AGAIN):
+    return f"{day:%Y.%m.%d}" + (f".{again}" if again else "")
+
+
+def update_keys(folder=None):
+    """All public keys in one file, as gpg reads them. Without one the system takes no update."""
+    return b"".join(path.read_bytes() for path in sorted((folder or KEYS).glob("*.pgp")))
+
+
 def prepare(tree):
     """Put SoftwareOS's own files into an empty tree. The packages follow in build/worker.sh."""
     # systemd ignores a unit in a *.wants folder that is not a link.
@@ -89,6 +105,9 @@ def prepare(tree):
             (etc / "systemd" / folder / name).symlink_to("/dev/null")
     (etc / "cloud").mkdir(exist_ok=True)
     (etc / "cloud/cloud-init.disabled").touch()
+    if keys := update_keys():
+        (tree / KEYRING).parent.mkdir(parents=True, exist_ok=True)
+        (tree / KEYRING).write_bytes(keys)
 
 
 def start_picture(tree, package):
@@ -227,7 +246,8 @@ def build(lock, *, test_inputs=None):
     name = PUBLIC if test_inputs is None else PRIVATE
     command = ["unshare", "--map-auto", "--map-root-user", "--mount", "--net", "--pid",
                "--fork", "--kill-child", "--uts", "--ipc", "--", "bash",
-               str(ROOT / "build/isolate.sh"), str(int(day.timestamp())), name, *COMPRESSION[name]]
+               str(ROOT / "build/isolate.sh"), str(int(day.timestamp())), version(day), name,
+               *COMPRESSION[name]]
     (folder / "command.txt").write_text(shlex.join(command) + "\n")
     worker = folder / "worker"
     target = folder / "cargo"

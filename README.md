@@ -7,7 +7,7 @@ SPDX-License-Identifier: CC-BY-4.0
 
 An operating system for x86-64 UEFI PCs that gives one application as much of the machine as possible. It starts to a list of your software instead of a desktop. Based on Arch Linux.
 
-**First public ISO · v1.0** `█████████████████░░░░░░░░░` **65%** · 17 of 26 tickets complete
+**First public ISO · v1.0** `██████████████████░░░░░░░░` **69%** · 18 of 26 tickets complete
 
 **In development. There is no public ISO yet.**
 
