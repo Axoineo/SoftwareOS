@@ -1035,10 +1035,9 @@ class Tables(unittest.TestCase):
         self.assertEqual(set(evidence.NATIVE_VENDORS),
                          {d for d, level in hardware.DRIVER_SUPPORT.items() if level == "native"})
 
-    def test_every_reason_is_used_tested_and_documented(self):
+    def test_every_reason_is_used_and_tested(self):
         source = (ROOT / "tools/check_hardware_evidence.py").read_text()
         tests = Path(__file__).read_text()
-        guide = (ROOT / "docs/hardware/evidence-check.md").read_text()
         for code, (kind, requirement, message) in evidence.REASONS.items():
             with self.subTest(code=code):
                 self.assertIn(kind, evidence.KINDS)
@@ -1046,7 +1045,6 @@ class Tables(unittest.TestCase):
                 self.assertTrue(message.isascii() and message.endswith("."))
                 self.assertGreaterEqual(source.count(f'"{code}"'), 2, "never raised")
                 self.assertIn(f'"{code}"', tests.split("class Tables")[0], "never tested")
-                self.assertIn(f"`{code}`", guide, "not documented")
 
 
 if __name__ == "__main__":

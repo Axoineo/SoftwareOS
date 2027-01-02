@@ -30,7 +30,7 @@ DEVICES = {"console", "core", "fd", "full", "null", "ptmx", "pts", "random", "sh
 # the sound service
 OUTSIDE = {"logind": "no", "manager": "no", "outside": "no", "portal": "yes", "sound": "yes"}
 LIBRARIES = [flathub.PLATFORM, f"{flathub.PLATFORM}.GL.default"]
-# The goal of BENCHMARKS.md for the start screen
+# The goal of the benchmark guide for the start screen
 LIMIT_MIB = 200
 
 

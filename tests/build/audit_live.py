@@ -3,7 +3,7 @@
 
 """Check an extracted live root and its start file against the Q02 security policy.
 
-Also requires SoftwareOS's own name everywhere (docs/adr/0012.md). Reads files only.
+Also requires SoftwareOS's own name everywhere (ADR 0012). Reads files only.
 Run by inspect_iso.py in a user namespace that maps the image owners.
 """
 from fnmatch import fnmatch

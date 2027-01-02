@@ -15,7 +15,7 @@ Thank you for helping. Bug reports, tests on real PCs, documentation and code ar
 
 1. For anything larger than a small fix, open an issue first, so that nobody works for nothing.
 2. Fork the repository and make a branch from `main`.
-3. Run `make setup` once, then `make check`. It needs no administrator rights and no virtual machine. The [development guide](DEVELOPMENT.md) lists the tools.
+3. Run `make setup` once, then `make check`. It needs no administrator rights and no virtual machine. The [development guide](https://github.com/GetSoftwareOS/documentation/blob/main/development.md) lists the tools.
 4. Add a test for what you changed.
 5. Open a pull request. Say what changed for the user and which checks you ran. GitHub runs the same checks.
 
@@ -29,9 +29,8 @@ Thank you for helping. Bug reports, tests on real PCs, documentation and code ar
 | `tools/` | Hardware report, software list, benchmarks and checks |
 | `tests/` | All tests. Those in `tests/vm` start a virtual machine |
 | `SoftwareOS/` | The ticket list and the catalog of applications |
-| `docs/` | [Guides and decisions](docs/README.md) |
 
-Logos are in [branding](https://github.com/GetSoftwareOS/branding), and the record of past work is in [worklog](https://github.com/GetSoftwareOS/worklog). You do not need either to contribute here.
+Guides and decisions are in [documentation](https://github.com/GetSoftwareOS/documentation). If your change makes a guide wrong, open a pull request there as well and link the two. Logos are in [branding](https://github.com/GetSoftwareOS/branding), and the record of past work is in [worklog](https://github.com/GetSoftwareOS/worklog). You do not need the last two to contribute here.
 
 ## Licenses
 
@@ -62,4 +61,4 @@ reuse --no-multiprocessing lint
 python3 tools/check_licenses.py
 ```
 
-CI checks file metadata and selected license rules. Reviewers must also verify permission evidence and [release obligations](docs/RELEASING.md).
+CI checks file metadata and selected license rules. Reviewers must also verify permission evidence and [release obligations](https://github.com/GetSoftwareOS/documentation/blob/main/releasing.md).

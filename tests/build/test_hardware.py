@@ -711,13 +711,11 @@ class Categories(Fixture):
         self.assertIn("1 error, 2 warnings · 1 unsupported, 3 missing-evidence",
                       hardware.summary(report)[0])
 
-    def test_codes_have_fixed_severity_and_category_and_are_documented(self):
-        guide = (ROOT / "docs/hardware/report.md").read_text()
+    def test_codes_have_fixed_severity_and_category(self):
         for code, (severity, category) in hardware.CODES.items():
             with self.subTest(code=code):
                 self.assertIn(severity, hardware.SEVERITIES)
                 self.assertIn(category, hardware.CATEGORIES)
-                self.assertIn(f"`{code}`", guide)
         source = (ROOT / "tools/hardware.py").read_text()
         used = set(re.findall(r'add\("([a-z0-9-]+)"', source))
         self.assertEqual(used, set(hardware.CODES))
