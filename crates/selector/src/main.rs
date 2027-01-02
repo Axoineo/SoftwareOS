@@ -6,7 +6,7 @@
 //! application.
 #![forbid(unsafe_code)]
 
-use softwareos_selector::{flathub, logo, secret, sound, terminal};
+use softwareos_selector::{end, flathub, logo, secret, sound, terminal};
 use std::io::{self, IsTerminal};
 use std::path::Path;
 use std::process::{Child, Command, Stdio};
@@ -142,7 +142,12 @@ fn menu(supervisor: &Supervisor, notice: &str, extra: &Extra, size: (usize, usiz
         return page;
     };
     let (detail, next) = if entry.missing.is_empty() {
-        (format!("{} is ready to start.", entry.name), "Start")
+        let text = format!(
+            "{} is ready to start. {} ends it at any time.",
+            entry.name,
+            end::KEYS
+        );
+        (text, "Start")
     } else {
         let detail = format!("Missing packages: {}", entry.missing.join(", "));
         (detail, "Check again")
@@ -231,7 +236,12 @@ fn graphics_check() -> io::Result<String> {
 }
 
 /// Start a confirmed application and return after its end. The session program checks the ID again.
-fn app_session(id: &str, name: &str) -> String {
+fn app_session(raw: &terminal::Raw, store: &Store, id: &str, name: &str) -> String {
+    end::forget(Path::new(end::RUNTIME));
+    if flathub::is_id(id) && store.start(id).terminal {
+        return sound::during(|| shell::program(raw, id, name))
+            .unwrap_or_else(|error| format!("{name} session failed - {error}"));
+    }
     let program = "/usr/bin/softwareos-session";
     match sound::during(|| in_scope(&["--unit=softwareos-app.scope", program, id])) {
         Ok(result) if result.status.success() => last_lines(&result.stdout, 1),
@@ -272,7 +282,8 @@ fn main() -> io::Result<()> {
         }
         if std::mem::take(&mut choose) {
             let first = supervisor.is_empty();
-            let mut start = |app: &flathub::Installed| Ok(app_session(&app.id, &app.name));
+            let mut start =
+                |app: &flathub::Installed| Ok(app_session(&raw, &store, &app.id, &app.name));
             notice = add::run(&mut keys, &mut out, &store, first, &mut start)
                 .unwrap_or_else(|error| format!("Software failed - {error}"));
             keys.forget()?;
@@ -329,7 +340,7 @@ fn main() -> io::Result<()> {
                 continue;
             };
             menu(&supervisor, &notice, &extra, terminal::size()).show(&mut out)?;
-            notice = app_session(&app.id, &app.name);
+            notice = app_session(&raw, &store, &app.id, &app.name);
         }
         keys.forget()?;
         supervisor.reload(|| load(&extra.settings, &store));

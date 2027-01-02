@@ -3,7 +3,7 @@
 
 //! Shared lifecycle for application sessions and the labwc graphics checks.
 
-use super::wayland;
+use super::{end, wayland};
 use std::fs::{self, DirBuilder, File};
 use std::io::{self, BufRead, BufReader, Error, Result};
 use std::os::unix::fs::{DirBuilderExt, FileTypeExt};
@@ -342,6 +342,8 @@ fn others(procs: &Path) -> Result<Vec<String>> {
 pub enum Ending {
     Closed,
     Failed(ExitStatus),
+    /// A person ended it with Ctrl+Alt+Del.
+    Ended,
     CompositorStopped(ExitStatus),
 }
 
@@ -362,6 +364,18 @@ pub struct Report {
 }
 
 impl Report {
+    /// How a program on the console went. Its messages were on the screen.
+    pub fn console(ending: Ending) -> Self {
+        Self {
+            ending,
+            opened: true,
+            software: false,
+            twice: false,
+            last: String::new(),
+            stray: 0,
+        }
+    }
+
     /// Whether it failed before a person could do anything with it
     pub fn never_opened(&self) -> bool {
         !self.opened && matches!(self.ending, Ending::Failed(_))
@@ -387,6 +401,7 @@ impl Report {
                 };
                 format!("{name} {opened}{what}{twice}")
             }
+            Ending::Ended => format!("{name} ended with {}", end::KEYS),
             Ending::CompositorStopped(status) => {
                 format!("{name} ended - compositor stopped {status}")
             }
@@ -394,7 +409,8 @@ impl Report {
         if self.software {
             text += &format!(", {SOFTWARE}");
         }
-        if self.ending != Ending::Closed && !self.last.is_empty() {
+        let fault = !matches!(self.ending, Ending::Closed | Ending::Ended);
+        if fault && !self.last.is_empty() {
             text += &format!(". Last message: {}", self.last);
         }
         text
@@ -460,12 +476,7 @@ fn session_in(
         }
         let (reader, writer) = io::pipe()?;
         let last = last_line(reader);
-        let child = program
-            .env_clear()
-            .env("HOME", home)
-            .env("USER", "live")
-            .env("LOGNAME", "live")
-            .env("XDG_RUNTIME_DIR", &dir)
+        let child = environment(&mut program, &dir, runtime, home)
             .env("WAYLAND_DISPLAY", "wayland-0")
             .env("XDG_SESSION_TYPE", "wayland")
             .env("QT_QPA_PLATFORM", "wayland")
@@ -473,20 +484,6 @@ fn session_in(
             .env("NO_AT_BRIDGE", "1")
             // Electron from before 2026 looks for X11 first without it.
             .env("ELECTRON_OZONE_PLATFORM_HINT", "wayland")
-            .env(
-                "PULSE_SERVER",
-                format!("unix:{}/pulse/native", runtime.display()),
-            )
-            .env("PIPEWIRE_RUNTIME_DIR", runtime)
-            .env("PATH", "/usr/bin")
-            .env("LANG", "C.UTF-8")
-            // No application reaches the bus of the system. This is the bus that a sandbox gets
-            // for itself, and nothing of the system is on it.
-            .env(
-                "DBUS_SYSTEM_BUS_ADDRESS",
-                format!("unix:path={}/bus", dir.display()),
-            )
-            .current_dir(home)
             .stdin(Stdio::null())
             .stdout(writer.try_clone()?)
             .stderr(writer)
@@ -507,7 +504,18 @@ fn session_in(
             if let Some(status) = compositor.0.try_wait()? {
                 app.0.kill()?;
                 app.exit()?;
-                break Ending::CompositorStopped(status);
+                // Only Ctrl+Alt+Del ends labwc without an error.
+                break if status.success() {
+                    Ending::Ended
+                } else {
+                    Ending::CompositorStopped(status)
+                };
+            }
+            // The keys came before labwc had the keyboard.
+            if end::asked(runtime) {
+                app.0.kill()?;
+                app.exit()?;
+                break Ending::Ended;
             }
             std::thread::sleep(Duration::from_millis(100));
         };
@@ -544,6 +552,91 @@ fn session_in(
             Err(Error::other(errors.join(", ")))
         }
     }
+}
+
+/// What every application gets, with a window or on the console
+fn environment<'a>(
+    program: &'a mut Command,
+    dir: &Path,
+    runtime: &Path,
+    home: &Path,
+) -> &'a mut Command {
+    program
+        .env_clear()
+        .env("HOME", home)
+        .env("USER", "live")
+        .env("LOGNAME", "live")
+        .env("XDG_RUNTIME_DIR", dir)
+        .env(
+            "PULSE_SERVER",
+            format!("unix:{}/pulse/native", runtime.display()),
+        )
+        .env("PIPEWIRE_RUNTIME_DIR", runtime)
+        .env("PATH", "/usr/bin")
+        .env("LANG", "C.UTF-8")
+        // No application reaches the bus of the system. This is the bus that a sandbox gets
+        // for itself, and nothing of the system is on it.
+        .env(
+            "DBUS_SYSTEM_BUS_ADDRESS",
+            format!("unix:path={}/bus", dir.display()),
+        )
+        .current_dir(home)
+}
+
+/// Run an application without a window on the terminal of this program.
+pub fn console(runtime: &Path, home: &Path, program: Command) -> Result<Ending> {
+    console_in(&scope_named(APP_SCOPE)?, runtime, home, program)
+}
+
+fn console_in(procs: &Path, runtime: &Path, home: &Path, mut program: Command) -> Result<Ending> {
+    if !others(procs)?.is_empty() {
+        return Err(Error::other("application scope is not empty"));
+    }
+    // The folder stays if this program itself was killed.
+    let dir = runtime.join("softwareos-app-console");
+    if dir.symlink_metadata().is_ok() {
+        fs::remove_dir_all(&dir)?;
+    }
+    DirBuilder::new().mode(0o700).create(&dir)?;
+    let result: Result<Ending> = (|| {
+        let child = environment(&mut program, &dir, runtime, home)
+            .env("XDG_SESSION_TYPE", "tty")
+            .env("TERM", "linux")
+            // `script` starts everything through the shell of the account, and that is the start
+            // screen.
+            .env("SHELL", "/usr/bin/bash")
+            // Otherwise Flatpak writes on the terminal that no menu would show its applications.
+            .env(
+                "XDG_DATA_DIRS",
+                format!(
+                    "{}/.local/share/flatpak/exports/share:/var/lib/flatpak/exports/share:/usr/share",
+                    home.display()
+                ),
+            )
+            .spawn()?;
+        let mut app = Owned(child);
+        loop {
+            if let Some(status) = app.0.try_wait()? {
+                return Ok(if status.success() {
+                    Ending::Closed
+                } else {
+                    Ending::Failed(status)
+                });
+            }
+            if end::asked(runtime) {
+                app.0.kill()?;
+                app.exit()?;
+                return Ok(Ending::Ended);
+            }
+            std::thread::sleep(Duration::from_millis(100));
+        }
+    })();
+    let helpers = stop_helpers(procs);
+    let removed = fs::remove_dir_all(&dir);
+    let ending = result?;
+    helpers?;
+    removed?;
+    Ok(ending)
 }
 
 fn stop_helpers(procs: &Path) -> Result<usize> {
@@ -682,7 +775,7 @@ mod tests {
         let mut cmd = Command::new("/usr/bin/python3");
         cmd.env_clear().args([
             "-c",
-            "import socket, sys, time\ns = socket.socket(socket.AF_UNIX)\ns.bind('wayland-0')\ntime.sleep(float(sys.argv[1]))",
+            "import socket, sys, time\ns = socket.socket(socket.AF_UNIX)\ns.bind('wayland-0')\ntime.sleep(float(sys.argv[1]))\nsys.exit(sys.argv[2] == 'crash')",
             seconds,
         ]);
         cmd
@@ -810,16 +903,62 @@ time.sleep(60)",
     #[test]
     fn a_compositor_crash_ends_the_application() -> Result<()> {
         let (base, procs) = sandbox("compositor")?;
-        let report = session_in(
-            &procs,
-            &base,
-            &base,
-            &base,
-            fake_compositor("0.5"),
-            program("exec sleep 60"),
-        )?;
-        assert!(matches!(report.ending, Ending::CompositorStopped(status) if status.success()));
+        let mut crash = fake_compositor("0.5");
+        crash.arg("crash");
+        let report = session_in(&procs, &base, &base, &base, crash, program("exec sleep 60"))?;
+        assert!(matches!(report.ending, Ending::CompositorStopped(status) if !status.success()));
         assert!(!report.never_opened());
+        fs::remove_dir_all(base)
+    }
+
+    #[test]
+    fn a_person_ends_an_application_that_never_opened_a_window() -> Result<()> {
+        // labwc ends without an error, or the keys came before it had the keyboard.
+        for (name, seconds, early) in [("end-labwc", "0.5", false), ("end-early", "60", true)] {
+            let (base, procs) = sandbox(name)?;
+            let runtime = base.join("runtime");
+            DirBuilder::new().create(&runtime)?;
+            if early {
+                fs::write(runtime.join("softwareos-end"), "")?;
+                assert!(end::asked(&runtime));
+            }
+            let started = Instant::now();
+            let report = session_in(
+                &procs,
+                &base,
+                &runtime,
+                &base,
+                fake_compositor(seconds),
+                program("echo noise; trap '' TERM INT HUP; while :; do sleep 1; done"),
+            )?;
+            assert_eq!(report.ending, Ending::Ended);
+            assert!(started.elapsed() < Duration::from_secs(10));
+            assert!(!report.never_opened(), "it must not start a second time");
+            assert_eq!(report.describe("Vim"), "Vim ended with Ctrl+Alt+Del");
+            end::forget(&runtime);
+            assert!(!end::asked(&runtime));
+            assert_eq!(fs::read_dir(&runtime)?.count(), 0);
+            fs::remove_dir_all(base)?;
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn a_program_on_the_console_ends_by_itself_or_with_the_keys() -> Result<()> {
+        let (base, procs) = sandbox("console")?;
+        let run = |script: &str| console_in(&procs, &base, &base, program(script));
+        // What a killed session has left behind is replaced, and nothing stays afterwards.
+        let old = base.join("softwareos-app-console/old");
+        fs::create_dir_all(&old)?;
+        let check = r#"test -z "$SECRET$WAYLAND_DISPLAY" && test "$TERM" = linux && test ! -e "$XDG_RUNTIME_DIR/old" && test "$PWD" = "$HOME""#;
+        assert_eq!(run(check)?, Ending::Closed);
+        assert!(matches!(run("exit 3")?, Ending::Failed(status) if status.code() == Some(3)));
+        fs::write(base.join("softwareos-end"), "")?;
+        let started = Instant::now();
+        let hangs = "trap '' TERM INT HUP; while :; do sleep 1; done";
+        assert_eq!(run(hangs)?, Ending::Ended);
+        assert!(started.elapsed() < Duration::from_secs(10));
+        assert!(!base.join("softwareos-app-console").exists());
         fs::remove_dir_all(base)
     }
 

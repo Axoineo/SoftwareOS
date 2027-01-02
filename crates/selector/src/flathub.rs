@@ -120,6 +120,8 @@ pub struct Start {
     /// The program in its sandbox, as an option of `flatpak run`
     pub command: Option<String>,
     pub words: Vec<String>,
+    /// It has no window and needs a terminal, such as Vim.
+    pub terminal: bool,
 }
 
 /// The words of a line in a desktop file. Quotes hold a word with spaces together.
@@ -152,7 +154,17 @@ fn read_start(text: &str, id: &str) -> Start {
     // Places for files that a person opens, such as "@@u %U @@"
     let is_place = |word: &str| word.starts_with("@@") || word.len() == 2 && word.starts_with('%');
     let words = all.filter(|word| !is_place(word));
+    // Other parts of the file describe more ways to start it, such as a new window.
+    let mut main = (text.lines().map(str::trim))
+        .skip_while(|line| *line != "[Desktop Entry]")
+        .skip(1)
+        .take_while(|line| !line.starts_with('['));
+    let terminal = main.any(|line| {
+        line.split_once('=')
+            .is_some_and(|(key, value)| key.trim() == "Terminal" && value.trim() == "true")
+    });
     Start {
+        terminal,
         command,
         words: words.map(|word| word.replace("%%", "%")).collect(),
     }
@@ -391,6 +403,7 @@ mod tests {
         let start = |command: &str, words: &[&str]| Start {
             command: Some(format!("--command={command}")),
             words: words.iter().map(|word| word.to_string()).collect(),
+            terminal: false,
         };
         let line = "Exec=/usr/bin/flatpak run --branch=stable --arch=x86_64 --command=mpv \
             --file-forwarding io.mpv.Mpv --player-operation-mode=pseudo-gui -- @@u %U @@";
@@ -406,6 +419,23 @@ mod tests {
         );
         for nothing in ["", "Name=mpv", "Exec=/usr/bin/other --command-line --all"] {
             assert_eq!(read(nothing), Start::default(), "{nothing}");
+        }
+    }
+
+    #[test]
+    fn a_desktop_file_says_whether_its_program_needs_a_terminal() {
+        let read = |text: &str| read_start(text, "org.vim.Vim").terminal;
+        let exec = "Exec=/usr/bin/flatpak run --command=vim org.vim.Vim";
+        assert!(read(&format!("[Desktop Entry]\n{exec}\nTerminal=true\n")));
+        assert!(read("# Vim\n\n[Desktop Entry]\nTerminal = true \n"));
+        for no in [
+            "",
+            "Terminal=true",
+            "[Desktop Entry]\nTerminal=false",
+            "[Desktop Entry]\nX-Terminal=true\nName=Terminal=true",
+            "[Desktop Entry]\nName=Vim\n[Desktop Action shell]\nTerminal=true",
+        ] {
+            assert!(!read(no), "{no}");
         }
     }
 

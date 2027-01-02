@@ -7,6 +7,7 @@ SPDX-License-Identifier: CC-BY-4.0
 
 ## Unreleased
 
+- Added a way out of every application. Ctrl+Alt+Del ends what is open, also without a window or when it hangs, and leads back to the start screen. On the console these keys restarted the PC before, without a question and also during an installation. Programs for a terminal, such as Vim, now open on the console instead of a black screen.
 - Moved the project to the GetSoftwareOS organization. The full artwork has a [repository of its own](https://github.com/GetSoftwareOS/branding), and only the pictures that the image and the tests use are still here. The progress record and the handoffs are in [worklog](https://github.com/GetSoftwareOS/worklog), and the guides and decisions in [documentation](https://github.com/GetSoftwareOS/documentation).
 - Added software from Flathub. The first start connects, lists what can run, and installs one primary application and any others. The image itself no longer contains an application. Each application runs in a sandbox with five folders of the user and no way to the system's services.
 - Added a network page for a cable and for Wi-Fi. Nothing connects before a person asks, and nothing accepts connections.

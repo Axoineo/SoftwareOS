@@ -337,6 +337,12 @@ class Guest:
         for key in keys:
             press(self.monitor, key)
 
+    def end(self, pause=0.3):
+        """Press Ctrl+Alt+Del."""
+        keys = [{"type": "qcode", "data": name} for name in ("ctrl", "alt", "delete")]
+        selector.request(self.monitor, "send-key", keys=keys, **{"hold-time": 40})
+        time.sleep(pause)
+
     def type(self, text):
         type_text(self.monitor, text)
 

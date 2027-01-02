@@ -63,8 +63,16 @@ APPLICATIONS = (
     ("Book", "3.0.1", 16, "wayland;fallback-x11;", "Read and write"),
     ("Chess", "12", 4, "wayland;", "Play chess"),
     ("Draw", "0.9", 2, "wayland;x11;pulseaudio;", "Draw lines"),
+    ("Edit", "9", 1, "wayland;", "Edit text in a terminal"),
+    ("Hang", "1", 1, "wayland;", "Never opens a window"),
     ("Old", "2", 1, "x11;", "An old tool"),
 )
+# What the desktop files of some of them say. The others have none.
+DESKTOP = {"Edit": "Exec=app edit %F\nTerminal=true", "Hang": "Exec=app hang\nTerminal=false",
+           "Vim": "Exec=vim %F\nTerminal=true"}
+# This computer's own Vim, for the test that asks for it. Like Flathub's, its description does not
+# say that it needs a terminal.
+VIM = ("Vim", "9.2", 1, "wayland;x11;", "Edit text with the real Vim")
 
 
 def ident(name):
@@ -82,8 +90,9 @@ def component(name, version, summary):
 class Copy:
     """The files of the server, and what a guest needs to trust them"""
 
-    def __init__(self, folder):
+    def __init__(self, folder, vim=False):
         self.folder = folder
+        self.applications = (*APPLICATIONS, VIM) if vim else APPLICATIONS
         self.root = folder / "server"
         self.repository = self.root / "repo"
         self.root.mkdir(parents=True)
@@ -110,13 +119,13 @@ class Copy:
         self.run("cc", "-static", "-O2", "-o", program, Path(__file__).with_name("software_app.c"))
         self.export(PLATFORM, LIBRARY, 12, "1", "--runtime")
         self.export(f"{PLATFORM}.GL.default", DRIVERS, 4, "1", "--runtime")
-        for name, _, size, sockets, _ in APPLICATIONS:
+        for name, _, size, sockets, _ in self.applications:
             text = APPLICATION.format(ident=ident(name), platform=PLATFORM, sockets=sockets)
             self.export(ident(name), text, size, "stable", program=program)
         self.run("flatpak", "build-update-repo", "--generate-static-deltas", *self.signature(),
                  self.repository)
         parts = "".join(component(name, version, summary)
-                        for name, version, _, _, summary in APPLICATIONS)
+                        for name, version, _, _, summary in self.applications)
         descriptions = self.repository / "appstream/x86_64/appstream.xml.gz"
         descriptions.parent.mkdir(parents=True)
         descriptions.write_bytes(gzip.compress(
@@ -136,11 +145,38 @@ class Copy:
         if program:
             shutil.copy(program, files / "bin/app")
             (folder / "export").mkdir()
+            short = name.rsplit(".", 1)[1]
+            if short == VIM[0]:
+                self.vim(files)
+            if text := DESKTOP.get(short):
+                entries = folder / "export/share/applications"
+                entries.mkdir(parents=True)
+                (entries / f"{name}.desktop").write_text(
+                    f"[Desktop Entry]\nType=Application\nName={short}\n{text}\n")
         else:
             (files / "lib/gl").mkdir(parents=True)
             options = (*options, "--files=files")
         self.run("flatpak", "build-export", "--disable-sandbox", *options, *self.signature(),
                  self.repository, folder, branch)
+
+    def vim(self, files):
+        """Put this computer's Vim with its libraries into an application."""
+        source = Path(shutil.which("vim")).resolve()
+        found = self.run("ldd", source).decode()
+        libraries = [Path(word) for word in found.split() if word.startswith("/")]
+        (files / "lib").mkdir(exist_ok=True)
+        for library in libraries:
+            shutil.copy(library.resolve(), files / "lib" / library.name)
+        shutil.copy(source, files / "bin/vim.real")
+        loader = next(library.name for library in libraries if library.name.startswith("ld-linux"))
+        # The library of the copy has no shell, so a small program starts it, see software_app.c.
+        (files / "bin/vim").symlink_to("app")
+        (files / "lib/loader").symlink_to(loader)
+        runtime = next(Path("/usr/share/vim").glob("vim[0-9]*"))
+        for name in ("autoload", "syntax"):
+            shutil.copytree(runtime / name, files / "share/vim" / name)
+        for name in ("defaults.vim", "filetype.vim"):
+            shutil.copy(runtime / name, files / "share/vim")
 
     def certificates(self):
         """An authority for this run alone, and a certificate for Flathub's name."""

@@ -66,7 +66,9 @@ def look():
         "lost": lost(),
         # The start screen asks for it only while it is installed.
         "primary": next((name for name in software if primary.read_text() == name), ""),
-        "documents": {path.name: path.read_text() for path in documents.iterdir()},
+        # Vim keeps a copy of its own there that is no text.
+        "documents": {path.name: path.read_text(errors="replace")
+                      for path in documents.iterdir()},
         "scopes": sorted(path.name for path in slices.rglob("*.scope")
                          if path.name.startswith(("app-", "softwareos-"))),
     }
@@ -82,6 +84,12 @@ def fill(megabytes):
 def answer(command, *words):
     if command == "volume":
         return {"volume": volume()}
+    if command == "uptime":
+        # A restart would begin again, and a unit that failed would stay in this list.
+        return {"boot": Path("/proc/sys/kernel/random/boot_id").read_text().strip(),
+                "failed": output("systemctl", "--failed", "--plain", "--no-legend").split("\n")[0],
+                "jobs": output("systemctl", "list-jobs", "--plain", "--no-legend").strip(),
+                "runtime": names(Path("/run/user/1000"), "softwareos-*")}
     if command == "fill":
         fill(*words)
     elif command == "empty":

@@ -137,7 +137,7 @@ fn console_shows_versions_missing_dependencies_and_keys() {
         " 4.5",
         "\nViewer",
         "Missing",
-        "Editor is ready to start.",
+        "Editor is ready to start. Ctrl+Alt+Del ends it at any time.",
         "\u{2191} \u{2193} Move",
         "Enter Start",
         "R Reload",

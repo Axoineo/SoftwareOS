@@ -5,13 +5,17 @@
 //! is an ID. For software of the image it is a name from the catalog, and the program comes from
 //! the compiled registry after the installed catalog and package ownership checks pass again.
 //! For software from Flathub it has the form org.gimp.GIMP, and Flatpak starts it in its sandbox.
+//! A program without a window, such as Vim, gets the terminal of this program instead of labwc.
 #![forbid(unsafe_code)]
 
-use softwareos_selector::{flathub, graphics};
+use graphics::Ending;
+use softwareos_selector::{end, flathub, graphics};
+use std::ffi::OsStr;
 use std::fs;
 use std::io::{Error, Result};
+use std::os::unix::process::ExitStatusExt;
 use std::path::Path;
-use std::process::Command;
+use std::process::{Command, exit};
 
 const HOME: &str = "/home/live";
 
@@ -67,6 +71,37 @@ fn title_bar(home: &Path, id: &str) -> Result<()> {
     fs::write(settings.join("settings.ini"), TITLE_BAR)
 }
 
+/// Write words so that a shell takes each of them as it is. An application's desktop file can
+/// hold anything, and the shell is outside the sandbox.
+fn quoted<'a>(words: impl Iterator<Item = &'a OsStr>) -> Result<String> {
+    let words = words.map(|word| {
+        let word = word.to_str().filter(|word| !word.contains('\0'));
+        word.map(|word| format!("'{}'", word.replace('\'', r"'\''")))
+    });
+    let words: Option<Vec<_>> = words.collect();
+    Ok(words
+        .ok_or_else(|| Error::other("unreadable desktop file"))?
+        .join(" "))
+}
+
+/// The same for a program without a window. `script` gives it a terminal of its own, in which
+/// nothing reaches the start screen. Flatpak has to be the first program there. Otherwise it goes
+/// into the background, where the kernel stops every program that wants the keyboard.
+fn on_console(id: &str, start: &flathub::Start) -> Result<Command> {
+    let inner = sandbox(id, start, false);
+    let (bus, flatpak): (Vec<_>, Vec<_>) = (
+        inner.get_args().take(2).collect(),
+        inner.get_args().skip(2).collect(),
+    );
+    let mut command = Command::new("/usr/bin/dbus-run-session");
+    command
+        .args(bus)
+        .args(["/usr/bin/script", "--quiet", "--return", "--command"])
+        .arg(format!("exec {}", quoted(flatpak.into_iter())?))
+        .arg("/dev/null");
+    Ok(command)
+}
+
 /// Start an installed application with a message bus of its own.
 fn sandbox(id: &str, start: &flathub::Start, graphics_card: bool) -> Command {
     let mut command = Command::new("/usr/bin/dbus-run-session");
@@ -93,6 +128,16 @@ fn sandbox(id: &str, start: &flathub::Start, graphics_card: bool) -> Command {
         .arg(id)
         .args(&start.words);
     command
+}
+
+/// An installed application from Flathub that needs a terminal
+fn console(id: &str) -> Result<Option<Command>> {
+    let store = flathub::Store::new(Path::new(HOME));
+    if !flathub::is_id(id) || !store.installed()?.iter().any(|app| app.id == id) {
+        return Ok(None);
+    }
+    let start = store.start(id);
+    start.terminal.then(|| on_console(id, &start)).transpose()
 }
 
 /// The name of an application, its program and another way to start it if this one fails
@@ -128,10 +173,21 @@ fn main() -> Result<()> {
     };
     let session =
         std::env::var_os("XDG_SESSION_ID").ok_or_else(|| Error::other("missing logind session"))?;
+    let (runtime, home) = (Path::new(end::RUNTIME), Path::new(HOME));
+    if let Some(program) = console(&id)? {
+        // The start screen knows the name and says how it went.
+        exit(match graphics::console(runtime, home, program)? {
+            Ending::Failed(status) => {
+                let signal = status.signal().map(|signal| 128 + signal);
+                status.code().or(signal).unwrap_or(1)
+            }
+            _ => 0,
+        });
+    }
     let (name, program, other) = application(&id)?;
     let start = |program| {
         let labwc = graphics::live_compositor(&session);
-        graphics::session(Path::new("/run/user/1000"), Path::new(HOME), labwc, program)
+        graphics::session(runtime, home, labwc, program)
     };
     let mut report = start(program)?;
     if let Some(other) = other.filter(|_| report.never_opened()) {
@@ -151,6 +207,58 @@ fn main() -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_shell_passes_on_the_words_of_a_desktop_file_and_runs_none() {
+        let odd = [
+            "a b",
+            "",
+            "it's",
+            "$(id)",
+            "`id`",
+            "; id",
+            "\\",
+            "'",
+            "*",
+            "\"$HOME\"",
+            "-x\ny",
+            "ä",
+        ];
+        let words = ["/usr/bin/printf", "%s|"].into_iter().chain(odd);
+        let text = quoted(words.map(OsStr::new)).unwrap();
+        let shown = Command::new("/usr/bin/bash")
+            .args(["-c", &format!("exec {text}")])
+            .output()
+            .unwrap();
+        assert_eq!(
+            String::from_utf8(shown.stdout).unwrap(),
+            odd.map(|word| format!("{word}|")).concat()
+        );
+        assert!(quoted([OsStr::new("a\0b")].into_iter()).is_err());
+    }
+
+    #[test]
+    fn a_program_on_the_console_keeps_its_bus_and_its_sandbox() {
+        let start = flathub::Start {
+            command: Some("--command=vim".into()),
+            words: vec!["a b".into()],
+            terminal: true,
+        };
+        let command = on_console("org.vim.Vim", &start).unwrap();
+        let args: Vec<_> = command
+            .get_args()
+            .map(|arg| arg.to_str().unwrap())
+            .collect();
+        assert_eq!(command.get_program(), "/usr/bin/dbus-run-session");
+        assert_eq!(&args[..3], [BUS, "--", "/usr/bin/script"]);
+        let line = args[6];
+        assert!(line.starts_with("exec '/usr/bin/flatpak' '--user' 'run' "));
+        assert!(line.ends_with(" '--command=vim' 'org.vim.Vim' 'a b'"));
+        for option in REFUSED.iter().chain(&FOLDERS).chain(&["--nodevice=dri"]) {
+            assert!(line.contains(&format!("'{option}'")), "{option}");
+        }
+        assert_eq!(args[7..], ["/dev/null"]);
+    }
 
     #[test]
     fn the_title_bar_is_set_once_before_the_first_start() {

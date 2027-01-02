@@ -1,18 +1,26 @@
 // SPDX-FileCopyrightText: Copyright © 2026 Axoineo
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! The terminal. The console is one already, so a shell runs right on it, below the bar with the
-//! logo. No compositor and no window is needed.
+//! The terminal, and applications that need one. The console is one already, so a shell runs right
+//! on it, below the bar with the logo. No compositor and no window is needed.
 //!
 //! `script` hands the shell a terminal of its own that is as high as the space below the bar.
-//! Nothing in the shell reaches the settings or the keys of the start screen that way.
+//! Nothing in the shell reaches the settings or the keys of the start screen that way. The session
+//! program does the same for an application.
 
-use super::scope;
 use super::terminal::{Page, Raw, size};
+use super::{live_session, scope};
+use softwareos_selector::end;
+use softwareos_selector::graphics::{APP_SCOPE, Ending, Report};
 use std::io::{self, Write};
-use std::process::{Command, Stdio};
+use std::path::Path;
+use std::process::{Command, ExitStatus, Stdio};
+use std::thread::sleep;
+use std::time::{Duration, Instant};
 
 const UNIT: &str = "softwareos-terminal.scope";
+/// The session program needs less than this to end an application.
+const PATIENCE: Duration = Duration::from_secs(5);
 /// The settings of the shell. They draw the bar again before each command.
 const SHELL: &str = "exec /usr/bin/bash --rcfile /usr/share/softwareos/terminal.bash -i";
 
@@ -29,13 +37,50 @@ fn bar(size: (usize, usize)) -> (String, usize) {
     (text, (last + 1).saturating_sub(first))
 }
 
+/// Wait for a program that has the console. Ctrl+Alt+Del ends its scope, and nothing that it has
+/// left in the background stays. Returns whether the keys have ended it.
+fn wait(mut command: Command, unit: &str) -> io::Result<(ExitStatus, bool)> {
+    let runtime = Path::new(end::RUNTIME);
+    let mut child = command.spawn()?;
+    let mut asked = None;
+    let status = loop {
+        if let Some(status) = child.try_wait()? {
+            break status;
+        }
+        if asked.is_none() && end::asked(runtime) {
+            asked = Some(Instant::now());
+        }
+        // The session program ends an application itself and cleans up. This is for the rest.
+        if asked.is_some_and(|since| since.elapsed() > PATIENCE || unit == UNIT) {
+            stop(unit);
+        }
+        sleep(Duration::from_millis(50));
+    };
+    stop(unit);
+    Ok((status, end::asked(runtime)))
+}
+
+fn stop(unit: &str) {
+    let _ = Command::new("/usr/bin/systemctl")
+        .args(["--user", "--no-warn", "stop", unit])
+        .stdin(Stdio::null())
+        .output();
+}
+
 /// Run the shell until the person leaves it. Returns what to say on the start screen.
 pub fn run(raw: &Raw, out: &mut impl Write) -> io::Result<String> {
+    end::forget(Path::new(end::RUNTIME));
     let (bar, rows) = bar(size());
     write!(out, "\x1b[0m\x1b[2J{bar}\x1b[H")?;
     out.flush()?;
-    let ended = raw.lend(|| {
-        scope(&[&format!("--unit={UNIT}"), "--property=TimeoutStopSec=2s"])
+    let (status, ended) = raw.lend(|| {
+        let mut shell = scope(&[
+            &format!("--unit={UNIT}"),
+            "--property=TimeoutStopSec=2s",
+            // An interactive shell ignores the usual signal.
+            "--property=SendSIGHUP=yes",
+        ]);
+        shell
             .args([
                 "/usr/bin/script",
                 "--quiet",
@@ -46,19 +91,39 @@ pub fn run(raw: &Raw, out: &mut impl Write) -> io::Result<String> {
             // The shell of the account is the start screen.
             .env("SHELL", "/usr/bin/bash")
             .env("SOFTWAREOS_BAR", bar)
-            .env("SOFTWAREOS_ROWS", rows.to_string())
-            .status()
-    });
-    // What the shell has left in the background ends with it.
-    let _ = Command::new("/usr/bin/systemctl")
-        .args(["--user", "--no-warn", "stop", UNIT])
-        .stdin(Stdio::null())
-        .output();
-    let status = ended??;
+            .env("SOFTWAREOS_ROWS", rows.to_string());
+        wait(shell, UNIT)
+    })??;
     Ok(match status.success() {
+        _ if ended => format!("Terminal ended with {}", end::KEYS),
         true => "Terminal closed".into(),
         false => format!("Terminal failed - {status}"),
     })
+}
+
+/// Run an application without a window, such as Vim. It gets the whole console, because a program
+/// like that draws on every row. Returns what to say on the start screen.
+pub fn program(raw: &Raw, id: &str, name: &str) -> io::Result<String> {
+    live_session()?;
+    print!(
+        "\x1b[0m\x1b[2J\x1b[H\x1b[?25hStarting {name}. {} ends it at any time.\r\n",
+        end::KEYS
+    );
+    io::stdout().flush()?;
+    let (status, ended) = raw.lend(|| {
+        let mut session = scope(&[
+            &format!("--unit={APP_SCOPE}"),
+            "--property=TimeoutStopSec=2s",
+        ]);
+        session.args(["/usr/bin/softwareos-session", id]);
+        wait(session, APP_SCOPE)
+    })??;
+    let ending = match status.success() {
+        _ if ended => Ending::Ended,
+        true => Ending::Closed,
+        false => Ending::Failed(status),
+    };
+    Ok(Report::console(ending).describe(name))
 }
 
 #[cfg(test)]

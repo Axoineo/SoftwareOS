@@ -26,6 +26,11 @@ SPDX-License-Identifier: GPL-3.0-or-later
     <keybind key="XF86AudioMute">
       <action name="Execute" command="wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"/>
     </keybind>
+    <!-- Ends the session, so also an application without a window or one that hangs. Nothing may
+         take these keys away. -->
+    <keybind key="C-A-Delete" overrideInhibition="yes" allowWhenLocked="yes">
+      <action name="Exit"/>
+    </keybind>
     <keybind key="A-F4"><action name="Close" /></keybind>
     <keybind key="A-Tab"><action name="NextWindow" /></keybind>
     <keybind key="A-S-Tab"><action name="PreviousWindow" /></keybind>

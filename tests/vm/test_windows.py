@@ -57,7 +57,7 @@ class WindowRules(unittest.TestCase):
         keys = {bind.get("key"): [action.get("name") for action in bind]
                 for bind in self.config.iter("keybind")
                 if not bind.get("key").startswith("XF86Audio")}
-        self.assertEqual(keys, {"A-F4": ["Close"], "A-Tab": ["NextWindow"],
+        self.assertEqual(keys, {"C-A-Delete": ["Exit"], "A-F4": ["Close"], "A-Tab": ["NextWindow"],
                                 "A-S-Tab": ["PreviousWindow"]})
 
     def test_volume_keys_work_and_no_other_program_starts(self):
@@ -70,8 +70,13 @@ class WindowRules(unittest.TestCase):
             ("XF86AudioMute", f"wpctl set-mute {output} toggle")])
         self.assertEqual(len(self.config.findall(".//action[@name='Execute']")), len(started))
 
-    def test_nothing_ends_the_session(self):
+    def test_only_three_keys_end_the_session(self):
         self.assertIsNone(self.config.find(".//default"), "labwc's defaults open menus")
+        end, = (bind for bind in self.config.iter("keybind") if bind.find("action[@name='Exit']") is not None)
+        # An application cannot keep them for itself, and it cannot lock the screen against them.
+        self.assertEqual(end.attrib, {"key": "C-A-Delete", "overrideInhibition": "yes",
+                                      "allowWhenLocked": "yes"})
+        end.clear()
         used = {action.get("name") for action in self.config.iter("action")}
         self.assertLessEqual(used, {"Close", "Execute", "Focus", "Move", "NextWindow",
                                     "PreviousWindow", "Raise", "Resize", "ToggleMaximize"})

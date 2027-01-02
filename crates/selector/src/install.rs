@@ -237,7 +237,7 @@ impl Screen {
         } else if self.can_repeat() {
             "Not everything could be installed."
         } else if self.active().is_none() {
-            "Everything is done."
+            "Everything is done. Ctrl+Alt+Del ends an open application at any time."
         } else {
             ""
         });

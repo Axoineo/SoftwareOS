@@ -1,0 +1,9 @@
+# SPDX-FileCopyrightText: Copyright © 2027 Axoineo
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+# The keys end what is open. systemd's own unit of this name restarts the PC without a question,
+# also in the middle of an installation.
+[Unit]
+Description=Ctrl+Alt+Del
+DefaultDependencies=no
+Wants=softwareos-end.service

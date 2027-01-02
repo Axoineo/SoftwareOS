@@ -1,0 +1,20 @@
+# SPDX-FileCopyrightText: Copyright © 2027 Axoineo
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+# Leave a note for the start screen, see crates/selector/src/end.rs. Before the login the folder
+# does not exist, and nothing is open that could end.
+[Unit]
+Description=End the open application
+DefaultDependencies=no
+CollectMode=inactive-or-failed
+# Whoever presses the keys many times must not lock them.
+StartLimitIntervalSec=0
+
+[Service]
+Type=oneshot
+User=live
+ExecStart=-/usr/bin/touch /run/user/1000/softwareos-end
+TimeoutStartSec=5
+CapabilityBoundingSet=
+NoNewPrivileges=yes
+SystemCallArchitectures=native
