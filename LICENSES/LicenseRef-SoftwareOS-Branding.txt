@@ -5,7 +5,7 @@ accurate attribution, identification, commentary and documentation, and
 including and redistributing it in authentic, unchanged official SoftwareOS
 releases. Proportional resizing and format conversion are permitted.
 Credit SoftwareOS and Axoineo, retain applicable notices and identify the
-project source at https://github.com/Axoineo/SoftwareOS.
+project source at https://github.com/GetSoftwareOS/SoftwareOS.
 
 Other rights are reserved. No endorsement or exclusive trademark rights
 are granted. Earlier licenses and rights provided by law remain unaffected.

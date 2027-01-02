@@ -7,7 +7,7 @@ SPDX-License-Identifier: CC-BY-4.0
 
 **24 December 2026** · Opus on `i02/installed-settings` from `62e2243`, in the worktree `/home/alice/softwareos-opus-i02-settings`. A gap found after the standing Opus list, claimed on the coordination board. I02 compares the installed and live systems. `i02/inventory-compare` covers the packages. Nothing listed which live settings an installed disk keeps or loses.
 
-[The settings page](https://github.com/Axoineo/SoftwareOS/blob/5357657271f8ee53155e0596648dd6e188cf33e9/docs/installation/live-settings.md) lists every live file and every change `configure()` makes, for the D03 login disk and the D01 storage check disk. [The test](https://github.com/Axoineo/SoftwareOS/blob/5357657271f8ee53155e0596648dd6e188cf33e9/tests/build/test_installed_settings.py) checks both tables against the real builder code.
+[The settings page](https://github.com/GetSoftwareOS/SoftwareOS/blob/5357657271f8ee53155e0596648dd6e188cf33e9/docs/installation/live-settings.md) lists every live file and every change `configure()` makes, for the D03 login disk and the D01 storage check disk. [The test](https://github.com/GetSoftwareOS/SoftwareOS/blob/5357657271f8ee53155e0596648dd6e188cf33e9/tests/build/test_installed_settings.py) checks both tables against the real builder code.
 
 Changed paths: `docs/installation/live-settings.md`, `tests/build/test_installed_settings.py`, this handoff and a new section at the end of PROGRESS.md. The builder, both profiles, lock, README, backlog and Makefile are unchanged.
 

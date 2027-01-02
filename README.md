@@ -63,12 +63,13 @@ Use `make check-plan` for the Python checks alone and `make help` to see which c
 - [Architecture](ARCHITECTURE.md) and [engineering decisions](docs/adr/0001.md)
 - [Roadmap](ROADMAP.md), [current progress](PROGRESS.md) and [changelog](CHANGELOG.md)
 - [Development](DEVELOPMENT.md), [contributing](CONTRIBUTING.md) and [security](SECURITY.md)
+- [Repositories of the organization](docs/adr/0018.md)
 - [Benchmark methodology](BENCHMARKS.md) and [Telegram community](https://t.me/software0S)
 
 ## License
 
 SoftwareOS first-party code, scripts, tests and configuration are free software under the [GNU GPL version 3 or later](LICENSE), without warranty. Project documentation, including the roadmap and planning notes, uses [CC BY 4.0](LICENSES/CC-BY-4.0.txt). Embedded code and scripts use GPL-3.0-or-later. Credit the named creators, link to the source and license and indicate changes when sharing adapted documentation.
 
-The [logo guide](assets/branding/README.md) lists the artwork and formats. The [branding policy](TRADEMARKS.md) covers the name and logos. [Third-party components](THIRD_PARTY_LICENSES.md) retain their own terms. See the [licensing audit](docs/LICENSING.md) for prior permissions.
+The [branding repository](https://github.com/GetSoftwareOS/branding) has the logo in all formats. The [branding policy](TRADEMARKS.md) covers the name and logos. [Third-party components](THIRD_PARTY_LICENSES.md) retain their own terms. See the [licensing audit](docs/LICENSING.md) for prior permissions.
 
 Read the [contribution rules](CONTRIBUTING.md) before submitting files and the [source distribution checklist](docs/RELEASING.md) before distributing images.

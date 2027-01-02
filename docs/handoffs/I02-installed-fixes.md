@@ -31,7 +31,7 @@ Changed paths: `build/installed.py`, `profiles/installed/mkinitcpio.conf`, `prof
 1. **No console on the command line.** The kernel's default console is the screen. The guest runners still need a log, so they add `console=ttyS0,115200n8` for one boot through the virtual firmware. systemd's UEFI stub accepts that only while Secure Boot is off. A test with Secure Boot on will need another way.
 2. **`quiet` with `systemd.show_status=error`.** A good start keeps the firmware's picture until the login prompt. Every failed service is named. On a slow PC nothing else shows progress.
 3. **15 seconds before the restart.** After a panic the reason can be read or photographed. `drm.panic_screen=user` shows plain text. The kernel's default here is a QR code that leads to an Arch Linux website.
-4. **Repairs without questions.** `e2fsck -p` repairs only what is safe to repair alone. If more is needed, the start ends at the restart prompt, and the disk needs an [offline repair](https://github.com/Axoineo/SoftwareOS/blob/5357657271f8ee53155e0596648dd6e188cf33e9/docs/installation/deployment-record.md#recovery-steps). Mounting a damaged home anyway would risk more files.
+4. **Repairs without questions.** `e2fsck -p` repairs only what is safe to repair alone. If more is needed, the start ends at the restart prompt, and the disk needs an [offline repair](https://github.com/GetSoftwareOS/SoftwareOS/blob/5357657271f8ee53155e0596648dd6e188cf33e9/docs/installation/deployment-record.md#recovery-steps). Mounting a damaged home anyway would risk more files.
 5. **What the refusal says.** The screen gives a fixed reason or the system's own error text, such as "No space left on device". It never shows a path, a command or its arguments. The full error stays in the journal.
 6. **A second SoftwareOS disk blocks the login.** Someone who connects an old disk to rescue files sees the refusal too, although nothing is damaged. The alternative is new partition IDs for every installation. The read-only system and its boot file contain those IDs, so that change belongs to the real installer.
 
@@ -54,7 +54,7 @@ Changed paths: `build/installed.py`, `profiles/installed/mkinitcpio.conf`, `prof
 | Image | Checksums, inspection, `make vm-hardware` and `make smoke` with 20 switches |
 | `make vm-recovery` | All nine cases, `two-disks` for the first time. The screen says "Another SoftwareOS disk is connected. Switch off and remove it." |
 | `make vm-state` | Login, settings and recovery on two installations |
-| `make vm-performance` | 20 switches in 652 seconds, files unchanged. See the [numbers](https://github.com/Axoineo/SoftwareOS/blob/5357657271f8ee53155e0596648dd6e188cf33e9/docs/installation/performance-run.md#newest-pair). |
+| `make vm-performance` | 20 switches in 652 seconds, files unchanged. See the [numbers](https://github.com/GetSoftwareOS/SoftwareOS/blob/5357657271f8ee53155e0596648dd6e188cf33e9/docs/installation/performance-run.md#newest-pair). |
 | `make vm-image`, `make vm-installer` | The clean start, the refused damaged root, the installer's refusals, its interruption and its verified copy |
 | Inventory, size and deployment checks | `MATCH`, `OK` and `CONSISTENT` for both disks |
 

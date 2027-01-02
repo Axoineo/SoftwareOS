@@ -5,7 +5,7 @@ SPDX-License-Identifier: CC-BY-4.0
 
 # I02 recovery test runner
 
-**24 December 2026** · Opus on `i02/deployment-record`, after the [deployment record](I02-deployment.md), in the worktree `/home/alice/softwareos-opus-i02-deploy`. This is a self-identified gap claimed on the coordination board. I02 asks for data recovery tests, and the [recovery matrix](https://github.com/Axoineo/SoftwareOS/blob/5357657271f8ee53155e0596648dd6e188cf33e9/docs/installation/recovery-matrix.md) only proposed them. [The runner](https://github.com/Axoineo/SoftwareOS/blob/5357657271f8ee53155e0596648dd6e188cf33e9/tests/vm/recovery.py) damages or restores private copies of a login disk, boots them and checks what the user keeps. **All five cases passed in guests** on 24 December 2026, see the [first guest run](#first-guest-run). I02 stays open, because H01 has not passed and this is a development disk.
+**24 December 2026** · Opus on `i02/deployment-record`, after the [deployment record](I02-deployment.md), in the worktree `/home/alice/softwareos-opus-i02-deploy`. This is a self-identified gap claimed on the coordination board. I02 asks for data recovery tests, and the [recovery matrix](https://github.com/GetSoftwareOS/SoftwareOS/blob/5357657271f8ee53155e0596648dd6e188cf33e9/docs/installation/recovery-matrix.md) only proposed them. [The runner](https://github.com/GetSoftwareOS/SoftwareOS/blob/5357657271f8ee53155e0596648dd6e188cf33e9/tests/vm/recovery.py) damages or restores private copies of a login disk, boots them and checks what the user keeps. **All five cases passed in guests** on 24 December 2026, see the [first guest run](#first-guest-run). I02 stays open, because H01 has not passed and this is a development disk.
 
 Changed paths: `tests/vm/recovery.py`, `tests/vm/test_recovery.py`, `docs/installation/recovery-matrix.md`, `docs/installation/deployment-record.md`, this handoff and a new section at the end of PROGRESS.md. The same commit corrects who writes the seed files in the [deployment handoff](I02-deployment.md), the matrix and two comments of `tools/check_deployment.py`. The runner uses the merged `boot`, `selector`, `state`, `installer` and `installed_boot` runners without changing them. The Makefile is unchanged.
 
@@ -20,7 +20,7 @@ Changed paths: `tests/vm/recovery.py`, `tests/vm/test_recovery.py`, `docs/instal
 
    It makes fifteen boots. It also copies the disk eleven times, about 5.8 GiB each, and keeps at most three copies at once. It refuses to start without that space. The first run, with five cases, took ten minutes. Add `CASES="identity left-login"` to run only some cases.
 2. If a case fails, its folder under `out/i02/recovery-*/` keeps the disk, the serial log and, for a refused login, `refused.png` and `refused.txt`. Delete the folder afterwards, because used disks hold secrets.
-3. If you accept it, cite the report in the [I02 sheet](https://github.com/Axoineo/SoftwareOS/blob/5357657271f8ee53155e0596648dd6e188cf33e9/docs/installation/deployment-record.md#sheet-for-i02).
+3. If you accept it, cite the report in the [I02 sheet](https://github.com/GetSoftwareOS/SoftwareOS/blob/5357657271f8ee53155e0596648dd6e188cf33e9/docs/installation/deployment-record.md#sheet-for-i02).
 
 ## Cases
 
@@ -28,7 +28,7 @@ The first guest enrolls, signs in and saves preferences with the D03 runner's ow
 
 | Case | Change with the guest off | The guest must show | Then |
 | --- | --- | --- | --- |
-| `restored` | A fresh copy of `DISK` gets the old home, as in [step 3 of the recovery steps](https://github.com/Axoineo/SoftwareOS/blob/5357657271f8ee53155e0596648dd6e188cf33e9/docs/installation/deployment-record.md#3-return-to-the-recorded-deployment-and-keep-the-home) | The first-boot password prompt, a login with the new password and the old preferences | The account is a new one |
+| `restored` | A fresh copy of `DISK` gets the old home, as in [step 3 of the recovery steps](https://github.com/GetSoftwareOS/SoftwareOS/blob/5357657271f8ee53155e0596648dd6e188cf33e9/docs/installation/deployment-record.md#3-return-to-the-recorded-deployment-and-keep-the-home) | The first-boot password prompt, a login with the new password and the old preferences | The account is a new one |
 | `identity` | None. The VM gets another UUID. | The account service and the login prompt fail to start, and the screen offers no login | The original UUID and password still work, and the account is unchanged |
 | `hash-tree` | One bit changes in the hash block that covers root block 0 | dm-verity rejects hash block 130, and the kernel panics before `/var` or `/home` is mounted | The `state` and `home` superblocks are unchanged |
 | `boot-file` | One digit of the root hash changes in the boot file's command line | The same for hash block 1, the top of the tree | The same |
@@ -76,7 +76,7 @@ A full `/var` at first boot, a damaged `/var` and the two installer retries are 
 
 ## Evidence
 
-**On real disks, without a guest** — All five cases ran on private copies of the saved 20 GiB D03 disks. The login build was `DISK`, a used D03 installation was the enrolled disk, and the unit tests' stand-in took the place of each guest. The [deployment check](https://github.com/Axoineo/SoftwareOS/blob/5357657271f8ee53155e0596648dd6e188cf33e9/tools/check_deployment.py) then named exactly the intended damage: one root block and one hash block for `hash-tree`, only the command line and the boot file's digest for `boot-file`, and nothing for `restored`. The erased home was repaired, and the project and preferences were identical after every case. All copies were deleted. The saved disks were only read.
+**On real disks, without a guest** — All five cases ran on private copies of the saved 20 GiB D03 disks. The login build was `DISK`, a used D03 installation was the enrolled disk, and the unit tests' stand-in took the place of each guest. The [deployment check](https://github.com/GetSoftwareOS/SoftwareOS/blob/5357657271f8ee53155e0596648dd6e188cf33e9/tools/check_deployment.py) then named exactly the intended damage: one root block and one hash block for `hash-tree`, only the command line and the boot file's digest for `boot-file`, and nothing for `restored`. The erased home was repaired, and the project and preferences were identical after every case. All copies were deleted. The saved disks were only read.
 
 **On saved serial logs** — The runner's patterns were tried on the logs of real guests. All four D03 boots show `/var` and `/home` mounted, a clean power-off and none of the refusal messages. The D01 refusal of a changed root block is not taken for a hash block, and the same log naming hash block 130 is accepted.
 

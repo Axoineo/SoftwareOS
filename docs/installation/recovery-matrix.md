@@ -5,7 +5,7 @@ SPDX-License-Identifier: CC-BY-4.0
 
 # What can go wrong on an installed disk
 
-**27 December 2026** · I02. Every row names the test that shows it. The cases belong to [`installer.py`](../../tests/vm/installer.py), which installs, damages and repairs virtual disks and reads the screen as a person does. No real disk has been used. The [record](deployment-record.md) has the results. The matrix for the former installation is [in Git's history](https://github.com/Axoineo/SoftwareOS/blob/5357657271f8ee53155e0596648dd6e188cf33e9/docs/installation/recovery-matrix.md).
+**27 December 2026** · I02. Every row names the test that shows it. The cases belong to [`installer.py`](../../tests/vm/installer.py), which installs, damages and repairs virtual disks and reads the screen as a person does. No real disk has been used. The [record](deployment-record.md) has the results. The matrix for the former installation is [in Git's history](https://github.com/GetSoftwareOS/SoftwareOS/blob/5357657271f8ee53155e0596648dd6e188cf33e9/docs/installation/recovery-matrix.md).
 
 ## While it is installed
 

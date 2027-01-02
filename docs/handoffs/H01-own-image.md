@@ -21,7 +21,7 @@ SPDX-License-Identifier: CC-BY-4.0
 | Kernel and start file tools | In the image, with their scripts | Only in the builder. Three Plymouth plugins for other pictures are gone too. |
 | Package manager | In the image, with its keys, hooks and database | Only in the builder. The system has a [list of packages](../../crates/catalog/src/lib.rs), and the full database is saved beside the ISO. |
 | Names | 621 files named Arch, programs included | Now 315 do, and only through a version, an address for bug reports or a note of the compiler inside a program. No file name and no text says Arch Linux, Archiso or pacman, apart from license notices and one quoted address in a file of Blender. The [audit](../../tests/build/audit_live.py) reads every file name and text and fails on a new one. |
-| [Installed disk](https://github.com/Axoineo/SoftwareOS/blob/5357657271f8ee53155e0596648dd6e188cf33e9/build/installed.py) | Moved the package database and mounted it read-only | Needs neither. Its start file is made with the builder's tools, which lie below the system in a sandbox. |
+| [Installed disk](https://github.com/GetSoftwareOS/SoftwareOS/blob/5357657271f8ee53155e0596648dd6e188cf33e9/build/installed.py) | Moved the package database and mounted it read-only | Needs neither. Its start file is made with the builder's tools, which lie below the system in a sandbox. |
 
 The [ADR](../adr/0012.md#names-that-stay) lists the names that stay and why. The main one is the kernel's release, `7.3.8-arch1-1`, which an application can show in its window about itself.
 
@@ -77,7 +77,7 @@ The image is `c0c56418…` of 25 December, built from the code of commit `2c21cf
 
 ## Next safe action
 
-1. The maintainer merges [Axoineo/SoftwareOS#37](https://github.com/Axoineo/SoftwareOS/pull/37).
+1. The maintainer merges [GetSoftwareOS/SoftwareOS#37](https://github.com/GetSoftwareOS/SoftwareOS/pull/37).
 2. One rule for the keys on all text screens, and the cause of the black screen on the T400.
 3. Then the [open decisions](../proposals/first-run.md#decisions), step 3 first. Each download needs a yes of its own.
 

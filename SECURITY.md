@@ -7,7 +7,7 @@ SPDX-License-Identifier: CC-BY-4.0
 
 ## Reporting
 
-Send suspected vulnerabilities privately to the [SoftwareOS maintainers](https://github.com/Axoineo/SoftwareOS) using GitHub private vulnerability reporting if enabled. If that channel is unavailable, ask for a private contact in the [project community](https://t.me/software0S) without posting sensitive details. Include the affected revision, impact and minimal reproduction with synthetic data. Remove credentials, personal paths, real captures and machine identifiers.
+Send suspected vulnerabilities privately to the SoftwareOS maintainers with [GitHub private vulnerability reporting](https://github.com/GetSoftwareOS/SoftwareOS/security/advisories/new). If that channel is unavailable, ask for a private contact in the [project community](https://t.me/software0S) without posting sensitive details. Include the affected revision, impact and minimal reproduction with synthetic data. Remove credentials, personal paths, real captures and machine identifiers.
 
 ## Development and CI
 

@@ -5,7 +5,7 @@ SPDX-License-Identifier: CC-BY-4.0
 
 # H01 first physical run, window buttons, own profile, text screens and start picture
 
-**24 and 25 December 2026** · Opus on `live/first-run` from `origin/main` `6dc48a6`, in the worktree `/home/alice/softwareos-opus-first-run`. The maintainer ran the H01 image on a real PC, asked to check the evidence first and then to fix what it showed. **No second reviewer has looked at this work.** The maintainer merged it on 25 December as [pull request 36](https://github.com/Axoineo/SoftwareOS/pull/36) and ran the image for the PC on the same day. That [second run](../hardware/h01-2026-12-25.md) closed H01.
+**24 and 25 December 2026** · Opus on `live/first-run` from `origin/main` `6dc48a6`, in the worktree `/home/alice/softwareos-opus-first-run`. The maintainer ran the H01 image on a real PC, asked to check the evidence first and then to fix what it showed. **No second reviewer has looked at this work.** The maintainer merged it on 25 December as [pull request 36](https://github.com/GetSoftwareOS/SoftwareOS/pull/36) and ran the image for the PC on the same day. That [second run](../hardware/h01-2026-12-25.md) closed H01.
 
 ## Result of the run
 
@@ -66,7 +66,7 @@ On 25 December the maintainer approved the download of Plymouth, 1.1 MB from Arc
 | Slow start | A [timer](../../profiles/live/system/usr/lib/systemd/system/softwareos-slow-start.timer) writes one line under the circle after a minute |
 | End of the picture | Plymouth asks systemd for its messages and stops them only when the picture is already gone. In 4 of 11 provoked starts, lines like "[ OK ] Finished ..." flashed up before the start screen. A [setting](../../profiles/live/system/usr/lib/systemd/system/plymouth-quit.service.d/softwareos.conf) now stops them first, and 11 provoked starts with it showed none. |
 | Other entries | "SoftwareOS with messages" and "SoftwareOS in memory" start without the picture. They are the way back if it fails on a PC. |
-| Installed disk | Has no picture yet. The [builder](https://github.com/Axoineo/SoftwareOS/blob/5357657271f8ee53155e0596648dd6e188cf33e9/build/installed.py) turns it off there. |
+| Installed disk | Has no picture yet. The [builder](https://github.com/GetSoftwareOS/SoftwareOS/blob/5357657271f8ee53155e0596648dd6e188cf33e9/build/installed.py) turns it off there. |
 | New test | `make vm-start` has a case for every row of the [table](../proposals/first-run.md#start). It compares the screen itself, because Plymouth shows messages in place of the picture once a serial console is on the kernel line. |
 
 **Two known limits.** Behind Esc every message appears twice once the graphics driver has loaded, because Plymouth counts the firmware's screen and the driver's as two. Its other view for messages avoids that, but it needs 1.6 MB more in the start file and shows systemd's control characters, so it stays off. An Esc in the first second or two only stops the circle, because the start file has no messages yet. They follow as soon as the system has some.
