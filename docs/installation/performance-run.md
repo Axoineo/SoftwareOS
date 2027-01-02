@@ -35,4 +35,4 @@ These are times in a guest on one computer, with the test's own typing and readi
 
 The test files come from a small second disk, which only a guest with a special option in its virtual firmware uses. The home partition has no journal during this test, so that the computer outside can read what a guest has just saved. Both are true for the test alone. The first start and all other cases have the journal.
 
-The runs of 24 December used another disk layout and an older image. They are [in Git's history](https://github.com/Axoineo/SoftwareOS/blob/5357657271f8ee53155e0596648dd6e188cf33e9/docs/installation/performance-run.md).
+The runs of 24 December used another disk layout and an older image. They are [in Git's history](https://github.com/GetSoftwareOS/SoftwareOS/blob/5357657271f8ee53155e0596648dd6e188cf33e9/docs/installation/performance-run.md).

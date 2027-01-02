@@ -3,7 +3,7 @@
 
 """H01 report cases the main fixture tests leave out. Synthetic trees, no devices or privileges.
 
-Regression coverage includes the two findings in docs/handoffs/H01-edge-cases.md.
+Regression coverage includes the two findings of the first review of the hardware report.
 """
 
 import contextlib
@@ -118,8 +118,8 @@ class DriverMatrix(Edge):
 
 
 class DocumentedMatrix(unittest.TestCase):
-    def test_native_and_basic_drivers_match_the_handoff(self):
-        text = (base.ROOT / "docs/handoffs/H01.md").read_text(encoding="utf-8")
+    def test_native_and_basic_drivers_match_the_guide(self):
+        text = (base.ROOT / "docs/hardware/report.md").read_text(encoding="utf-8")
         for level in ("native", "basic"):
             with self.subTest(level=level):
                 listed = re.search(rf"`{level}` \(([^)]*)\)", text)[1]
@@ -128,7 +128,7 @@ class DocumentedMatrix(unittest.TestCase):
                 self.assertEqual(table, documented)
 
     def test_findings_table_gives_each_code_its_severity_and_category(self):
-        text = (base.ROOT / "docs/handoffs/H01.md").read_text(encoding="utf-8")
+        text = (base.ROOT / "docs/hardware/report.md").read_text(encoding="utf-8")
         rows = {match[1]: (match[2], match[3]) for match in re.finditer(
             r"^\| `([a-z0-9-]+)` \| ([a-z]+) \| ([a-z-]+) \|", text, re.M)}
         self.assertEqual(rows, dict(hardware.CODES))

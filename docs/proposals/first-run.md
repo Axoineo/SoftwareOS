@@ -56,7 +56,7 @@ The boot menu has one more start, "SoftwareOS (safe graphics)", for a PC whose s
 
 These are single runs in a guest with software rendering, not on the test PC. They include the moment the test needs to notice the screen, except for the second row. That one is from 25 December and from the guest's own log. The guest got the marks through its overlay. The trial image built later has them, and its start screen appeared 6.9 seconds after Enter in the boot menu, in place of 8.2.
 
-**Done when** the picture adds at most one second, a guest has shown every row of the table with the screens, both entries start on the test PC, and a report names what still takes time. All but the report were met on 25 December, see the [handoff](../handoffs/H01-first-run.md#start-picture) and the [run on the PC](../hardware/h01-2026-12-25.md#start). The goal in [BENCHMARKS.md](../../BENCHMARKS.md) is eight seconds from kernel entry to the selector. The newest image logs the selector in after 4.6 seconds in a guest with the drive at the stick's speed, so the goal looks possible. Only the PC can show it. QEMU's firmware has a logo of its own, so guests can test both kinds of PC.
+**Done when** the picture adds at most one second, a guest has shown every row of the table with the screens, both entries start on the test PC, and a report names what still takes time. All but the report were met on 25 December, see the [handoff](https://github.com/GetSoftwareOS/worklog/blob/main/handoffs/H01-first-run.md#start-picture) and the [run on the PC](../hardware/h01-2026-12-25.md#start). The goal in [BENCHMARKS.md](../../BENCHMARKS.md) is eight seconds from kernel entry to the selector. The newest image logs the selector in after 4.6 seconds in a guest with the drive at the stick's speed, so the goal looks possible. Only the PC can show it. QEMU's firmware has a logo of its own, so guests can test both kinds of PC.
 
 ## Image without applications
 
@@ -103,7 +103,7 @@ If a limit fails and cannot be fixed, SoftwareOS uses the fallback for a small n
 
 ### What the pilot found
 
-**Measured on 25 and 26 December 2026. Flathub stays the recommended source.** Every check passed except one part of memory: Wireshark needs more of it than the image's own build. [Method, all numbers and gaps](../handoffs/F01-pilot.md).
+**Measured on 25 and 26 December 2026. Flathub stays the recommended source.** Every check passed except one part of memory: Wireshark needs more of it than the image's own build. [Method, all numbers and gaps](https://github.com/GetSoftwareOS/worklog/blob/main/handoffs/F01-pilot.md).
 
 | Check | The image's own build | From Flathub | Result |
 | --- | --- | --- | --- |
@@ -211,7 +211,7 @@ Every later start goes straight to the selector and needs no network.
 - **Nothing opens unasked.** If everything ends by itself, the screen waits with "Ready". An application that opens hours later would take memory with nobody there.
 - **The primary application gets the whole PC.** While it runs, the other downloads wait. They go on when it closes.
 
-A guest has shown every row of the table, a cut connection and a full disk, and no part of a skipped or canceled application stayed behind. The [handoff](../handoffs/C02-software.md) has the evidence.
+A guest has shown every row of the table, a cut connection and a full disk, and no part of a skipped or canceled application stayed behind. The [handoff](https://github.com/GetSoftwareOS/worklog/blob/main/handoffs/C02-software.md) has the evidence.
 
 ### Switch, add and remove later
 
@@ -334,8 +334,8 @@ Every new part still has to pay for itself. Network, Flatpak and the start pictu
 | --- | --- | --- | --- |
 | 1 | New, B03 | Fast and quiet start, built. The second run on the test PC showed it and closed H01. | Done |
 | 2 | F01's pilot, moved forward | [Measured](#what-the-pilot-found). Updates and going back to an older version stay with F01. | Done. Flatpak adds 30 packages, 16 MB to load and 75 MB on disk. The three applications with their libraries take 5.1 GB. |
-| 3 | New, N01 | Network on request, [built](../handoffs/N01-network.md). It connected on the test PC. | A look at the message for a wrong password there |
-| 4 | New, C02 | A source for the software list, the first start and the ISO without applications, [built](../handoffs/C02-software.md). It [ran on the test PC](../hardware/h01-2026-12-27.md) with GIMP and GNOME Calculator. | [Two small changes](../hardware/h01-2026-12-27.md#findings) which that run asks for |
+| 3 | New, N01 | Network on request, [built](https://github.com/GetSoftwareOS/worklog/blob/main/handoffs/N01-network.md). It connected on the test PC. | A look at the message for a wrong password there |
+| 4 | New, C02 | A source for the software list, the first start and the ISO without applications, [built](https://github.com/GetSoftwareOS/worklog/blob/main/handoffs/C02-software.md). It [ran on the test PC](../hardware/h01-2026-12-27.md) with GIMP and GNOME Calculator. | [Two small changes](../hardware/h01-2026-12-27.md#findings) which that run asks for |
 | 5 | I02, then the first real disk | Daily use becomes possible | H01 and the maintainer's approval |
 | 6 | R01 to R05, I03 | Signed system updates | 3 and 5 |
 

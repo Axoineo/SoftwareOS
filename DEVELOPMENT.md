@@ -304,9 +304,9 @@ If the Tesseract English model is not installed system-wide, point `TESSDATA_PRE
 
 ## Development workflow
 
-- Check [progress](PROGRESS.md) and [ticket dependencies](SoftwareOS/backlog.json). Use a branch per task and keep changes to the assigned scope. Preserve the standalone planning checks in `SoftwareOS/`.
+- Check [progress](https://github.com/GetSoftwareOS/worklog/blob/main/PROGRESS.md) and [ticket dependencies](SoftwareOS/backlog.json). Use a branch per task and keep changes to the assigned scope. Preserve the standalone planning checks in `SoftwareOS/`.
 - Add Rust members to the root workspace. Inherit edition and license, review dependency provenance, licensing and resource cost, update the single lockfile deliberately and arrange offline inputs. Keep generated files in `target/` or `out/`.
 - Add positive and negative tests. Follow [contribution rules](CONTRIBUTING.md) for new files. Record decisions affecting trust boundaries, schemas or upstream choices in [docs/adr](docs/adr/).
-- Report the ticket, source revision, environment, exact commands, results, unresolved failures and skipped checks. Include measured impact, sanitized logs, artifact hashes and rollback steps where applicable. Update [progress](PROGRESS.md) with acceptance evidence. Coordinate changes to shared manifests and ticket status with the integrator.
+- Report the ticket, source revision, environment, exact commands, results, unresolved failures and skipped checks. Include measured impact, sanitized logs, artifact hashes and rollback steps where applicable. Update [progress](https://github.com/GetSoftwareOS/worklog/blob/main/PROGRESS.md) with acceptance evidence. Coordinate changes to shared manifests and ticket status with the integrator.
 
 For standalone planning checks in `SoftwareOS/`, run `python3 tools/check.py` followed by `python3 -m unittest discover -s tests`. These validate proposed inputs only.

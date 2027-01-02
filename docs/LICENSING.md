@@ -7,7 +7,7 @@ SPDX-License-Identifier: CC-BY-4.0
 
 The baseline at 4547b3b contained README.md, Assets/images/Logo.png and an Apache-2.0 LICENSE. The license appendix contained template fields only. No separate NOTICE, dependency lockfile, vendored source or explicit holder declaration was tracked. README commits credit Alice and Axoineo. The tracked logo was added and updated under Axoineo. Authorship metadata alone does not establish ownership or assignment.
 
-The [previous license](https://github.com/Axoineo/SoftwareOS/blob/4547b3b63592120bb0ffb4606faa4c4cd8513c6e/LICENSE) remains available in Git history. Prior recipients retain the Apache grant. The README was modified to document this transition. The previously published logo retains Apache-2.0 copyright permissions, subject to the license's trademark provisions.
+The [previous license](https://github.com/GetSoftwareOS/SoftwareOS/blob/4547b3b63592120bb0ffb4606faa4c4cd8513c6e/LICENSE) remains available in Git history. Prior recipients retain the Apache grant. The README was modified to document this transition. The previously published logo retains Apache-2.0 copyright permissions, subject to the license's trademark provisions.
 
 The supplied planning files and softwareos.logo directory were outside the Git baseline. The planning material included documentation, a task graph, two Python files and two TOML fixtures. The logo guide describes a redraw. Check the underlying design as well as exported files when reviewing provenance.
 

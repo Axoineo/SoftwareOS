@@ -9,8 +9,7 @@ fixture and reads the saved file back from the overlay disk.
 
 Run standalone, this boots its own guest. Another runner that already booted a guest with
 inputs() on its overlay disk, and holds a QMP connection at the selector, calls
-Workflow(disk, folder).run(monitor, timeout) once per repetition. See
-docs/handoffs/A02-reuse.md.
+Workflow(disk, folder).run(monitor, timeout) once per repetition.
 """
 import argparse
 import hashlib

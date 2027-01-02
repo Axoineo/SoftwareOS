@@ -17,7 +17,7 @@ SPDX-License-Identifier: CC-BY-4.0
 | `state` | 8705 | 512 | Belongs to one installation: the password and the log |
 | `home` | 9217 | The rest | Belongs to one person: files, software, settings |
 
-The installer copies the system and the boot file and changes neither. Every disk that was installed from one image therefore has the same system, bit by bit, and the SHA-256 of the image identifies it. That was different in the [former design](https://github.com/Axoineo/SoftwareOS/blob/5357657271f8ee53155e0596648dd6e188cf33e9/docs/installation/deployment-record.md), where each build of a disk had hashes and keys of its own.
+The installer copies the system and the boot file and changes neither. Every disk that was installed from one image therefore has the same system, bit by bit, and the SHA-256 of the image identifies it. That was different in the [former design](https://github.com/GetSoftwareOS/SoftwareOS/blob/5357657271f8ee53155e0596648dd6e188cf33e9/docs/installation/deployment-record.md), where each build of a disk had hashes and keys of its own.
 
 ## Size
 

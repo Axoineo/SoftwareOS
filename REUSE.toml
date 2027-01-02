@@ -9,10 +9,7 @@ path = [
     "assets/branding/console/**",
     "assets/branding/desktop/**",
     "assets/branding/master/**",
-    "assets/branding/png/**",
-    "assets/branding/print/**",
     "assets/branding/variants/**",
-    "assets/branding/web/**",
     "docs/images/**",
 ]
 precedence = "aggregate"
