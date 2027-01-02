@@ -2,15 +2,21 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // The application of the small test copy of Flathub, see software.py. It has no window. Each start
-// writes what it can reach into the person's documents and ends after a few seconds.
+// writes what it can reach into the person's documents and ends after a few seconds. Called with
+// "hang" it ignores every signal that it can and never ends. Called with "edit" it is a program for
+// a terminal that fills the screen until somebody types q or x. Called as "vim" it is this
+// computer's Vim.
 #include <dirent.h>
+#include <signal.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/ioctl.h>
 #include <sys/socket.h>
 #include <sys/time.h>
 #include <sys/un.h>
+#include <termios.h>
 #include <unistd.h>
 
 static FILE *report;
@@ -99,7 +105,45 @@ static void say(const char *name, int value) {
     fprintf(report, "%s %s\n", name, value ? "yes" : "no");
 }
 
-int main(void) {
+static _Noreturn void hang(void) {
+    for (int number = 1; number < 32; number++)
+        signal(number, SIG_IGN);
+    for (;;)
+        pause();
+}
+
+static int edit(void) {
+    struct winsize size;
+    struct termios usual, raw;
+    const char *term = getenv("TERM"), *display = getenv("WAYLAND_DISPLAY");
+    char key = 0;
+    if (tcgetattr(0, &usual) || ioctl(1, TIOCGWINSZ, &size))
+        return 5;
+    raw = usual;
+    cfmakeraw(&raw);
+    tcsetattr(0, TCSANOW, &raw);
+    // The first and the last row, and a region for scrolling as Vim sets it
+    printf("\033[1;%dr\033[H\033[2JFIRST ROW %s %s\033[%d;1HLAST ROW %d", size.ws_row, term ? term : "-",
+           display && *display ? "window" : "console", size.ws_row, size.ws_row);
+    fflush(stdout);
+    while (key != 'q' && key != 'x' && read(0, &key, 1) == 1)
+        ;
+    tcsetattr(0, TCSANOW, &usual);
+    return key == 'q' ? 0 : 7;
+}
+
+int main(int count, char **words) {
+    const char *own = strrchr(words[0], '/');
+    if (!strcmp(own ? own + 1 : words[0], "vim")) {
+        setenv("VIMRUNTIME", "/app/share/vim", 1);
+        execl("/app/lib/loader", "vim", "--library-path", "/app/lib", "/app/bin/vim.real", "-u",
+              "/app/share/vim/defaults.vim", NULL);
+        return 6;
+    }
+    if (count > 1 && !strcmp(words[1], "hang"))
+        hang();
+    if (count > 1 && !strcmp(words[1], "edit"))
+        return edit();
     char path[512], part[560];
     const char *home = getenv("HOME"), *id = getenv("FLATPAK_ID"), *run = getenv("XDG_RUNTIME_DIR");
     if (!home || !id || !run)

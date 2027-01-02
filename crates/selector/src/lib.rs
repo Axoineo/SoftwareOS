@@ -5,6 +5,7 @@
 #![forbid(unsafe_code)]
 
 pub mod disks;
+pub mod end;
 pub mod flathub;
 pub mod graphics;
 pub mod logo;

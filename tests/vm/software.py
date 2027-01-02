@@ -100,6 +100,16 @@ class Guest(apps.Guest):
         self.sees("network", "not connected", "ethernet")
         self.press("home", "ret")
 
+    def choose(self, name):
+        """Highlight an installed application on the start screen."""
+        self.press("home")
+        for _ in range(8):
+            try:
+                return self.sees("choice", f"{name} is ready to start", timeout=1)
+            except TimeoutError:
+                self.press("down")
+        raise RuntimeError(f"{name} is not on the start screen")
+
     def opens_list(self, *texts, first=True):
         how = ("your first choice is the primary" if first
                else "remove the mark of what shall go")
@@ -354,14 +364,130 @@ def memory(guest):
     guest.has("closed", "Chess", "Draw", primary="Draw")
 
 
-SCENARIOS = {"first": first, "later": later, "failures": failures, "memory": memory}
+ENDED = "ended with ctrl+alt+del"
+
+
+def ends(guest):
+    """Ctrl+Alt+Del leads back from everything that is open, and never restarts the PC."""
+    guest.connect()
+    guest.opens_list()
+    start = guest.look("before", "uptime")
+    # Without anything open the keys do nothing, also while software loads.
+    for _ in range(3):
+        guest.end()
+    guest.mark("edit", "hang", "draw", "vim")
+    guest.sees("chosen", "primary: edit also: hang, draw, vim")
+    guest.server.hold("Vim")
+    guest.press("ret", "ret")
+    guest.sees("loading", "edit primary ready", "vim", "downloading", timeout=90)
+    guest.end()
+    guest.server.heal()
+    guest.sees("done", "everything is done. ctrl+alt+del ends", "vim ready")
+
+    # The program for a terminal has the whole console and no window. Older keys do not end it.
+    guest.press("ret")
+    guest.sees("edit", "first row linux console", "last row")
+    rows = guest.text().split("\n")
+    if not rows[0].startswith("FIRST ROW") or f"LAST ROW {len(rows)}" not in rows[-1]:
+        raise RuntimeError(f"the program does not have all {len(rows)} rows: {rows[0]} {rows[-1]}")
+    guest.press("q")
+    guest.sees("edit-closed", "edit closed", "edit is ready to start", "ctrl+alt+del ends it")
+    installed = ("Draw", "Edit", "Hang", "Vim")
+    guest.has("edit-closed", *installed, primary="Edit")
+    guest.press("ret")
+    guest.sees("edit-again", "first row")
+    guest.press("x")
+    guest.sees("edit-failed", "edit stopped with error 7")
+    for number in range(2):
+        guest.press("ret")
+        guest.sees(f"edit-open-{number}", "first row")
+        guest.end()
+        guest.sees(f"edit-ended-{number}", f"edit {ENDED}", timeout=10)
+        guest.has(f"edit-ended-{number}", *installed, primary="Edit")
+    print("Passed a program for a terminal", flush=True)
+
+    # The real one. Ctrl+Z must not leave it asleep, since nobody could wake it again.
+    guest.choose("vim")
+    guest.press("ret")
+    guest.sees("vim", "~", "all")
+    guest.press("i")
+    guest.type("good morning")
+    guest.press("esc")
+    apps.press(guest.monitor, "ctrl", "z")
+    guest.type(":w Documents/note\n")
+    guest.sees("vim-saved", "good morning", "written")
+    guest.end()
+    guest.sees("vim-ended", f"vim {ENDED}", timeout=10)
+    guest.press("ret")
+    guest.sees("vim-again", "~", "all")
+    guest.type(":q\n")
+    guest.sees("vim-closed", "vim closed")
+    state = guest.has("vim-closed", *installed, primary="Edit")
+    print("Passed Vim", flush=True)
+
+    # Its window never comes, and it ignores every signal.
+    guest.choose("hang")
+    for number in range(2):
+        guest.press("ret")
+        guest.until("hangs", lambda state: "app" in state["programs"])
+        time.sleep(2)
+        guest.end()
+        guest.sees(f"hang-ended-{number}", f"hang {ENDED}", timeout=15)
+        guest.has(f"hang-ended-{number}", *installed, primary="Edit")
+    # While the keyboard goes from the console to labwc, nobody may hear the keys. Whoever presses
+    # them again gets out.
+    guest.press("ret")
+    for presses in range(1, 11):
+        guest.end(pause=1)
+        if ENDED in guest.text().lower():
+            break
+    guest.sees("hang-early", f"hang {ENDED}")
+    print(f"Passed the keys right after the start, pressed {presses} times", flush=True)
+    print("Passed an application that hangs without a window", flush=True)
+
+    guest.press("t")
+    guest.sees("terminal", "type exit to go back")
+    guest.type("sleep 987\n")
+    guest.end()
+    guest.sees("terminal-ended", f"terminal {ENDED}", timeout=10)
+    guest.has("terminal-ended", *installed, primary="Edit")
+    guest.press("t")
+    guest.sees("terminal-again", "type exit to go back")
+    guest.type("exit\n")
+    guest.sees("terminal-closed", "terminal closed")
+    print("Passed the terminal", flush=True)
+
+    # The window of the graphics check has the keyboard. It is the only window in this image.
+    guest.press("g")
+    guest.until("window", lambda state: "softwareos-wind" in state["programs"])
+    time.sleep(1)
+    guest.end()
+    guest.sees("window-end", "graphics failed", timeout=10)
+    guest.press("r")
+    guest.sees("window-ended", "reload requested")
+    guest.has("window-ended", *installed, primary="Edit")
+    print("Passed a window with the keyboard", flush=True)
+
+    # By default systemd restarts the PC at once after seven times in two seconds.
+    for _ in range(14):
+        guest.end(pause=0.1)
+    time.sleep(5)
+    guest.sees("still-here", "hang is ready to start")
+    after = guest.look("after", "uptime")
+    wanted = start | {"runtime": ["softwareos-end"]}
+    if after != wanted:
+        raise RuntimeError(f"the keys have left {after}, not {wanted}")
+    print("Passed the PC never restarted", flush=True)
+
+
+SCENARIOS = {"first": first, "later": later, "failures": failures, "memory": memory, "ends": ends}
 
 
 def main(selected):
     base = Path("out/c02").resolve()
     base.mkdir(parents=True, exist_ok=True)
     folder = Path(tempfile.mkdtemp(prefix="copy-", dir=base))
-    copy = flathub.Copy(folder)
+    copy = flathub.Copy(folder, vim="ends" in selected)
     inputs = apps.helper(software_guest) | apps.hosts(THIS_PC) | copy.trust()
     flathub.alone()
     server = flathub.Server(copy)

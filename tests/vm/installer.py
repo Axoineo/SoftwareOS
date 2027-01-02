@@ -419,6 +419,9 @@ def whole(pc):
             raise RuntimeError("a disk was written before anybody confirmed it")
         guest.look("renamed", "rename")
         erase(guest, "17 GB", "NVMe", "Empty")
+        # While the disk is written, Ctrl+Alt+Del must not restart the PC.
+        for _ in range(12):
+            guest.end()
         installed(guest)
 
     pc.start("install", install, stick=True)
@@ -429,6 +432,7 @@ def whole(pc):
     def first(guest):
         # The stick is still there, but the firmware has a new entry for the disk.
         guest.sees("password", "choose a password for this pc", timeout=120)
+        guest.end()
         guest.type(pc.secret + "\n")
         guest.sees("again", "type the same password again")
         guest.type(pc.secret + "x\n")

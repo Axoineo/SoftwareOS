@@ -442,6 +442,36 @@ class StartPictureTests(unittest.TestCase):
                 self.assertTrue(any(expected in p for p in problems), problems)
 
 
+class EndKeyTests(unittest.TestCase):
+    """Ctrl+Alt+Del ends the open application. It must never restart the PC."""
+
+    def settings(self, name):
+        rows = (line.partition("=") for line in (SYSTEM / name).read_text().splitlines()
+                if "=" in line and not line.startswith("#"))
+        return {key: value for key, _, value in rows}
+
+    def test_the_keys_start_only_the_service_that_leaves_a_note(self):
+        # In /etc it comes before the package's link to reboot.target.
+        target = SYSTEM / "etc/systemd/system/ctrl-alt-del.target"
+        self.assertFalse(target.is_symlink())
+        self.assertEqual(self.settings(target.relative_to(SYSTEM)), {
+            "Description": "Ctrl+Alt+Del", "DefaultDependencies": "no",
+            "Wants": "softwareos-end.service"})
+        manager = self.settings("etc/systemd/system.conf.d/softwareos.conf")
+        self.assertEqual(manager, {"CtrlAltDelBurstAction": "none"})
+
+    def test_the_service_has_no_rights_of_its_own(self):
+        unit = self.settings("usr/lib/systemd/system/softwareos-end.service")
+        source = (image.ROOT / "crates/selector/src/end.rs").read_text()
+        folder = re.search(r'RUNTIME: &str = "([^"]+)"', source)[1]
+        name = re.search(r'FILE: &str = "([^"]+)"', source)[1]
+        self.assertEqual(unit["ExecStart"], f"-/usr/bin/touch {folder}/{name}")
+        self.assertEqual((unit["User"], unit["CapabilityBoundingSet"], unit["NoNewPrivileges"]),
+                         ("live", "", "yes"))
+        # By default systemd refuses the sixth start within ten seconds.
+        self.assertEqual(unit["StartLimitIntervalSec"], "0")
+
+
 class CommandTests(unittest.TestCase):
     def test_product_code_starts_only_literal_programs(self):
         # Catalog data must never reach Command::new. The host-only example is separate.
@@ -457,7 +487,8 @@ class CommandTests(unittest.TestCase):
         self.assertEqual(commands, {
             '"/usr/bin/dbus-run-session"', '"/usr/bin/flatpak"', '"/usr/bin/kill"',
             '"/usr/bin/labwc"', '"/usr/bin/loginctl"', '"/usr/bin/lsblk"', '"/usr/bin/python3"',
-            '"/usr/bin/setfont"', '"/usr/bin/softwareos-window"', '"/usr/bin/stat"',
+            '"/usr/bin/setfont"', '"/usr/bin/softwareos-window"',
+            '"/usr/bin/stat"',
             '"/usr/bin/stty"', '"/usr/bin/systemd-run"', "app.executable",
             'format!("/usr/bin/{program}"',
             # Two for the sound
@@ -500,4 +531,7 @@ class CommandTests(unittest.TestCase):
         session = (image.ROOT / "crates/selector/src/bin/softwareos-session.rs").read_text()
         self.assertIn("softwareos_catalog::load()?", session)
         self.assertIn("if !entry.is_available()", session)
+        # The words of a desktop file reach the shell of `script` only in quotes.
+        self.assertEqual(session.count("--command\""), 1)
+        self.assertIn('.arg(format!("exec {}", quoted(flatpak.into_iter())?))', session)
         self.assertLess(session.index("is_available"), session.index("Command::new(app.executable)"))
