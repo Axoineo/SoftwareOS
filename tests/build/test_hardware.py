@@ -712,12 +712,12 @@ class Categories(Fixture):
                       hardware.summary(report)[0])
 
     def test_codes_have_fixed_severity_and_category_and_are_documented(self):
-        handoff = (ROOT / "docs/handoffs/H01.md").read_text()
+        guide = (ROOT / "docs/hardware/report.md").read_text()
         for code, (severity, category) in hardware.CODES.items():
             with self.subTest(code=code):
                 self.assertIn(severity, hardware.SEVERITIES)
                 self.assertIn(category, hardware.CATEGORIES)
-                self.assertIn(f"`{code}`", handoff)
+                self.assertIn(f"`{code}`", guide)
         source = (ROOT / "tools/hardware.py").read_text()
         used = set(re.findall(r'add\("([a-z0-9-]+)"', source))
         self.assertEqual(used, set(hardware.CODES))

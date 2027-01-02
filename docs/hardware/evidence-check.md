@@ -3,11 +3,9 @@ SPDX-FileCopyrightText: Copyright © 2026 Axoineo
 SPDX-License-Identifier: CC-BY-4.0
 -->
 
-# H01 evidence review
+# Check of a saved hardware report
 
-**23 December 2026** · Opus on `h01/evidence-review` in `/home/alice/softwareos-opus-h01-evidence`, item 1 of the standing Opus assignment on the coordination board. Started from `c324351` and fast-forwarded to `62e2243` after #24, #25 and #26 merged, before any commit. [The review](../../tools/check_hardware_evidence.py) reads one saved schema 1 report offline and says whether it holds the hardware evidence H01 needs from a physical PC. It explains every gap with a fixed reason. **It never qualifies a PC.** No device, guest, image, lock or physical machine was used.
-
-Changed paths: `tools/check_hardware_evidence.py`, `tests/build/test_hardware_evidence.py`, this handoff and a new section at the end of PROGRESS.md. `tools/hardware.py`, the console summary and its tests, H01.md, the checklist, the lock, profile, image, selector, Makefile, README and backlog are unchanged.
+[`tools/check_hardware_evidence.py`](../../tools/check_hardware_evidence.py) reads one saved [hardware report](report.md) offline and says whether it holds the evidence that a physical PC needs. It gives a fixed reason for every gap. **It never qualifies a PC.**
 
 ## Interface
 
@@ -41,7 +39,7 @@ All of these hold in one report, and the native GPU requirements hold on the sam
 
 On a machine with several native GPUs every one is judged and the GPU with the fewest unmet requirements is reported, so a hybrid laptop's render-only GPU does not hide the GPU that drives the display. A test puts the render-only GPU first to show the choice does not rest on order. Unsupported controllers still fail the report itself, so they block through `report-not-passed`.
 
-**The kernel log is a recorded limitation, not a requirement.** The live H and D actions run as the live user with `kernel.dmesg_restrict = 1` ([ADR 0011](../adr/0011.md)), so a real report cannot read it. An unread log gives the note `kernel-log-unread` and leaves firmware met on the counts alone. A read log with an unattributed firmware failure or a failed probe still blocks. DRM error lines give the note `kernel-drm-errors`. Please decide whether either should block. Both are one-line changes in the reason table.
+**The kernel log is a recorded limitation, not a requirement.** The live H and D actions run as the live user with `kernel.dmesg_restrict = 1` ([ADR 0011](../adr/0011.md)), so a real report cannot read it. An unread log gives the note `kernel-log-unread` and leaves firmware met on the counts alone. A read log with an unattributed firmware failure or a failed probe still blocks. DRM error lines give the note `kernel-drm-errors`.
 
 ## Consistency checks
 
@@ -49,7 +47,7 @@ The review does not rerun `analyse()`, which would tie it to one version of the 
 
 These catch damage, version skew and careless edits. A careful forger can edit a report consistently, so the review is not authentication. The reviewed tool digest and the operator's photographs remain the provenance.
 
-The optional `other_device` flag on kernel log firmware failures, which `f5734c8` on Codex's unmerged `h01/live-hardware` adds, is accepted: such a failure needs no finding and does not block. A failure that names no device raises `firmware-load-failed` with or without that change and blocks, as a test shows. In a throwaway merge with that branch at `c1e3968`, a report from the changed tool with another device's firmware failure was reviewed as complete. The first version of this test assumed the older tool and failed there, so a second commit changes its input. The checker did not change.
+The optional `other_device` flag on a firmware failure in the kernel log means that it belongs to another device. Such a failure needs no finding and does not block. A failure that names no device raises `firmware-load-failed` and blocks.
 
 ## Reasons
 
@@ -130,41 +128,9 @@ A test checks that every code is raised by the review, named in a test and liste
 | `unrelated-uevents-only` | excluded | hotplug-cycle | DRM uevents came only from other cards or connectors, or did not signal a hotplug. |
 | `hotplug-uevent-unmatched` | missing | hotplug-cycle | A status change has no DRM hotplug uevent from the connector's card at about the same time. |
 
-## Evidence
-
-[90 tests](../../tests/build/test_hardware_evidence.py) in 14 classes. Most feed the review reports from `tools/hardware.py`'s own `collect()` on fixture machines from `test_hardware.py`, with a scripted probe, uevent monitor and clock, saved through JSON and marked as host reports. The review is under test, so its input is the report the real tool writes.
-
-- **Complete.** An i915 desktop with HDMI unplugged and replugged. An amdgpu desktop on another card. A hybrid machine with a render-only nouveau GPU. Uevents without a connector ID. An unreadable kernel log and DRM error lines are notes. A force option for another connector does not exclude this one. Another device's firmware failure blocks unless attributed. A reviewed digest leaves no reasons, another digest blocks.
-- **Each reason.** Fixture reports from the command line, hypervisors, QEMU DMI names without the hypervisor flag, a virtio device, a bochs GPU, legacy boot and missing DMI. No controller, a proprietary driver, no KMS, a failed probe, `modeset=0` and `nomodeset`. Unknown, absent, failed and missing firmware records. No probe, a failed probe, llvmpipe on the native node, only Mesa's software device, an EGL error, a virgl name, no version and no render node. No connected output, a disabled output, absent or damaged EDID, four forms of forced connectors, an EDID override and no DRM. No watch, polling only, a quiet watch, half cycles in both orders, a display left unplugged, uevents from another card, for another connector or without `HOTPLUG`, a uevent for only one change, one long after the change, none at all, a connector that appears, a state that changed after the watch and dropped events.
-- **Same GPU.** An integrated GPU with the display and no render node next to a render-only GPU with a renderer is incomplete.
-- **Consistency.** Every check above, with edited reports.
-- **Structure.** Missing and mistyped fields, impossible values, oversized lists. Every value in a complete report replaced by 16 values of other types, and deleted, one at a time, never raises and always renders bounded printable ASCII. Removing or nulling any of 30 evidence fields never leaves the report complete.
-- **Privacy.** Every string in a complete report, and two connector-name keys, replaced one at a time by a terminal escape, a home folder and a serial number. None reaches the text or JSON output. Subjects are only addresses, DRM names or field paths.
-- **Unreadable.** Fourteen kinds of bad bytes, a missing file, a folder, a FIFO, a locked file, an oversized file and oversized standard input.
-- **Command line.** Exit status per verdict, JSON on standard input with a digest, invalid options and a run in isolated mode from another folder.
-- **Boundaries.** An audit hook sees no write or process while the review runs, the report keeps its timestamp, and the file imports only eight standard modules.
-
-Of 73 faults planted one at a time in a scratch copy of the review, 71 failed at least one test, starting from a passing baseline. The two that passed remove checks that another check repeats: the driver half of the native GPU test, which the support level already decides, and the standard input size check, which the parser repeats.
-
-`make check` passed 503 Python tests (90 new, with the 2 expected failures in `test_hardware_edge_cases.py` and the opt-in live EGL test skipped) and 40 Rust tests, with the optional Arch query ignored. `python3 -B tests/build/independent.py` passed 38 Rust tests. REUSE lint passed for 250 files. Rust and REUSE ran from the main checkout's private `out/tooling/` at the lowest CPU and I/O priority with a private `TMPDIR`. Logs are in `out/h01-evidence/` in the worktree.
-
 ## Limitations
 
-- **Synthetic only.** No physical report exists yet. The fixtures follow the kernel layouts in `test_hardware.py`. A real report may show cases these do not, such as several uevents per change or an MST hub.
+- **Synthetic tests.** The fixtures follow the kernel layouts in `test_hardware.py`. A real report may show cases these do not, such as several uevents per change or an MST hub.
 - **One report.** The H and D actions save separate reports. D runs the renderer probe as well as the watch, so one D report can be complete. The review does not combine two reports.
-- **Not the whole of H01.** The review covers only report evidence. The workflows, file verification, ISO checksum, photographs and a reviewer remain, as in [the checklist](../hardware/qualification.md). COMPLETE never qualifies a PC.
-- **Timing.** The 0.5 s margins assume the watch loop of `tools/hardware.py` at `62e2243`. A change there may need a matching change here.
-
-## For Codex
-
-- Decide whether `kernel-log-unread` and `kernel-drm-errors` should block, and whether the live session should record the kernel log, for example through a fixed privileged reader. Today neither is possible for the live user.
-- If the selector or checklist should show this review after the D action, call `review(report, approved_digest)` and print `render(result)`. Its lines are at most 160 printable ASCII characters and 140 lines. Wiring it in touches the selector and image, which are yours.
-- When `tools/hardware.py` adds a finding code, field or driver, update the copied tables. `Tables.test_copied_tables_match_the_report` fails until then.
-- The earlier Opus H01 branches are merged. This branch adds one section at the end of PROGRESS.md.
-
-## State and review
-
-- **State** · Ready for review. Committed locally on `h01/evidence-review`, not pushed.
-- **Next safe action** · Review the requirements and the two blocking decisions above, then run `python3 -B -m unittest tests.build.test_hardware_evidence`.
-- **Released** · No guest slot or other resource was reserved.
-- **Reviewer** · Pending.
+- **Not a whole qualification.** The review covers only report evidence. The workflows, file verification, ISO checksum, photographs and a reviewer remain, as in [the checklist](qualification.md). COMPLETE never qualifies a PC.
+- **Timing.** The 0.5 s margins assume the watch loop of `tools/hardware.py`. A change there may need a matching change here.

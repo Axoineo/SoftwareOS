@@ -9,7 +9,7 @@ SoftwareOS should run the user's choice of supported applications. The catalog, 
 
 The first demonstration is a disposable x86-64 UEFI live image. A user can save a project, switch to another application and reopen the project without rebooting. The current examples are Blender and Wireshark. Another pair can exercise the same requirements if their qualification records cover graphics, interactive file operations and independent output checks. The longer-term goal is a measurable improvement in application performance across low-end and high-end hardware.
 
-[Progress](PROGRESS.md) records evidence. The [backlog](SoftwareOS/backlog.json) defines dependencies and acceptance tests for assigned engineering work. Its M numbers group tickets by integration milestone. Product phases below describe what users will be able to do. Some phases still need tickets.
+[Progress](https://github.com/GetSoftwareOS/worklog/blob/main/PROGRESS.md) records evidence. The [backlog](SoftwareOS/backlog.json) defines dependencies and acceptance tests for assigned engineering work. Its M numbers group tickets by integration milestone. Product phases below describe what users will be able to do. Some phases still need tickets.
 
 ## Foundation and first live image
 
@@ -27,7 +27,7 @@ After S01 acceptance, **B01, C01 and P01** can proceed independently. U01 requir
 
 **An earlier public live alpha would be a separate release decision.** The current plan has no scheduled alpha. If maintainers choose one after I01, scope it to a disposable live session on tested systems. Document data loss on reboot, known issues, how to exit safely and how to report problems. Apply the [public image checklist](docs/RELEASING.md), including the complete source download, verified notices, SBOM, signed manifest and checksums, independent review and release approval. Keep development signing keys out of publication.
 
-**v1.0 is the first planned stable public release.** It also needs the installed preview, signed upgrade and rollback trials, hardware qualification, distribution review and L03 release approval described below. See [progress](PROGRESS.md) for the latest tests.
+**v1.0 is the first planned stable public release.** It also needs the installed preview, signed upgrade and rollback trials, hardware qualification, distribution review and L03 release approval described below. See [progress](https://github.com/GetSoftwareOS/worklog/blob/main/PROGRESS.md) for the latest tests.
 
 ## Application independence across milestones
 

@@ -5,7 +5,35 @@ SPDX-License-Identifier: CC-BY-4.0
 
 # Contributing to SoftwareOS
 
-Start with the [development guide](DEVELOPMENT.md) and run `make check` on your branch.
+Thank you for helping. Bug reports, tests on real PCs, documentation and code are all welcome.
+
+## Report or suggest something
+
+[Open an issue](https://github.com/GetSoftwareOS/SoftwareOS/issues/new/choose). All repositories of the project share this one list. Report a [security problem](SECURITY.md) privately.
+
+## Change something
+
+1. For anything larger than a small fix, open an issue first, so that nobody works for nothing.
+2. Fork the repository and make a branch from `main`.
+3. Run `make setup` once, then `make check`. It needs no administrator rights and no virtual machine. The [development guide](DEVELOPMENT.md) lists the tools.
+4. Add a test for what you changed.
+5. Open a pull request. Say what changed for the user and which checks you ran. GitHub runs the same checks.
+
+## Where things are
+
+| Folder | What is in it |
+| --- | --- |
+| `crates/` | The programs of SoftwareOS in Rust: start screen, sessions, network and installer |
+| `profiles/` | The files and settings of the system |
+| `build/`, `locks/` | The image builder and the exact package versions |
+| `tools/` | Hardware report, software list, benchmarks and checks |
+| `tests/` | All tests. Those in `tests/vm` start a virtual machine |
+| `SoftwareOS/` | The ticket list and the catalog of applications |
+| `docs/` | [Guides and decisions](docs/README.md) |
+
+Logos are in [branding](https://github.com/GetSoftwareOS/branding), and the record of past work is in [worklog](https://github.com/GetSoftwareOS/worklog). You do not need either to contribute here.
+
+## Licenses
 
 By submitting work you confirm that you can grant the applicable license below. Contributors retain their copyrights. Obtain employer or co-author permission when needed. Identify the actual holder and year on each new file. Keep prior notices and add your own for substantial contributions.
 

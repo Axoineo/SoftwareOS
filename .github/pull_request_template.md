@@ -9,7 +9,7 @@ SPDX-License-Identifier: CC-BY-4.0
 
 ## Verification
 
-<!-- Give the tested revision, commands and results. Link the evidence in PROGRESS.md. For a bug fix, describe the failing case and the regression test. -->
+<!-- Give the tested revision, commands and results. Link longer evidence in the worklog repository if there is any. For a bug fix, describe the failing case and the regression test. -->
 
 - [ ] Ran `make check` and REUSE lint on the proposed changes.
 - [ ] Recorded any failures, skipped checks and remaining acceptance criteria.

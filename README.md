@@ -20,7 +20,7 @@ SoftwareOS is an operating system in development for x86-64 UEFI PCs. Its goal i
 
 At the first start users connect to the internet and choose their software from [Flathub](https://flathub.org). One application is the primary one, and more are optional. The image itself contains none. Image builders can still [put reviewed applications into an image](DEVELOPMENT.md#c01-trusted-catalog). Blender and Wireshark are example workloads for testing graphics, file handling and application switching.
 
-**v0.1 internal demo** · The live ISO boots in a UEFI virtual machine. In [one boot](PROGRESS.md#i01--one-boot-live-integration), the selector completed 20 switches between two applications and recovered from a forced crash. The saved project and capture stayed intact. Rebooting discards the live session.
+**v0.1 internal demo** · The live ISO boots in a UEFI virtual machine. In [one boot](https://github.com/GetSoftwareOS/worklog/blob/main/PROGRESS.md#i01--one-boot-live-integration), the selector completed 20 switches between two applications and recovered from a forced crash. The saved project and capture stayed intact. Rebooting discards the live session.
 
 **Installation preview** · `I` on the start screen [installs SoftwareOS on a whole disk](docs/adr/0016.md). It names the disk and asks before it erases anything. This has been [tested on virtual disks](DEVELOPMENT.md#i02-installation-on-virtual-disks) only. The live image also [passed on a real PC](docs/hardware/h01-2026-12-25.md).
 
@@ -61,7 +61,8 @@ Use `make check-plan` for the Python checks alone and `make help` to see which c
 ## Project guides
 
 - [Architecture](ARCHITECTURE.md) and [engineering decisions](docs/adr/0001.md)
-- [Roadmap](ROADMAP.md), [current progress](PROGRESS.md) and [changelog](CHANGELOG.md)
+- [Roadmap](ROADMAP.md), [current progress](https://github.com/GetSoftwareOS/worklog/blob/main/PROGRESS.md) and [changelog](CHANGELOG.md)
+- [All documentation](docs/README.md)
 - [Development](DEVELOPMENT.md), [contributing](CONTRIBUTING.md) and [security](SECURITY.md)
 - [Repositories of the organization](docs/adr/0018.md)
 - [Benchmark methodology](BENCHMARKS.md) and [Telegram community](https://t.me/software0S)

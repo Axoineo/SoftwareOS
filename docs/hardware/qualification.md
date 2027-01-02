@@ -5,7 +5,7 @@ SPDX-License-Identifier: CC-BY-4.0
 
 # H01 physical qualification
 
-H01 closes when a physical PC passes the qualified graphics and file workflows on the selected profile, with unsupported devices and GPU limitations recorded. See [the backlog](../../SoftwareOS/backlog.json) and the [H01 handoff](../handoffs/H01.md#closing-h01). This page is the procedure and a blank result sheet. Filled sheets for one PC: [24 December 2026](h01-2026-12-24.md), not qualified, and [25 December 2026](h01-2026-12-25.md), qualified. Later runs on the same PC tried the [network with a real Wi-Fi card](h01-2026-12-26.md) and [software from Flathub](h01-2026-12-27.md), and a third one tried [Firefox and the pages for sound and the terminal](h01-2026-12-28.md). Fill in a copy only with values measured on the machine. The sheet says where to read each value.
+H01 closes when a physical PC passes the qualified graphics and file workflows on the selected profile, with unsupported devices and GPU limitations recorded. See [the backlog](../../SoftwareOS/backlog.json) and the [H01 handoff](report.md#tested-machines). This page is the procedure and a blank result sheet. Filled sheets for one PC: [24 December 2026](h01-2026-12-24.md), not qualified, and [25 December 2026](h01-2026-12-25.md), qualified. Later runs on the same PC tried the [network with a real Wi-Fi card](h01-2026-12-26.md) and [software from Flathub](h01-2026-12-27.md), and a third one tried [Firefox and the pages for sound and the terminal](h01-2026-12-28.md). Fill in a copy only with values measured on the machine. The sheet says where to read each value.
 
 ## What counts as evidence
 
@@ -16,7 +16,7 @@ H01 closes when a physical PC passes the qualified graphics and file workflows o
 | Development host | `tools/hardware.py` run on a developer's own Linux system | That the report parses real sysfs | No. It is not the selected profile. |
 | Fixture | Synthetic trees in `tests/build/test_hardware*.py` | Report and summary logic | No. Reports say `"source": "fixture"`. |
 
-Keep VM, development host and physical results in separate sheets. Never copy a VM value into a physical sheet. A VM row in the [H01 matrix](../handoffs/H01.md#closing-h01) says so in its Machine column.
+Keep VM, development host and physical results in separate sheets. Never copy a VM value into a physical sheet. A VM row in the [H01 matrix](report.md#tested-machines) says so in its Machine column.
 
 ## Before the run
 
@@ -44,7 +44,7 @@ Run every step in one live boot, in this order. Mark a step `not run` with the r
 7. **Application switching.** Alternate the two catalog applications through the selector, as in I01 (`make smoke`: 20 switches). Record how many switches you made, failures, whether each launch returned to the selector and whether keyboard and pointer focus went to the new window. A simulated crash is optional on hardware. Record it only if it was done.
 8. **Hotplug with an application.** Optional. With the creation application open, unplug and replug the display once. Record whether the window and session came back.
 9. **File verification.** Before shutdown, reopen the saved copies from the live home directory in fresh application sessions and verify their contents as in steps 5 and 6. Photograph the results. Saved projects and PNGs can vary between builds. Check the original image files against `fixtures.sha256` on the build worker using the image inspection procedure. Keep that inventory with the report. The live home is temporary. Do not mount a disk to transfer files. The P01 input digests are `0f8a08ff85626a287352337883841e667b9cbe22ccaab2311ff427497e26b4c5` for `scene.py` and `0436ad5b7817063a737e306d95d102a89ec877e22822c5d75851bf47aa45d193` for `traffic.pcap`.
-10. **Record.** Add a row to the [H01 matrix](../handoffs/H01.md#closing-h01) and update PROGRESS.md. Keep any available JSON, photos and logs with the ISO SHA-256, outside Git.
+10. **Record.** Add a row to the [H01 matrix](report.md#tested-machines) and save the filled sheet in this folder as `h01-<date>.md`. Keep any available JSON, photos and logs with the ISO SHA-256, outside Git.
 
 ### Alternate applications
 

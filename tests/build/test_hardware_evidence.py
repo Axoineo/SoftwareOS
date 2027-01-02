@@ -1038,7 +1038,7 @@ class Tables(unittest.TestCase):
     def test_every_reason_is_used_tested_and_documented(self):
         source = (ROOT / "tools/check_hardware_evidence.py").read_text()
         tests = Path(__file__).read_text()
-        handoff = (ROOT / "docs/handoffs/H01-evidence.md").read_text()
+        guide = (ROOT / "docs/hardware/evidence-check.md").read_text()
         for code, (kind, requirement, message) in evidence.REASONS.items():
             with self.subTest(code=code):
                 self.assertIn(kind, evidence.KINDS)
@@ -1046,7 +1046,7 @@ class Tables(unittest.TestCase):
                 self.assertTrue(message.isascii() and message.endswith("."))
                 self.assertGreaterEqual(source.count(f'"{code}"'), 2, "never raised")
                 self.assertIn(f'"{code}"', tests.split("class Tables")[0], "never tested")
-                self.assertIn(f"`{code}`", handoff, "not documented")
+                self.assertIn(f"`{code}`", guide, "not documented")
 
 
 if __name__ == "__main__":

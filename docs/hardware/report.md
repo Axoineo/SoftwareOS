@@ -3,9 +3,9 @@ SPDX-FileCopyrightText: Copyright © 2026 Axoineo
 SPDX-License-Identifier: CC-BY-4.0
 -->
 
-# H01 hardware evidence
+# Hardware report
 
-**22 December 2026** · Opus on `h01/hardware-evidence` from `8185c04`, alongside Codex's `d01/installed-image`. This follows the brief in Codex's D01 handoff. **Updated 23 December** after Codex's review of `83f93fb`. See [review follow-up](#review-follow-up). The work is offline, plus one read-only check on the development host. No guest booted, no image was built and no physical PC had run the selected profile then. **H01 closed on 25 December 2026** with the [second run](../hardware/h01-2026-12-25.md) on a physical PC. See [closing H01](#closing-h01).
+[`tools/hardware.py`](../../tools/hardware.py) describes the graphics hardware of a PC and how well SoftwareOS supports it. It only reads. The start screen runs it with `H` and `D`.
 
 ## Interface
 
@@ -79,60 +79,15 @@ Each finding has a fixed severity and category. **unsupported** means hardware o
 - **Fixture trust boundary.** Any `--root` that does not resolve to `/` is untrusted data. Only the tool's own bounded readers parse it. `modinfo`, the netlink monitor and the EGL probe never run for it, because they would describe the host instead of the fixture or hand fixture bytes to another parser. `collect()` raises an error if it is given the real renderer or uevent monitor for a fixture. Tests supply fixture-only sources through the `declared`, `monitor` and `probe` arguments.
 - A report still names the machine model, BIOS version, monitor model and kernel. Review it before sharing.
 
-## Evidence
+## Tested machines
 
-**Unit tests** — [The 48 fixture tests](../../tests/build/test_hardware.py) build synthetic sysfs, procfs and `/lib` trees with real relative symlinks. One live EGL test runs only with `H01_LIVE_RENDERER=1`.
-
-- **Supported hardware** — Reference i915 desktop with a compressed firmware file, a valid EDID and a planted serial number that never appears in the JSON. Also a hybrid desktop whose discrete nouveau GPU renders only.
-- **Missing devices** — An empty root, and a machine with no display controller. An AMD controller with no driver, simpledrm, a `modules.alias` candidate, missing firmware and kernel log failures, modelling the current image on AMD. A bound driver without KMS, missing firmware and the `firmware_class.path` override, firmware names that try to escape the search path, unknown firmware, a missing Mesa driver, and no connected display. A connected display with absent, truncated or corrupt EDID. A kernel log that is denied or absent.
-- **Unsupported devices** — `nvidia` and `vfio-pci`, an unknown driver, simpledrm or efifb only, `nomodeset` and `modeset=0`, bochs in a VM (passes, but fails with `--strict`), virtio's separate DRM driver and a non-UEFI boot.
-- **Renderer** — A hardware context matched to its render node. llvmpipe, EGL errors or no device on a native GPU. llvmpipe on a virtual GPU. Probe output that is unavailable, malformed, oversized, crashed or timed out, and the child mode itself.
-- **Hotplug** — A scripted monitor and clock connect and disconnect a port, with uevents for the port, another subsystem and libudev. Also polling without netlink, a connector that appears during the watch, a quiet watch and the option bounds.
-- **Read-only checks** — An audit hook records any open for writing, file change or process launch while a report with a watch is collected, and the fixture tree is compared before and after. Junk bytes in every attribute, FIFOs, the exact `modinfo` command line and a structural run against the worker's own sysfs.
-- **Fixture boundary** — `--watch`, `--renderer` and both together are refused with `--root` while stubs record any call to the monitor, renderer, EGL, `modinfo`, `subprocess.run` or `socket`. None is called. A plain fixture report calls none of them and records firmware as unknown missing evidence. `collect()` rejects the host probes for a fixture. In host mode, only the requested probes are wired.
-- **Independence** — The same fixture is reported with no catalog, with a one-entry catalog whose ID and package are both `code` (the case Codex found), with that entry plus a sample editor, and with the project's own manifests. The catalogs are placed in the live image and checkout locations, with a live menu, and each passes the platform's own validator. Apart from the collection time, all four reports are identical. Every path the report opens or lists is the tool itself or lies under the fixture's hardware directories: `sys`, `proc`, `dev`, `lib`, `usr/lib`, hwdata and the Vulkan ICD folders.
-
-Thirty-three deliberate faults planted in a scratch copy of the tool each failed at least one test, starting from a passing baseline. One planted fault caused a hang, which is the failure the non-blocking open prevents.
-
-**Development host** — A read-only run on the Arch Linux host, kernel 7.3.9 with its own packages, not the SoftwareOS profile. This is a parser check, not qualification.
-
-| GPU | Driver | Firmware | Renderer | Displays |
-| --- | --- | --- | --- | --- |
-| Intel HD Graphics 530 [8086:1912] rev 06 | i915, native | 47 of 47 declared files | Mesa Intel(R) HD Graphics 530 (SKL GT2), OpenGL ES 3.2 Mesa 26.3.2 | card1, six connectors, none connected |
-| NVIDIA T400 [10de:1ff2] rev a1, boot VGA | nvidia 620.85.02, unsupported | 4 of 4 | NVIDIA T400, OpenGL ES 3.2 | card2, one 1366 × 768 monitor on DP |
-
-The report failed with `gpu-driver-unsupported` and `no-connected-display`, which is correct for this host. The kernel log was restricted (`missing-evidence`). A three-second watch listened to netlink as an ordinary user and saw no change. Mesa also exposed its software device (llvmpipe, LLVM 23.1.7). Mesa's attempt on the NVIDIA render node failed with `EGL_NOT_INITIALIZED`, and NVIDIA's own EGL succeeded. The private report is `out/h01/host-report.json` in this worktree. After the review fixes, `out/h01/host-report-review.json` repeated the run with the committed tool and gave the same results, with `source` set to `host`.
-
-## Review follow-up
-
-**23 December 2026** · Codex reviewed `83f93fb` in its D01 handoff (`fa87ede`). The two corrections are in the same three files:
-
-1. **Independence test.** The old test searched the tool's source for catalog IDs, names and packages. A valid alternate manifest with ID and package `code` would therefore have failed. It is replaced by the behavioural test above, and the `code` manifest stays in it as a regression case.
-2. **Fixture mode and host probes.** With a fixture root, `--renderer --watch 0.05` reached the real EGL probe and netlink monitor, and plain fixture reports ran the host's `modinfo -b`. Fixture mode now refuses both options before opening anything and never runs `modinfo`. `collect()` also rejects the real host probes for a fixture. `declared_firmware()` lost its `-b` path. Reports carry `source`. The trust boundary is documented above.
-
-Codex keeps the firmware review, selector integration and renderer policy. That includes recording the session's actual renderer separately from this standalone EGL probe.
-
-## Gaps in the selected profile
-
-These were the original findings on the earlier profile. See [the live integration](H01-live.md) for the subsequent firmware, report, renderer and workflow changes.
-
-1. **No firmware package.** The lock has no `linux-firmware*` package. amdgpu and radeon cannot initialise without firmware. xe needs GuC. nouveau needs GSP firmware on recent NVIDIA GPUs. i915 runs older parts without DMC, GuC and HuC, but loses display power states and media offload. On AMD the expected result is a failed probe and a simpledrm fallback, which the report shows as `gpu-no-driver`, `firmware-missing` and `firmware-framebuffer-only`. `test_gpu_without_driver_on_image_without_firmware` models this case. The pinned snapshot's `core.db` provides `linux-firmware-amdgpu`, `-intel`, `-nvidia`, `-radeon` and `-whence` at 20261124-1.
-2. **The live user cannot start the report.** The live account's shell is the selector, only tty1 has a session, root has no login and `kernel.dmesg_restrict = 1`. A physical PC booted from the ISO has no way to run this tool, and VM overlay disks do not apply. The report needs Python, kmod and hwdata, which are all in the lock.
-3. **Software compositing.** The session starts labwc with `WLR_RENDERER=pixman` ([graphics.rs](../../crates/selector/src/graphics.rs)). wlroots' pixman renderer offers no linux-dmabuf, so Mesa EGL clients on Wayland probably fall back to llvmpipe even on a native GPU. This is unverified on hardware. A01's report records the OpenGL renderer, so the physical run will show it. [ADR 0001](../adr/0001.md) requires accelerated rendering before qualification.
-4. **No Vulkan driver.** Only `vulkan-icd-loader` is locked. The snapshot has `vulkan-intel`, `vulkan-radeon` and `vulkan-nouveau`. The current workflows use OpenGL and CPU Cycles, so this is informational.
-5. **No physical workflow harness.** A01, A02 and I01 drive QEMU's monitor for keyboard, pointer and screenshots. On real hardware these workflows need a person or another input method.
-
-## Closing H01
-
-H01 closes when a documented physical PC passes the following steps on the selected profile.
-
-Use the [physical checklist and blank record](../hardware/qualification.md) to verify the display, hotplug, accelerated application rendering and file workflows on the private test image. Retain the ISO and fixture digests with the evidence. Record the observed hardware limitations below. Do not infer qualification from the development host or a virtual machine.
+A PC is qualified when it passes every step of the checklist with an image of SoftwareOS. Use the [physical checklist and blank record](qualification.md) to verify the display, hotplug, accelerated application rendering and file workflows on the private test image. Retain the ISO and fixture digests with the evidence. Record the observed hardware limitations below. Do not infer qualification from the development host or a virtual machine.
 
 | Machine | GPU [PCI ID] | Driver | Renderer | Firmware | KMS and displays | Hotplug | Workflows | Result |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Development host, not the profile | Intel HD 530 [8086:1912] | i915 | Mesa iris hardware | 47 of 47 | No display attached | Not exercised | Not run | Parser check |
 | Development host, not the profile | NVIDIA T400 [10de:1ff2] | nvidia | NVIDIA | 4 of 4 | One monitor | Not exercised | Not run | Unsupported driver |
-| HP ProDesk 600 G3 MT, physical | NVIDIA T400 [10de:1ff2] | nouveau | Mesa NVK hardware | 519 of 519 | One monitor on DP-5 | Passed | Files, windows and switches passed. In the [first run](../hardware/h01-2026-12-24.md#verdict) the mouse could not close or move windows. | **Qualified** on 25 December 2026, see the [sheet](../hardware/h01-2026-12-25.md#verdict) |
+| HP ProDesk 600 G3 MT, physical | NVIDIA T400 [10de:1ff2] | nouveau | Mesa NVK hardware | 519 of 519 | One monitor on DP-5 | Passed | Files, windows and switches passed. In the [first run](h01-2026-12-24.md#verdict) the mouse could not close or move windows. | **Qualified** on 25 December 2026, see the [sheet](h01-2026-12-25.md#verdict) |
 | HP ProDesk 600 G3 MT, physical | Intel HD 530 [8086:1912] | i915 | Mesa hardware, in the report only | 47 of 47 | No monitor | Not exercised | Not run on this GPU | Report passed |
 
 ## Limitations
@@ -141,12 +96,5 @@ Use the [physical checklist and blank record](../hardware/qualification.md) to v
 - **Firmware counts are per module.** amdgpu declares files for every ASIC, so a partial count is normal. Only total absence is an error. Present files may still be the wrong version for the chip. Versions loaded by the kernel are visible only where the driver publishes them, which is currently amdgpu. The kernel log, which names failed loads, is restricted on the live image.
 - **No current mode.** The active mode, refresh rate, VRR, HDR and colour depth need DRM ioctls. Some of those ioctls force a probe, so the report does not use them.
 - **Hotplug resolution.** Connector state is the kernel's cached detection. Uevents are timed to the polling interval in which they were read. DP MST hubs and USB-C alternate mode have only a fixture for a connector that appears.
-- **Renderer scope.** The EGL probe runs outside the compositor. It shows what Mesa can do with the device, not what an application in the session receives (gap 3).
+- **Renderer scope.** The EGL probe runs outside the compositor. It shows what Mesa can do with the device, not what an application in the session receives.
 - **Fixtures, not hardware.** The fixtures follow kernel sysfs layouts and the development host. The physical runs added nouveau and i915 in one PC. No AMD, xe, MST or hybrid laptop was observed. The VM check uses the CPU hypervisor flag and `/sys/hypervisor`, which can miss some hypervisors.
-
-## For Codex
-
-- `make check` already discovers the tests through `tests/build`, so no Makefile change is needed. A `make hardware` command would be Codex's call.
-- Requests in order: decide on the firmware packages above with licence review in `THIRD_PARTY_LICENSES.md` (gap 1). Give the live session a fixed, read-only way to show this report or save it to removable media (gap 2). Decide whether the session's renderer is in H01's scope (gap 3). All three touch the lock, image or selector.
-- The progress entry is a separate section at the end of [PROGRESS.md](../../PROGRESS.md), as the D01 brief asks.
-- I ran no guest and did not touch the D01 slot. `make check` passed 238 Python tests (48 new, one skipped) and 38 Rust tests, with the Arch query ignored. The independence test passed 36 Rust tests and REUSE lint passed for 208 files. These ran at the lowest CPU and I/O priority with a private `TMPDIR`. Logs are in `out/h01/`.

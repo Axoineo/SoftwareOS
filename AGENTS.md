@@ -9,7 +9,7 @@ Use [ROADMAP.md](ROADMAP.md) for product direction, [ADR 0001](docs/adr/0001.md)
 
 Before starting or resuming work, fetch origin and check for new commits on `origin/main` and the task's upstream branch. Fast-forward where possible and integrate any newer merged work before continuing. Preserve local edits and other contributors' commits. Start new task branches from the updated main.
 
-Run `make check` from the repository root. Record actual results, limitations and evidence in [PROGRESS.md](PROGRESS.md). Follow the [development](DEVELOPMENT.md), [security](SECURITY.md) and [licensing](CONTRIBUTING.md) guides.
+Run `make check` from the repository root. Record actual results, limitations and evidence in the pull request and in [PROGRESS.md of the worklog repository](https://github.com/GetSoftwareOS/worklog/blob/main/PROGRESS.md). Follow the [development](DEVELOPMENT.md), [security](SECURITY.md) and [licensing](CONTRIBUTING.md) guides.
 
 Refresh the README release bar with `make progress` whenever ticket status or dependencies change. Commit the bar with the backlog and acceptance evidence. Count a ticket as done only when its acceptance checks pass.
 
@@ -17,4 +17,4 @@ Keep unreviewed code away from privileged builders. Use disposable virtual media
 
 Keep shared features application-independent. Treat Blender and Wireshark as replaceable examples. Put package requirements in reviewed manifests and workflow details in application tests. Apply shared safeguards such as capability removal to every package. Reserve package-specific hooks for safeguards unique to one package. Use catalog IDs and capabilities in the shared platform. For shared application changes, run `python3 -B tests/build/independent.py` and follow the [alternate application guidance](ROADMAP.md#application-independence-across-milestones).
 
-Follow the [shared work and review procedure](docs/handoffs/README.md) on return. Check outstanding Opus handoffs and local branches before taking new work.
+Follow the [shared work and review procedure](docs/agent-workflow.md) on return. Check outstanding Opus handoffs and local branches before taking new work.

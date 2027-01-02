@@ -7,7 +7,7 @@ SPDX-License-Identifier: CC-BY-4.0
 
 ## Unreleased
 
-- Moved the project to the GetSoftwareOS organization. The full artwork has a [repository of its own](https://github.com/GetSoftwareOS/branding), and only the pictures that the image, the tests and the README use are still here.
+- Moved the project to the GetSoftwareOS organization. The full artwork has a [repository of its own](https://github.com/GetSoftwareOS/branding), and only the pictures that the image, the tests and the README use are still here. The progress record and the handoffs are in [worklog](https://github.com/GetSoftwareOS/worklog).
 - Added software from Flathub. The first start connects, lists what can run, and installs one primary application and any others. The image itself no longer contains an application. Each application runs in a sandbox with five folders of the user and no way to the system's services.
 - Added a network page for a cable and for Wi-Fi. Nothing connects before a person asks, and nothing accepts connections.
 - Made the live image with SoftwareOS's own builder in place of Archiso's tool. The running system has no package manager, the image is smaller, and its audit fails when a file name or text names another system. Added a start with safe graphics to the boot menu.
