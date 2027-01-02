@@ -7,9 +7,9 @@
 # SoftwareOS's own files into /work/system.
 set -euo pipefail
 [[ $EUID == 0 && $$ == 1 && -d /packages && -f /profile/pacman.conf && -d /work/system ]]
-name=$2       # Of the image, softwareos or the private test image
-compression=("${@:3}")
-version=$(date --date="@$1" +%Y.%m.%d)
+version=$2
+name=$3       # Of the image, softwareos or the private test image
+compression=("${@:4}")
 system=/work/system
 medium=/work/medium
 out=/work/out

@@ -12,11 +12,12 @@ unavailable := $(foreach pair,$(pending),$(firstword $(subst :, ,$(pair))))
 
 .PHONY: help setup prerequisites check check-plan format lint test build clean vm vm-selector vm-graphics vm-hardening vm-blender vm-wireshark smoke graphics-test resolve iso rebuild-check $(unavailable)
 .PHONY: bench fixtures fixtures-verify progress vm-installer vm-performance
-.PHONY: vm-start vm-hardware vm-network vm-software vm-sound vm-windows hardware-iso
+.PHONY: vm-start vm-hardware vm-network vm-software vm-sound vm-windows hardware-iso update-test
 
 help:
 	@echo "Hardware: hardware-iso vm-start vm-hardware vm-network vm-software vm-sound vm-windows"
 	@echo "Installed on a virtual disk: vm-installer vm-performance"
+	@echo "Releases: update-test"
 	@echo "Update README: progress"
 	@echo "Development: bench setup check check-plan format lint test build clean vm vm-selector vm-graphics vm-hardening vm-blender vm-wireshark smoke graphics-test resolve iso rebuild-check"
 	@echo "Application fixtures: fixtures fixtures-verify"
@@ -128,6 +129,9 @@ vm-performance:
 
 rebuild-check:
 	$(PYTHON) build/image.py --compare
+
+update-test:
+	$(PYTHON) tests/build/updates.py
 
 $(unavailable):
 	@echo "make $@ is unavailable. See ticket $(patsubst $@:%,%,$(filter $@:%,$(pending)))." >&2

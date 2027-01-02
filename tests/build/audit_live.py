@@ -92,7 +92,7 @@ PUBLIC = ("etc/ca-certificates/extracted/java-cacerts.jks",)
 START_HOOK = "softwareos-iso"
 # Files of packages that the build changes: the accounts, the list of shells and what the profile
 # has its own version of
-CHANGED = frozenset(("etc/group", "etc/gshadow", "etc/issue", "etc/login.defs", "etc/passwd",
+CHANGED = frozenset((image.KEYRING, "etc/group", "etc/gshadow", "etc/issue", "etc/login.defs", "etc/passwd",
                      "etc/plymouth/plymouthd.conf", "etc/shadow", "etc/shells"))
 # The system whose packages SoftwareOS uses, by its names and its package manager's
 OTHER_SYSTEM = re.compile(rb"arch[ _-]?linux|archiso|\bpacman\b|\blibalpm\b|^arch\.conf$",
@@ -311,8 +311,18 @@ def boot_menu(text):
             yield f"boot entry requests a shell: {line.decode(errors='replace').strip()}"
 
 
+def update_keys(root):
+    """Require that an update can only come from SoftwareOS."""
+    path, local = root / image.KEYRING, root / "etc/systemd"
+    expected = image.update_keys()
+    if expected != (path.read_bytes() if path.is_file() else b""):
+        yield "the system trusts other keys for updates than the profile has"
+    if any(local.glob("import-pubring.*")):
+        yield "the system has a second list of keys for updates"
+
+
 def audit(root, uid=0):
-    return sorted({*accounts(root), *services(root), *files(root, uid)})
+    return sorted({*accounts(root), *services(root), *update_keys(root), *files(root, uid)})
 
 
 def software(root):
